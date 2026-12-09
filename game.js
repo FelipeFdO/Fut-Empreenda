@@ -3,6 +3,7 @@
 const STORAGE_KEY = "clube_gestor_fc_v1";
 const TEACHER_STORAGE_KEY = "clube_gestor_fc_teacher_v1";
 const FORM_URL_STORAGE_KEY = "clube_gestor_fc_form_url_v1";
+const SYNC_URL_STORAGE_KEY = "clube_gestor_fc_sync_url_v1";
 
 let state = null;
 let marketFilter = "ALL";
@@ -994,6 +995,7 @@ function playCurrentRound() {
   }
 
   saveState();
+  sendProgressToCloud(true);
   openMatchModal({
     modalTitle: `Dia de Jogo — Rodada ${roundIdx + 1}`,
     homeClub,
@@ -1240,6 +1242,7 @@ function playCupStage() {
   addNews(`🇧🇷 Copa (${meta.name}): ${homeClub.name} ${pResult.homeGoals}x${pResult.awayGoals}${penStr} ${awayClub.name} — ${playerWon ? `Avançou! +${formatMoney(prizeRevenue)}` : "Eliminado."}`);
 
   saveState();
+  sendProgressToCloud(true);
   openMatchModal({
     modalTitle: `🇧🇷 Copa do Brasil — ${meta.name}`,
     homeClub,
@@ -2460,6 +2463,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-close-progress").addEventListener("click", () => {
     document.getElementById("progress-modal").classList.add("hidden");
   });
+  document.getElementById("btn-cloud-send").addEventListener("click", () => sendProgressToCloud(false));
   document.getElementById("btn-copy-progress-code").addEventListener("click", () => {
     const code = document.getElementById("progress-code-output").value;
     copyTextToClipboard(code, "Código de progresso copiado! Envie ao professor.");
@@ -2493,7 +2497,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     e.target.value = "";
   });
+  document.getElementById("btn-teacher-pull-cloud").addEventListener("click", pullTeacherRecordsFromCloud);
   document.getElementById("btn-copy-class-link").addEventListener("click", copyTeacherClassLink);
+  document.getElementById("btn-copy-gas-script").addEventListener("click", copyGoogleAppsScriptTemplate);
   document.getElementById("btn-teacher-export-csv").addEventListener("click", exportTeacherCsv);
   document.getElementById("btn-teacher-clear").addEventListener("click", () => {
     if (confirm("Limpar todos os alunos listados no Painel do Professor?")) {
@@ -2518,6 +2524,7 @@ function applyUrlParamsOnLoad() {
     const params = new URLSearchParams(window.location.search);
     const seedParam = params.get("seed");
     const formParam = params.get("form");
+    const syncParam = params.get("sync");
     if (seedParam) {
       const seedEl = document.getElementById("class-seed");
       if (seedEl) seedEl.value = seedParam.trim().toUpperCase().slice(0, 20);
@@ -2526,6 +2533,9 @@ function applyUrlParamsOnLoad() {
     }
     if (formParam) {
       localStorage.setItem(FORM_URL_STORAGE_KEY, formParam.trim());
+    }
+    if (syncParam) {
+      localStorage.setItem(SYNC_URL_STORAGE_KEY, syncParam.trim());
     }
   } catch (e) {
     // ignora erro de URL
@@ -2628,15 +2638,70 @@ function openProgressModal() {
     <div class="line-item total"><span>Score Empreendedor Atual</span><strong class="pos-val">${snap.score} / 1000</strong></div>
   `;
 
+  const savedSyncUrl = localStorage.getItem(SYNC_URL_STORAGE_KEY);
   const savedFormUrl = localStorage.getItem(FORM_URL_STORAGE_KEY);
+  const statusEl = document.getElementById("cloud-sync-status");
+  statusEl.textContent = savedSyncUrl
+    ? "✅ Conectado ao Google Drive do professor (também envia automaticamente ao fim de cada rodada)."
+    : "ℹ️ Nenhuma planilha conectada ainda — clique no botão azul acima para informar o link do professor ou use o link da turma.";
+
   const hintEl = document.getElementById("google-form-hint");
-  if (savedFormUrl) {
+  if (savedSyncUrl) {
+    hintEl.innerHTML = `<strong>Sincronização ativa!</strong> Clique em <em>Enviar Automático para o Professor</em> para atualizar sua linha na planilha agora mesmo.`;
+  } else if (savedFormUrl) {
     hintEl.innerHTML = `<strong>Google Forms conectado pela turma!</strong> Clique em <em>Enviar no Google Forms</em> para abrir o formulário já preenchido com seus dados.`;
   } else {
     hintEl.innerHTML = `<strong>Dica:</strong> copie o <em>Código de Progresso</em> para enviar ao professor, ou clique em <em>Baixar Save (.json)</em> para continuar em outro computador na próxima aula.`;
   }
 
   document.getElementById("progress-modal").classList.remove("hidden");
+}
+
+async function sendProgressToCloud(silent = false) {
+  if (!state) return;
+  let syncUrl = localStorage.getItem(SYNC_URL_STORAGE_KEY) || "";
+  if (!syncUrl) {
+    if (silent) return;
+    syncUrl = prompt("Cole a URL do Google Apps Script (/exec) fornecida pelo professor:");
+    if (!syncUrl || !syncUrl.trim()) return;
+    syncUrl = syncUrl.trim();
+    localStorage.setItem(SYNC_URL_STORAGE_KEY, syncUrl);
+  }
+
+  const btn = document.getElementById("btn-cloud-send");
+  const statusEl = document.getElementById("cloud-sync-status");
+  if (!silent && btn) {
+    btn.disabled = true;
+    btn.textContent = "⏳ Enviando para o Google Drive...";
+  }
+
+  try {
+    const snap = buildProgressSnapshot(state);
+    const res = await fetch(syncUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(snap)
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      if (!silent) {
+        showToast("✅ Progresso enviado com sucesso para o Drive do professor!");
+        if (statusEl) statusEl.textContent = `✅ Último envio concluído às ${data.updatedAt || new Date().toLocaleTimeString("pt-BR")}.`;
+      }
+    } else if (!silent) {
+      showToast("Não foi possível confirmar o envio. Verifique a URL do script.");
+    }
+  } catch (err) {
+    if (!silent) {
+      showToast("Erro de conexão ao enviar para o Drive. Tente novamente ou copie o código.");
+      if (statusEl) statusEl.textContent = "⚠️ Falha ao conectar no Google Drive. Verifique se o script foi implantado como 'Qualquer pessoa'.";
+    }
+  } finally {
+    if (!silent && btn) {
+      btn.disabled = false;
+      btn.textContent = "☁️ Enviar Automático para o Professor (Google Drive)";
+    }
+  }
 }
 
 function sendToGoogleForms() {
@@ -2722,10 +2787,110 @@ function removeTeacherRecord(index) {
 }
 
 function openTeacherModal() {
+  const savedSync = localStorage.getItem(SYNC_URL_STORAGE_KEY);
+  if (savedSync) document.getElementById("teacher-sync-url").value = savedSync;
   const savedForm = localStorage.getItem(FORM_URL_STORAGE_KEY);
   if (savedForm) document.getElementById("teacher-form-url").value = savedForm;
   renderTeacherTable();
   document.getElementById("teacher-modal").classList.remove("hidden");
+}
+
+async function pullTeacherRecordsFromCloud() {
+  const inputEl = document.getElementById("teacher-sync-url");
+  const syncUrl = (inputEl.value || localStorage.getItem(SYNC_URL_STORAGE_KEY) || "").trim();
+  if (!syncUrl) {
+    showToast("Cole primeiro a URL do App da Web (/exec) do seu Google Apps Script!");
+    inputEl.focus();
+    return;
+  }
+  localStorage.setItem(SYNC_URL_STORAGE_KEY, syncUrl);
+
+  const btn = document.getElementById("btn-teacher-pull-cloud");
+  btn.disabled = true;
+  btn.textContent = "⏳ Puxando do Drive...";
+
+  try {
+    const res = await fetch(syncUrl);
+    const data = await res.json();
+    if (!data || !data.ok || !Array.isArray(data.records)) {
+      showToast("Resposta inesperada do Google Drive. Confira se implantou o script corretamente.");
+      return;
+    }
+    data.records.forEach(snap => {
+      if (snap && snap.club && snap.manager) upsertTeacherRecord(snap);
+    });
+    renderTeacherTable();
+    showToast(`✅ ${data.records.length} equipe(s) sincronizada(s) do Google Drive!`);
+  } catch (err) {
+    showToast("Erro ao puxar do Google Drive. Confira a URL e se o acesso está como 'Qualquer pessoa'.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🔄 Puxar do Google Drive";
+  }
+}
+
+function copyGoogleAppsScriptTemplate() {
+  const scriptCode = `const SHEET_NAME = "Turma";
+const HEADERS = ["Chave","AtualizadoEm","Turma","Gestor","Clube","Rodada","PosicaoLiga","PontosLiga","Copa","Caixa","Divida","Patrimonio","Socios","Moral","Situacao","Score","PayloadJSON"];
+
+function getOrCreateSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(HEADERS);
+    sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight("bold");
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function doPost(e) {
+  try {
+    const snap = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+    if (!snap.club || !snap.manager) return jsonResponse_({ ok: false, error: "Incompleto" });
+    const sheet = getOrCreateSheet_();
+    const key = (String(snap.seed || "") + "|" + snap.manager + "|" + snap.club).toLowerCase();
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm:ss");
+    const prog = snap.bankrupt ? "Falido" : snap.finished ? "Finalizado" : ("R" + snap.round + "/" + snap.totalRounds);
+    const row = [key, nowStr, snap.seed || "", snap.manager, snap.club, prog, (snap.pos || "-") + "º", snap.pts || 0, snap.cup || "—", snap.cash || 0, snap.debt || 0, snap.assets || 0, snap.members || 0, (snap.morale || 0) + "%", snap.statusLabel || "", snap.score || 0, JSON.stringify(snap)];
+    const lastRow = sheet.getLastRow();
+    let targetRow = -1;
+    if (lastRow > 1) {
+      const keys = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (let i = 0; i < keys.length; i++) {
+        if (String(keys[i][0]).toLowerCase() === key) { targetRow = i + 2; break; }
+      }
+    }
+    if (targetRow > 0) sheet.getRange(targetRow, 1, 1, row.length).setValues([row]);
+    else sheet.appendRow(row);
+    return jsonResponse_({ ok: true, updatedAt: nowStr });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: String(err) });
+  }
+}
+
+function doGet() {
+  try {
+    const sheet = getOrCreateSheet_();
+    const lastRow = sheet.getLastRow();
+    const records = [];
+    if (lastRow > 1) {
+      const data = sheet.getRange(2, 17, lastRow - 1, 1).getValues();
+      for (let i = 0; i < data.length; i++) {
+        if (!data[i][0]) continue;
+        try { records.push(JSON.parse(data[i][0])); } catch (e) {}
+      }
+    }
+    return jsonResponse_({ ok: true, count: records.length, records });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: String(err) });
+  }
+}
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}`;
+  copyTextToClipboard(scriptCode, "Script copiado! Cole em Planilhas Google -> Extensões -> Apps Script.");
 }
 
 function importTeacherCodesFromTextarea() {
@@ -2773,15 +2938,18 @@ function importTeacherJsonFiles(files) {
 
 function copyTeacherClassLink() {
   const seed = (document.getElementById("teacher-seed-input").value || "TURMA-2026").trim().toUpperCase();
+  const syncUrl = (document.getElementById("teacher-sync-url").value || "").trim();
   const formUrl = (document.getElementById("teacher-form-url").value || "").trim();
+  if (syncUrl) localStorage.setItem(SYNC_URL_STORAGE_KEY, syncUrl);
   if (formUrl) localStorage.setItem(FORM_URL_STORAGE_KEY, formUrl);
 
   const base = window.location.origin + window.location.pathname;
   const params = new URLSearchParams();
   params.set("seed", seed);
+  if (syncUrl) params.set("sync", syncUrl);
   if (formUrl) params.set("form", formUrl);
   const fullLink = `${base}?${params.toString()}`;
-  copyTextToClipboard(fullLink, "Link da turma copiado! Envie aos alunos.");
+  copyTextToClipboard(fullLink, "Link da turma (com Drive conectado) copiado! Envie aos alunos.");
 }
 
 function exportTeacherCsv() {

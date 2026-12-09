@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -637,11 +637,14 @@
         </div>
 
         <div class="progress-actions-grid">
-          <button type="button" id="btn-copy-progress-code" class="btn btn-primary">📋 Copiar Código de Progresso</button>
+          <button type="button" id="btn-cloud-send" class="btn btn-primary" style="grid-column:1/-1;">☁️ Enviar Automático para o Professor (Google Drive)</button>
+          <button type="button" id="btn-copy-progress-code" class="btn btn-secondary">📋 Copiar Código de Progresso</button>
           <button type="button" id="btn-copy-progress-text" class="btn btn-secondary">📝 Copiar Resumo em Texto</button>
           <button type="button" id="btn-send-google-form" class="btn btn-secondary">📨 Enviar no Google Forms</button>
           <button type="button" id="btn-download-save" class="btn btn-ghost">💾 Baixar Save (.json)</button>
         </div>
+
+        <div id="cloud-sync-status" class="muted" style="margin-top:10px;text-align:center;"></div>
 
         <div id="google-form-hint" class="challenge-info-box" style="margin-top:14px;margin-bottom:0;">
           <strong>Dica para trocar de computador:</strong> clique em <em>Baixar Save (.json)</em> e, na próxima aula, use <em>Carregar Save (.json)</em> na tela inicial.
@@ -675,16 +678,24 @@
           </div>
 
           <div class="card" style="background:var(--surface-2);">
-            <h3 style="margin-bottom:8px;">🔗 Gerar Link da Turma + Google Forms</h3>
+            <h3 style="margin-bottom:8px;">☁️ Sincronização Automática (Google Drive)</h3>
             <div class="form-group" style="margin-bottom:8px;">
               <label for="teacher-seed-input">Código da Turma</label>
               <input type="text" id="teacher-seed-input" value="TURMA-2026" maxlength="20" />
             </div>
             <div class="form-group" style="margin-bottom:8px;">
-              <label for="teacher-form-url">URL pré-preenchida do Google Forms (opcional)</label>
+              <label for="teacher-sync-url">URL do App da Web (Google Apps Script /exec)</label>
+              <input type="text" id="teacher-sync-url" placeholder="https://script.google.com/macros/s/.../exec" />
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="teacher-form-url">URL do Google Forms (opcional)</label>
               <input type="text" id="teacher-form-url" placeholder="https://docs.google.com/forms/d/e/.../viewform?usp=pp_url&entry.12345=" />
             </div>
-            <button type="button" id="btn-copy-class-link" class="btn btn-secondary btn-sm">🔗 Copiar Link Pronto para os Alunos</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-teacher-pull-cloud" class="btn btn-primary btn-sm">🔄 Puxar do Google Drive</button>
+              <button type="button" id="btn-copy-class-link" class="btn btn-secondary btn-sm">🔗 Copiar Link da Turma</button>
+              <button type="button" id="btn-copy-gas-script" class="btn btn-ghost btn-sm">📋 Copiar Script do Drive</button>
+            </div>
           </div>
         </div>
 
@@ -720,7 +731,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=4"></script>
-  <script src="game.js?v=4"></script>
+  <script src="game-data.js?v=5"></script>
+  <script src="game.js?v=5"></script>
 </body>
 </html>
