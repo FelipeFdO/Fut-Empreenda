@@ -294,6 +294,136 @@ const SPONSORS_CATALOG = [
   }
 ];
 
+const FORMATIONS_CATALOG = {
+  "4-4-2": {
+    id: "4-4-2",
+    label: "4-4-2 Clássico",
+    counts: { GOL: 1, DEF: 4, MEI: 4, ATA: 2 },
+    atkBonus: 0.4,
+    defBonus: 0.4,
+    desc: "Equilíbrio entre defesa sólida e dupla de ataque."
+  },
+  "4-3-3": {
+    id: "4-3-3",
+    label: "4-3-3 Ofensivo",
+    counts: { GOL: 1, DEF: 4, MEI: 3, ATA: 3 },
+    atkBonus: 1.4,
+    defBonus: -0.3,
+    desc: "Pressão alta com 3 atacantes e foco em gols."
+  },
+  "3-5-2": {
+    id: "3-5-2",
+    label: "3-5-2 Meio Forte",
+    counts: { GOL: 1, DEF: 3, MEI: 5, ATA: 2 },
+    atkBonus: 0.7,
+    defBonus: 0.3,
+    desc: "Domínio do meio-campo com 5 meias e 2 atacantes."
+  },
+  "4-5-1": {
+    id: "4-5-1",
+    label: "4-5-1 Retranca",
+    counts: { GOL: 1, DEF: 4, MEI: 5, ATA: 1 },
+    atkBonus: -0.5,
+    defBonus: 1.6,
+    desc: "Forte marcação e contra-ataque seguro."
+  },
+  "3-4-3": {
+    id: "3-4-3",
+    label: "3-4-3 Ultra-Ofensivo",
+    counts: { GOL: 1, DEF: 3, MEI: 4, ATA: 3 },
+    atkBonus: 1.9,
+    defBonus: -0.9,
+    desc: "Máxima agressividade ofensiva, alto risco atrás."
+  }
+};
+
+const COACHES_CATALOG = [
+  {
+    id: "coach_base",
+    name: "Prof. Sérgio Moura (Interino)",
+    style: "Econômico",
+    desc: "Técnico da casa com salário baixo. Mantém o grupo organizado sem bônus extras.",
+    hireCost: 0,
+    salary: 14000,
+    ovrBonus: 0,
+    atkBonus: 0,
+    defBonus: 0,
+    growthBonus: 0.05
+  },
+  {
+    id: "coach_youth",
+    name: "Camila Duarte (Formadora)",
+    style: "Desenvolvimento",
+    desc: "Especialista em jovens: acelera muito a evolução (OVR) de atletas até 24 anos.",
+    hireCost: 110000,
+    salary: 26000,
+    ovrBonus: 0.8,
+    atkBonus: 0,
+    defBonus: 0,
+    growthBonus: 0.35
+  },
+  {
+    id: "coach_def",
+    name: "Carlos 'Muralha' Pinto",
+    style: "Defensivo",
+    desc: "Organização defensiva exemplar: forte bônus na defesa e consistência fora de casa.",
+    hireCost: 150000,
+    salary: 32000,
+    ovrBonus: 1.0,
+    atkBonus: -0.2,
+    defBonus: 2.0,
+    growthBonus: 0.1
+  },
+  {
+    id: "coach_atk",
+    name: "Diego Montoya (Ofensivo)",
+    style: "Futebol Arte",
+    desc: "Time agressivo que encanta a torcida (+ataque e +moral por vitória).",
+    hireCost: 180000,
+    salary: 36000,
+    ovrBonus: 1.2,
+    atkBonus: 2.1,
+    defBonus: -0.3,
+    growthBonus: 0.12
+  },
+  {
+    id: "coach_elite",
+    name: "Ricardo Valente (Campeão)",
+    style: "Elite",
+    desc: "Treinador consagrado: eleva o nível de todo o time, mas pesa na folha salarial.",
+    hireCost: 320000,
+    salary: 54000,
+    ovrBonus: 2.6,
+    atkBonus: 1.0,
+    defBonus: 1.0,
+    growthBonus: 0.2
+  }
+];
+
+const STAFF_CATALOG = [
+  {
+    id: "fitness",
+    name: "🏃 Preparador Físico",
+    desc: "Recupera +6% de energia extra para todo o elenco a cada rodada.",
+    hireCost: 70000,
+    salary: 14000
+  },
+  {
+    id: "analyst",
+    name: "📊 Analista de Desempenho",
+    desc: "Estuda os rivais e concede +1.5 OVR tático efetivo nas partidas.",
+    hireCost: 85000,
+    salary: 16000
+  },
+  {
+    id: "scout",
+    name: "🔭 Chefe de Scout (Mercado)",
+    desc: "Consegue 10% de desconto na compra de jogadores e melhora o mercado.",
+    hireCost: 80000,
+    salary: 15000
+  }
+];
+
 const INFRA_CATALOG = {
   stadium: {
     name: "🏟️ Estádio",
@@ -305,12 +435,39 @@ const INFRA_CATALOG = {
     ]
   },
   training: {
-    name: "🏋️ Centro de Treinamento (CT)",
-    desc: "Acelera a evolução (OVR) do elenco e concede bônus de desempenho em campo.",
+    name: "🏋️ CT — Estrutura Geral",
+    desc: "Eleva o desempenho geral do time (+OVR) e acelera a evolução de todas as posições.",
     levels: [
       { level: 1, label: "Campo Simples", bonusOvr: 0, growthBonus: 0, upkeep: 15000, cost: 0 },
-      { level: 2, label: "CT Profissional", bonusOvr: 1.5, growthBonus: 0.25, upkeep: 30000, cost: 350000 },
-      { level: 3, label: "CT de Alta Performance", bonusOvr: 3.0, growthBonus: 0.5, upkeep: 52000, cost: 700000 }
+      { level: 2, label: "CT Profissional", bonusOvr: 1.4, growthBonus: 0.2, upkeep: 30000, cost: 340000 },
+      { level: 3, label: "CT de Alta Performance", bonusOvr: 2.8, growthBonus: 0.4, upkeep: 50000, cost: 680000 }
+    ]
+  },
+  ct_defense: {
+    name: "🛡️ CT — Setor Defensivo (GOL/DEF)",
+    desc: "Foco em goleiros e zagueiros: acelera evolução defensiva e reduz gols sofridos.",
+    levels: [
+      { level: 1, label: "Treino Defensivo Básico", sectorBonus: 0, growthBonus: 0, upkeep: 6000, cost: 0 },
+      { level: 2, label: "Academia de Marcação", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 16000, cost: 220000 },
+      { level: 3, label: "Lab. Defensivo de Elite", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 30000, cost: 440000 }
+    ]
+  },
+  ct_midfield: {
+    name: "🎯 CT — Setor de Meio-Campo (MEI)",
+    desc: "Foco em meias: acelera evolução de criação/posse e equilibra ataque e defesa.",
+    levels: [
+      { level: 1, label: "Roda de Bobinho Básica", sectorBonus: 0, growthBonus: 0, upkeep: 6000, cost: 0 },
+      { level: 2, label: "Centro de Transição", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 16000, cost: 220000 },
+      { level: 3, label: "Lab. Tático de Posse", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 30000, cost: 440000 }
+    ]
+  },
+  ct_attack: {
+    name: "⚡ CT — Setor Ofensivo (ATA)",
+    desc: "Foco em atacantes: acelera evolução de finalização e aumenta chances de gol.",
+    levels: [
+      { level: 1, label: "Treino de Finalização Básico", sectorBonus: 0, growthBonus: 0, upkeep: 6000, cost: 0 },
+      { level: 2, label: "Clínica de Artilheiros", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 16000, cost: 220000 },
+      { level: 3, label: "Lab. Ofensivo de Elite", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 30000, cost: 440000 }
     ]
   },
   medical: {

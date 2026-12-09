@@ -151,9 +151,10 @@
     <nav class="main-nav" id="main-nav">
       <button class="nav-tab active" data-tab="dashboard">📊 Painel</button>
       <button class="nav-tab" data-tab="squad">⚽ Elenco &amp; Tática</button>
+      <button class="nav-tab" data-tab="staff">📋 Comissão Técnica</button>
       <button class="nav-tab" data-tab="market">🔄 Mercado &amp; Base</button>
       <button class="nav-tab" data-tab="finances">💰 Finanças &amp; Patrocínio</button>
-      <button class="nav-tab" data-tab="infra">🏟️ Estádio &amp; Marketing</button>
+      <button class="nav-tab" data-tab="infra">🏟️ Estádio &amp; CT</button>
       <button class="nav-tab" data-tab="league">🏆 Tabela &amp; Jogos</button>
     </nav>
 
@@ -223,7 +224,35 @@
 
       <!-- ABA 2: ELENCO & TÁTICA -->
       <div class="tab-pane" id="tab-squad">
-        <div class="grid-1-2">
+        <div class="grid-2-1">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>🏟️ Esquema Tático em Campo</h2>
+                <small class="muted" id="formation-desc">Equilíbrio entre defesa sólida e dupla de ataque.</small>
+              </div>
+              <div class="filter-pills" id="formation-picker"></div>
+            </div>
+
+            <div class="pitch-wrapper">
+              <div class="pitch" id="tactical-pitch">
+                <div class="pitch-halfway"></div>
+                <div class="pitch-circle"></div>
+                <div class="pitch-box pitch-box-top"></div>
+                <div class="pitch-box pitch-box-bottom"></div>
+                <div class="pitch-rows" id="pitch-rows"></div>
+              </div>
+            </div>
+
+            <div class="bench-section">
+              <div class="bench-header">
+                <strong>🪑 Banco de Reservas</strong>
+                <span class="badge badge-info" id="bench-bonus-badge">Bônus de Banco: +0.0</span>
+              </div>
+              <div class="bench-grid" id="bench-grid"></div>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-header">
               <h2>Estratégia &amp; Treino</h2>
@@ -267,33 +296,60 @@
 
             <div class="squad-summary-box" id="squad-summary-box"></div>
           </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Elenco Completo do Clube</h2>
+              <small class="muted" id="squad-req-hint">Escale os 11 titulares conforme a formação escolhida.</small>
+            </div>
+            <button id="btn-auto-lineup" class="btn btn-secondary btn-sm">⚡ Auto-escalar para a Formação</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="squad-table">
+              <thead>
+                <tr>
+                  <th>Titular</th>
+                  <th>Pos</th>
+                  <th>Jogador</th>
+                  <th>Idade</th>
+                  <th>OVR</th>
+                  <th>Energia</th>
+                  <th>Salário/Rod.</th>
+                  <th>Valor</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 2.5: COMISSÃO TÉCNICA -->
+      <div class="tab-pane" id="tab-staff">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>👔 Técnico Principal</h2>
+              <span class="badge badge-success" id="current-coach-badge">Interino</span>
+            </div>
+            <p class="muted">
+              O treinador define a identidade tática e o ritmo de evolução do elenco. Atenção ao custo de contratação e ao salário fixo por rodada!
+            </p>
+            <div id="coaches-list" class="sponsors-list"></div>
+          </div>
 
           <div class="card">
             <div class="card-header">
-              <div>
-                <h2>Elenco do Clube</h2>
-                <small class="muted">Selecione exatamente <strong>11 titulares</strong> (mín. 1 GOL, 3 DEF, 3 MEI, 1 ATA).</small>
-              </div>
-              <button id="btn-auto-lineup" class="btn btn-secondary btn-sm">⚡ Auto-escalar Melhores</button>
+              <h2>🧠 Comissão Técnica Especializada</h2>
+              <span class="badge badge-info" id="staff-cost-badge">Folha Técnica: R$ 0</span>
             </div>
-            <div class="table-wrap">
-              <table class="data-table" id="squad-table">
-                <thead>
-                  <tr>
-                    <th>Titular</th>
-                    <th>Pos</th>
-                    <th>Jogador</th>
-                    <th>Idade</th>
-                    <th>OVR</th>
-                    <th>Energia</th>
-                    <th>Salário/Rod.</th>
-                    <th>Valor</th>
-                    <th>Ação</th>
-                  </tr>
-                </thead>
-                <tbody></tbody>
-              </table>
-            </div>
+            <p class="muted">
+              Contrate especialistas para turbinar a parte física, tática e o mercado de transferências. Você pode demitir sem multa se precisar enxugar custos.
+            </p>
+            <div id="staff-list" class="sponsors-list"></div>
           </div>
         </div>
       </div>
@@ -434,10 +490,10 @@
 
           <div class="card">
             <div class="card-header">
-              <h2>🏗️ Infraestrutura do Clube</h2>
+              <h2>🏗️ Infraestrutura &amp; Módulos do CT</h2>
             </div>
             <p class="muted">
-              Investimentos patrimoniais aumentam o valor do clube e trazem vantagens estruturais, mas elevam o custo fixo de manutenção por rodada.
+              Escolha onde investir o capital do clube: amplie o estádio, fortaleça o <strong>CT Geral</strong> ou invista em setores específicos (<strong>Defesa</strong>, <strong>Meio-Campo</strong> ou <strong>Ataque</strong>) para acelerar a evolução dos seus jogadores.
             </p>
             <div id="infra-list" class="infra-list"></div>
           </div>
