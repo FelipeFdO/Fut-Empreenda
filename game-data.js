@@ -10,6 +10,9 @@ const GAME_CONFIG = {
   LOAN_INTEREST_RATE: 0.08,     // 8% por rodada sobre saldo devedor
   MAX_LOAN_LIMIT: 1500000,
   MIN_SQUAD_SIZE: 13,
+  JUDICIAL_RECOVERY_THRESHOLD: -500000,
+  BANKRUPTCY_IMMEDIATE_THRESHOLD: -800000,
+  MAX_RECOVERY_ROUNDS: 2,
   CUP_SCHEDULE: [
     { stageIndex: 0, afterRound: 4, name: "Quartas de Final", prizeWin: 250000, prizeParticipation: 50000 },
     { stageIndex: 1, afterRound: 8, name: "Semifinal", prizeWin: 400000, prizeParticipation: 80000 },

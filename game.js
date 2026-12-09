@@ -1,6 +1,8 @@
 // Motor principal do Clube Gestor FC
 
 const STORAGE_KEY = "clube_gestor_fc_v1";
+const TEACHER_STORAGE_KEY = "clube_gestor_fc_teacher_v1";
+const FORM_URL_STORAGE_KEY = "clube_gestor_fc_form_url_v1";
 
 let state = null;
 let marketFilter = "ALL";
@@ -188,6 +190,9 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed }) {
     clubCrest: { ...finalCrest },
     round: 1,
     finished: false,
+    recoveryRounds: 0,
+    bankrupt: false,
+    bankruptReason: "",
     cash: GAME_CONFIG.INITIAL_CASH,
     debt: 0,
     members: GAME_CONFIG.INITIAL_MEMBERS,
@@ -268,6 +273,9 @@ function loadState() {
       if (!parsed.cup && Array.isArray(parsed.clubs)) {
         parsed.cup = createCupBracket(parsed.clubs.map(c => c.id), parsed.seed || "TURMA-2026");
       }
+      if (typeof parsed.recoveryRounds !== "number") parsed.recoveryRounds = 0;
+      if (typeof parsed.bankrupt !== "boolean") parsed.bankrupt = false;
+      if (!parsed.bankruptReason) parsed.bankruptReason = "";
       if (Array.isArray(parsed.clubs)) {
         parsed.clubs.forEach(c => {
           if (!c.crest) {
@@ -965,11 +973,8 @@ function playCurrentRound() {
     }
   });
 
-  // Penalidade se caixa ficar muito negativo (Crise / Fair Play)
-  if (state.cash < -300000) {
-    state.morale = clamp(state.morale - 6, 15, 100);
-    addNews("ALERTA FINANCEIRO: Caixa no vermelho gera atraso de salários e queda de moral!");
-  }
+  // Avaliação de Solvência: Recuperação Judicial e Falência
+  evaluateFinancialSolvency();
 
   const resText = outcome === "W" ? "Vitória" : outcome === "D" ? "Empate" : "Derrota";
   addNews(`${resText}: ${homeClub.name} ${pResult.homeGoals} x ${pResult.awayGoals} ${awayClub.name}.`);
@@ -978,14 +983,15 @@ function playCurrentRound() {
   state.marketingUsedThisRound = false;
   if (state.youthCooldown > 0) state.youthCooldown--;
   const completedRound = state.round;
-  state.round++;
-  if (state.round <= GAME_CONFIG.TOTAL_ROUNDS) {
-    refreshMarket();
-  } else {
-    state.finished = true;
+  if (!state.bankrupt) {
+    state.round++;
+    if (state.round <= GAME_CONFIG.TOTAL_ROUNDS) {
+      refreshMarket();
+    } else {
+      state.finished = true;
+    }
+    checkAndScheduleCupStage(completedRound);
   }
-
-  checkAndScheduleCupStage(completedRound);
 
   saveState();
   openMatchModal({
@@ -997,6 +1003,39 @@ function playCurrentRound() {
     isHome,
     dreEntry
   });
+}
+
+function evaluateFinancialSolvency() {
+  if (state.cash <= GAME_CONFIG.BANKRUPTCY_IMMEDIATE_THRESHOLD) {
+    state.bankrupt = true;
+    state.finished = true;
+    state.bankruptReason = `O caixa despencou para ${formatMoney(state.cash)} (abaixo do limite crítico de ${formatMoney(GAME_CONFIG.BANKRUPTCY_IMMEDIATE_THRESHOLD)}). A justiça decretou falência do clube.`;
+    addNews(`🚨 FALÊNCIA DECRETADA! ${state.bankruptReason}`);
+    return;
+  }
+
+  if (state.cash <= GAME_CONFIG.JUDICIAL_RECOVERY_THRESHOLD) {
+    state.recoveryRounds = (state.recoveryRounds || 0) + 1;
+    if (state.recoveryRounds >= GAME_CONFIG.MAX_RECOVERY_ROUNDS) {
+      state.bankrupt = true;
+      state.finished = true;
+      state.bankruptReason = `O clube permaneceu ${GAME_CONFIG.MAX_RECOVERY_ROUNDS} rodadas seguidas em Recuperação Judicial sem recuperar o caixa acima de ${formatMoney(GAME_CONFIG.JUDICIAL_RECOVERY_THRESHOLD)}.`;
+      addNews(`🚨 FALÊNCIA DECRETADA! ${state.bankruptReason}`);
+      return;
+    }
+    const pc = getClubById("player");
+    if (pc) pc.pts = Math.max(0, pc.pts - 3);
+    state.morale = clamp(state.morale - 10, 15, 100);
+    addNews("⚖️ RECUPERAÇÃO JUDICIAL (1/2): Punição de -3 pontos na Liga! Recupere o caixa acima de -R$ 500.000 na próxima rodada ou o clube falirá.");
+  } else {
+    if (state.recoveryRounds > 0) {
+      state.recoveryRounds = 0;
+      addNews("✅ Clube saiu da Recuperação Judicial! Finanças estabilizadas.");
+    } else if (state.cash < -300000) {
+      state.morale = clamp(state.morale - 6, 15, 100);
+      addNews("ALERTA FINANCEIRO: Caixa no vermelho gera atraso de salários e queda de moral!");
+    }
+  }
 }
 
 // ===================== MOTOR DA COPA DO BRASIL =====================
@@ -1426,10 +1465,12 @@ function calculateFinalScore() {
   // 2. Saúde Financeira (0 - 300): Caixa líquido (caixa - dívida)
   const netCash = state.cash - state.debt;
   let financeScore = 0;
-  if (netCash >= 2500000) financeScore = 300;
+  if (state.bankrupt) {
+    financeScore = 0;
+  } else if (netCash >= 2500000) financeScore = 300;
   else if (netCash <= -500000) financeScore = 0;
   else financeScore = Math.round(((netCash + 500000) / 3000000) * 300);
-  if (state.debt > 0) financeScore = Math.max(0, financeScore - 35);
+  if (!state.bankrupt && state.debt > 0) financeScore = Math.max(0, financeScore - 35);
 
   // 3. Patrimônio (0 - 200): Elenco + Infraestrutura
   const totalAssets = getSquadAssetValue() + getInfraAssetValue();
@@ -1440,11 +1481,16 @@ function calculateFinalScore() {
   const moralePart = clamp(Math.round((state.morale / 100) * 80), 10, 80);
   const brandScore = memberPart + moralePart;
 
-  const total = sportScore + financeScore + assetScore + brandScore;
+  const total = state.bankrupt
+    ? Math.min(350, Math.round((sportScore + assetScore + brandScore) * 0.5))
+    : sportScore + financeScore + assetScore + brandScore;
 
   let profile = "Gestor em Formação";
   let profileDesc = "Concluiu a temporada com aprendizados importantes sobre equilíbrio entre risco e caixa.";
-  if (total >= 820 && pos <= 2) {
+  if (state.bankrupt) {
+    profile = "🚨 Falência / Intervenção Judicial";
+    profileDesc = "Os custos fixos e/ou dívidas superaram a geração de receita. Lição empreendedora: controle o fluxo de caixa antes de expandir!";
+  } else if (total >= 820 && pos <= 2) {
     profile = "🏆 Magnata Campeão";
     profileDesc = "Domínio completo: resultados em campo, caixa saudável, patrimônio alto e torcida fiel!";
   } else if (financeScore >= 230 && assetScore >= 140) {
@@ -1477,11 +1523,18 @@ function openEndSeasonModal() {
   const score = calculateFinalScore();
   const playerClub = getClubById("player");
 
-  document.getElementById("end-title").textContent = `${state.clubName} — Fim da Temporada`;
+  document.getElementById("end-title").textContent = state.bankrupt
+    ? `🚨 ${state.clubName} — Falência Decretada (Rodada ${state.round})`
+    : `${state.clubName} — Fim da Temporada`;
   document.getElementById("end-total-score").textContent = `${score.total} / 1000`;
 
   const body = document.getElementById("end-modal-body");
   body.innerHTML = `
+    ${state.bankrupt ? `
+      <div class="bankrupt-banner">
+        <strong>🚨 INTERVENÇÃO JUDICIAL:</strong> ${state.bankruptReason}
+      </div>
+    ` : ""}
     <div class="profile-banner">
       <div style="font-size:1.15rem;font-weight:800;margin-bottom:4px;">Perfil de Gestão: ${score.profile}</div>
       <div class="muted" style="color:#e2e8f0;">${score.profileDesc}</div>
@@ -1596,7 +1649,13 @@ function renderAlerts() {
   const msgs = [];
   let isDanger = false;
 
-  if (state.cash < 0) {
+  if (state.bankrupt) {
+    msgs.push("🚨 FALÊNCIA DECRETADA! A temporada foi encerrada por insolvência financeira.");
+    isDanger = true;
+  } else if (state.recoveryRounds > 0) {
+    msgs.push(`⚖️ RECUPERAÇÃO JUDICIAL (${state.recoveryRounds}/${GAME_CONFIG.MAX_RECOVERY_ROUNDS}): Recupere o caixa acima de -R$ 500.000 nesta rodada (venda jogadores ou use crédito) ou o clube irá à FALÊNCIA!`);
+    isDanger = true;
+  } else if (state.cash < 0) {
     msgs.push("⚠️ Caixa negativo! Considere vender um jogador, reduzir custos ou usar crédito temporário.");
     isDanger = true;
   }
@@ -2392,4 +2451,410 @@ document.addEventListener("DOMContentLoaded", () => {
     renderInfraAndMarketing();
     renderDashboard();
   });
+
+  // Parâmetros de URL (?seed=TURMA&form=URL_GOOGLE_FORMS)
+  applyUrlParamsOnLoad();
+
+  // Botões de Progresso do Aluno
+  document.getElementById("btn-open-progress").addEventListener("click", openProgressModal);
+  document.getElementById("btn-close-progress").addEventListener("click", () => {
+    document.getElementById("progress-modal").classList.add("hidden");
+  });
+  document.getElementById("btn-copy-progress-code").addEventListener("click", () => {
+    const code = document.getElementById("progress-code-output").value;
+    copyTextToClipboard(code, "Código de progresso copiado! Envie ao professor.");
+  });
+  document.getElementById("btn-copy-progress-text").addEventListener("click", () => {
+    copyTextToClipboard(buildProgressPlainText(), "Resumo em texto copiado!");
+  });
+  document.getElementById("btn-send-google-form").addEventListener("click", sendToGoogleForms);
+  document.getElementById("btn-download-save").addEventListener("click", downloadSaveJson);
+
+  // Carregar save (.json) na tela inicial
+  const inputImportSave = document.getElementById("input-import-save");
+  document.getElementById("btn-import-save-setup").addEventListener("click", () => inputImportSave.click());
+  inputImportSave.addEventListener("change", e => {
+    const file = e.target.files[0];
+    if (file) importSaveJsonFile(file);
+    e.target.value = "";
+  });
+
+  // Painel do Professor
+  document.getElementById("btn-open-teacher").addEventListener("click", openTeacherModal);
+  document.getElementById("btn-close-teacher").addEventListener("click", () => {
+    document.getElementById("teacher-modal").classList.add("hidden");
+  });
+  document.getElementById("btn-teacher-parse").addEventListener("click", importTeacherCodesFromTextarea);
+  const inputTeacherJson = document.getElementById("input-teacher-json");
+  document.getElementById("btn-teacher-import-json").addEventListener("click", () => inputTeacherJson.click());
+  inputTeacherJson.addEventListener("change", e => {
+    if (e.target.files && e.target.files.length > 0) {
+      importTeacherJsonFiles(e.target.files);
+    }
+    e.target.value = "";
+  });
+  document.getElementById("btn-copy-class-link").addEventListener("click", copyTeacherClassLink);
+  document.getElementById("btn-teacher-export-csv").addEventListener("click", exportTeacherCsv);
+  document.getElementById("btn-teacher-clear").addEventListener("click", () => {
+    if (confirm("Limpar todos os alunos listados no Painel do Professor?")) {
+      localStorage.removeItem(TEACHER_STORAGE_KEY);
+      renderTeacherTable();
+      showToast("Lista da turma limpa.");
+    }
+  });
 });
+
+// ===================== PROGRESSO, GOOGLE FORMS & PAINEL DO PROFESSOR =====================
+function copyTextToClipboard(text, successMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => prompt("Copie o texto:", text));
+  } else {
+    prompt("Copie o texto:", text);
+  }
+}
+
+function applyUrlParamsOnLoad() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const seedParam = params.get("seed");
+    const formParam = params.get("form");
+    if (seedParam) {
+      const seedEl = document.getElementById("class-seed");
+      if (seedEl) seedEl.value = seedParam.trim().toUpperCase().slice(0, 20);
+      const tSeedEl = document.getElementById("teacher-seed-input");
+      if (tSeedEl) tSeedEl.value = seedParam.trim().toUpperCase().slice(0, 20);
+    }
+    if (formParam) {
+      localStorage.setItem(FORM_URL_STORAGE_KEY, formParam.trim());
+    }
+  } catch (e) {
+    // ignora erro de URL
+  }
+}
+
+function getFinancialStatusInfo(s = state) {
+  if (s.bankrupt) return { key: "bankrupt", label: "🔴 Falido", badge: "badge-danger" };
+  if (s.recoveryRounds > 0) return { key: "recovery", label: `🟠 Rec. Judicial (${s.recoveryRounds}/${GAME_CONFIG.MAX_RECOVERY_ROUNDS})`, badge: "badge-warning" };
+  if (s.cash < 0) return { key: "alert", label: "🟡 Caixa Negativo", badge: "badge-warning" };
+  return { key: "ok", label: "🟢 Saudável", badge: "badge-success" };
+}
+
+function buildProgressSnapshot(s = state) {
+  const prevState = state;
+  state = s;
+  const scoreObj = calculateFinalScore();
+  const pc = getClubById("player") || { pts: 0, w: 0, d: 0, l: 0 };
+  const fin = getFinancialStatusInfo(s);
+  const snap = {
+    v: 1,
+    seed: s.seed,
+    manager: s.managerName,
+    club: s.clubName,
+    short: getInitials(s.clubName),
+    crest: s.clubCrest,
+    round: Math.min(s.round, GAME_CONFIG.TOTAL_ROUNDS),
+    totalRounds: GAME_CONFIG.TOTAL_ROUNDS,
+    finished: Boolean(s.finished),
+    bankrupt: Boolean(s.bankrupt),
+    recoveryRounds: s.recoveryRounds || 0,
+    pos: scoreObj.pos,
+    pts: pc.pts,
+    cup: s.cup ? s.cup.playerStatus : "—",
+    cash: Math.round(s.cash),
+    debt: Math.round(s.debt),
+    assets: Math.round(scoreObj.totalAssets),
+    members: s.members,
+    morale: s.morale,
+    score: scoreObj.total,
+    statusKey: fin.key,
+    statusLabel: fin.label,
+    ts: new Date().toISOString()
+  };
+  state = prevState;
+  return snap;
+}
+
+function encodeProgressCode(snap) {
+  const json = JSON.stringify(snap);
+  const bytes = new TextEncoder().encode(json);
+  let bin = "";
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return "CGFC:" + btoa(bin);
+}
+
+function decodeProgressCode(rawCode) {
+  const cleaned = rawCode.trim();
+  const idx = cleaned.indexOf("CGFC:");
+  if (idx === -1) return null;
+  const payload = cleaned.slice(idx + 5).split(/\s+/)[0];
+  try {
+    const bin = atob(payload);
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    const json = new TextDecoder().decode(bytes);
+    const obj = JSON.parse(json);
+    if (obj && obj.club && obj.manager) return obj;
+  } catch (e) {
+    return null;
+  }
+  return null;
+}
+
+function buildProgressPlainText() {
+  const snap = buildProgressSnapshot(state);
+  const code = encodeProgressCode(snap);
+  return [
+    `CLUBE GESTOR FC — CHECKPOINT`,
+    `Turma: ${snap.seed} | Gestor: ${snap.manager} | Clube: ${snap.club}`,
+    `Progresso: ${snap.bankrupt ? "FALIDO" : snap.finished ? "TEMPORADA FINALIZADA" : `Rodada ${snap.round}/${snap.totalRounds}`}`,
+    `Liga: ${snap.pos}º (${snap.pts} pts) | Copa: ${snap.cup}`,
+    `Caixa: ${formatMoney(snap.cash)} | Dívida: ${formatMoney(snap.debt)} | Situação: ${snap.statusLabel}`,
+    `Score Parcial/Final: ${snap.score}/1000`,
+    `Código para o Painel do Professor:`,
+    code
+  ].join("\n");
+}
+
+function openProgressModal() {
+  if (!state) return;
+  const snap = buildProgressSnapshot(state);
+  const code = encodeProgressCode(snap);
+  document.getElementById("progress-code-output").value = code;
+
+  document.getElementById("progress-live-summary").innerHTML = `
+    <div class="line-item"><span>Clube / Gestor</span><strong>${snap.club} (${snap.manager})</strong></div>
+    <div class="line-item"><span>Progresso</span><strong>${snap.bankrupt ? "🚨 Falido" : snap.finished ? "🏁 Finalizado" : `Rodada ${snap.round}/${snap.totalRounds}`}</strong></div>
+    <div class="line-item"><span>Desempenho</span><strong>${snap.pos}º na Liga (${snap.pts} pts) • Copa: ${snap.cup}</strong></div>
+    <div class="line-item"><span>Situação Financeira</span><strong>${snap.statusLabel} (Caixa: ${formatMoney(snap.cash)})</strong></div>
+    <div class="line-item total"><span>Score Empreendedor Atual</span><strong class="pos-val">${snap.score} / 1000</strong></div>
+  `;
+
+  const savedFormUrl = localStorage.getItem(FORM_URL_STORAGE_KEY);
+  const hintEl = document.getElementById("google-form-hint");
+  if (savedFormUrl) {
+    hintEl.innerHTML = `<strong>Google Forms conectado pela turma!</strong> Clique em <em>Enviar no Google Forms</em> para abrir o formulário já preenchido com seus dados.`;
+  } else {
+    hintEl.innerHTML = `<strong>Dica:</strong> copie o <em>Código de Progresso</em> para enviar ao professor, ou clique em <em>Baixar Save (.json)</em> para continuar em outro computador na próxima aula.`;
+  }
+
+  document.getElementById("progress-modal").classList.remove("hidden");
+}
+
+function sendToGoogleForms() {
+  let formUrl = localStorage.getItem(FORM_URL_STORAGE_KEY) || "";
+  if (!formUrl) {
+    formUrl = prompt("Cole a URL pré-preenchida do Google Forms fornecida pelo professor (ex.: https://docs.google.com/forms/d/e/.../viewform?usp=pp_url&entry.12345=):");
+    if (!formUrl || !formUrl.trim()) return;
+    formUrl = formUrl.trim();
+    localStorage.setItem(FORM_URL_STORAGE_KEY, formUrl);
+  }
+  const text = buildProgressPlainText();
+  const finalUrl = formUrl.endsWith("=")
+    ? formUrl + encodeURIComponent(text)
+    : formUrl + (formUrl.includes("?") ? "&" : "?") + "cgfc=" + encodeURIComponent(encodeProgressCode(buildProgressSnapshot(state)));
+
+  copyTextToClipboard(text, "Resumo copiado e abrindo Google Forms!");
+  window.open(finalUrl, "_blank", "noopener");
+}
+
+function downloadSaveJson() {
+  if (!state) return;
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const safeName = state.clubName.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 20);
+  a.href = url;
+  a.download = `ClubeGestor_${safeName}_R${Math.min(state.round, GAME_CONFIG.TOTAL_ROUNDS)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("Arquivo de save (.json) baixado!");
+}
+
+function importSaveJsonFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed || parsed.version !== 1 || !parsed.clubName || !Array.isArray(parsed.squad)) {
+        showToast("Arquivo inválido! Selecione um save (.json) do Clube Gestor FC.");
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      state = loadState();
+      showScreen("game-screen");
+      switchTab("dashboard");
+      renderAll();
+      showToast(`Save de ${state.clubName} carregado com sucesso!`);
+    } catch (e) {
+      showToast("Erro ao ler o arquivo de save.");
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ===================== PAINEL DO PROFESSOR =====================
+function loadTeacherRecords() {
+  try {
+    const raw = localStorage.getItem(TEACHER_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveTeacherRecords(list) {
+  localStorage.setItem(TEACHER_STORAGE_KEY, JSON.stringify(list));
+}
+
+function upsertTeacherRecord(snap) {
+  const list = loadTeacherRecords();
+  const key = `${snap.seed}|${snap.manager}|${snap.club}`.toLowerCase();
+  const idx = list.findIndex(item => `${item.seed}|${item.manager}|${item.club}`.toLowerCase() === key);
+  if (idx >= 0) list[idx] = snap;
+  else list.push(snap);
+  saveTeacherRecords(list);
+}
+
+function removeTeacherRecord(index) {
+  const list = loadTeacherRecords();
+  list.splice(index, 1);
+  saveTeacherRecords(list);
+  renderTeacherTable();
+}
+
+function openTeacherModal() {
+  const savedForm = localStorage.getItem(FORM_URL_STORAGE_KEY);
+  if (savedForm) document.getElementById("teacher-form-url").value = savedForm;
+  renderTeacherTable();
+  document.getElementById("teacher-modal").classList.remove("hidden");
+}
+
+function importTeacherCodesFromTextarea() {
+  const box = document.getElementById("teacher-import-codes");
+  const raw = box.value || "";
+  const matches = raw.match(/CGFC:[A-Za-z0-9+/=]+/g) || [];
+  let added = 0;
+  matches.forEach(code => {
+    const snap = decodeProgressCode(code);
+    if (snap) {
+      upsertTeacherRecord(snap);
+      added++;
+    }
+  });
+  if (added === 0) {
+    showToast("Nenhum código CGFC:... válido encontrado.");
+    return;
+  }
+  box.value = "";
+  renderTeacherTable();
+  showToast(`${added} registro(s) importado(s) para o Painel da Turma!`);
+}
+
+function importTeacherJsonFiles(files) {
+  let count = 0;
+  Array.from(files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (parsed && parsed.version === 1 && parsed.clubName) {
+          const snap = buildProgressSnapshot(parsed);
+          upsertTeacherRecord(snap);
+          count++;
+          renderTeacherTable();
+          showToast(`${count} save(s) adicionado(s) ao painel!`);
+        }
+      } catch (e) {
+        // ignora arquivo inválido
+      }
+    };
+    reader.readAsText(file);
+  });
+}
+
+function copyTeacherClassLink() {
+  const seed = (document.getElementById("teacher-seed-input").value || "TURMA-2026").trim().toUpperCase();
+  const formUrl = (document.getElementById("teacher-form-url").value || "").trim();
+  if (formUrl) localStorage.setItem(FORM_URL_STORAGE_KEY, formUrl);
+
+  const base = window.location.origin + window.location.pathname;
+  const params = new URLSearchParams();
+  params.set("seed", seed);
+  if (formUrl) params.set("form", formUrl);
+  const fullLink = `${base}?${params.toString()}`;
+  copyTextToClipboard(fullLink, "Link da turma copiado! Envie aos alunos.");
+}
+
+function exportTeacherCsv() {
+  const list = loadTeacherRecords().sort((a, b) => b.score - a.score);
+  if (list.length === 0) {
+    showToast("Nenhum aluno na tabela para exportar.");
+    return;
+  }
+  const header = ["Posicao_Turma", "Turma", "Gestor", "Clube", "Rodada", "Posicao_Liga", "Pontos_Liga", "Copa", "Caixa", "Divida", "Patrimonio", "Socios", "Moral", "Situacao", "Score"];
+  const rows = list.map((r, i) => [
+    i + 1,
+    r.seed,
+    r.manager,
+    r.club,
+    r.bankrupt ? "Falido" : r.finished ? "Finalizado" : `R${r.round}/${r.totalRounds}`,
+    `${r.pos}o`,
+    r.pts,
+    r.cup,
+    r.cash,
+    r.debt,
+    r.assets,
+    r.members,
+    `${r.morale}%`,
+    r.statusLabel.replace(/^[^\w]+/, ""),
+    r.score
+  ]);
+  const csv = "\uFEFF" + [header, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Ranking_Turma_ClubeGestorFC.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("Planilha CSV exportada!");
+}
+
+function renderTeacherTable() {
+  const list = loadTeacherRecords().sort((a, b) => b.score - a.score);
+  document.getElementById("teacher-count").textContent = list.length;
+  const tbody = document.querySelector("#teacher-table tbody");
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="muted">Nenhum aluno importado ainda. Cole os códigos <code>CGFC:...</code> enviados pelos alunos acima.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map((r, idx) => {
+    const badgeCls = r.statusKey === "bankrupt" ? "badge-danger" : r.statusKey === "ok" ? "badge-success" : "badge-warning";
+    const progText = r.bankrupt ? "🚨 Falido" : r.finished ? "🏁 Finalizado" : `R${r.round}/${r.totalRounds}`;
+    return `
+      <tr>
+        <td><strong>${idx + 1}º</strong></td>
+        <td>
+          <div class="club-cell">
+            ${renderCrestSVG(r.crest, r.short || "CG", 24)}
+            <div>
+              <strong>${r.club}</strong>
+              <div class="muted" style="font-size:0.76rem;">${r.manager}</div>
+            </div>
+          </div>
+        </td>
+        <td><span class="seed-pill">${r.seed}</span></td>
+        <td>${progText}</td>
+        <td><strong>${r.pos}º</strong> (${r.pts} pts)<div class="muted" style="font-size:0.75rem;">${r.cup}</div></td>
+        <td>
+          <div class="${r.cash < 0 ? "neg-val" : "pos-val"}"><strong>${formatMoney(r.cash)}</strong></div>
+          <div class="muted" style="font-size:0.75rem;">Dív: ${formatMoney(r.debt)}</div>
+        </td>
+        <td><span class="badge ${badgeCls}">${r.statusLabel}</span></td>
+        <td><strong style="font-size:1.05rem;">${r.score}</strong></td>
+        <td><button class="btn btn-ghost btn-sm" onclick="removeTeacherRecord(${idx})" title="Remover">✕</button></td>
+      </tr>
+    `;
+  }).join("");
+}

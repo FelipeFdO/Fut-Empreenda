@@ -293,6 +293,44 @@ body {
   gap: 10px;
 }
 
+.setup-secondary-row {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+.setup-secondary-row .btn { flex: 1; }
+
+.code-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: #cbd5e1;
+  font-family: Consolas, monospace;
+  font-size: 0.8rem;
+  resize: vertical;
+}
+
+.progress-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.bankrupt-banner {
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  color: #fecaca;
+}
+
+@media (max-width: 720px) {
+  .progress-actions-grid { grid-template-columns: 1fr; }
+}
+
 /* ===================== BUTTONS ===================== */
 .btn {
   display: inline-flex;

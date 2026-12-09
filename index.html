@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -98,6 +98,11 @@
           <div class="setup-actions">
             <button type="submit" class="btn btn-primary btn-lg">Iniciar Temporada ⚽</button>
             <button type="button" id="btn-continue-saved" class="btn btn-secondary btn-lg hidden">Continuar Jogo Salvo</button>
+            <div class="setup-secondary-row">
+              <button type="button" id="btn-import-save-setup" class="btn btn-ghost btn-sm">📂 Carregar Save (.json)</button>
+              <button type="button" id="btn-open-teacher" class="btn btn-ghost btn-sm">👨‍🏫 Painel do Professor</button>
+            </div>
+            <input type="file" id="input-import-save" accept=".json" class="hidden" />
           </div>
         </form>
       </div>
@@ -143,6 +148,7 @@
 
       <div class="topbar-actions">
         <button id="btn-play-round" class="btn btn-primary btn-play">Jogar Rodada ▶</button>
+        <button id="btn-open-progress" class="btn btn-secondary btn-sm" title="Salvar ou enviar progresso ao professor">📤 Progresso</button>
         <button id="btn-reset-game" class="btn btn-ghost btn-sm" title="Reiniciar desafio">↺ Reiniciar</button>
       </div>
     </header>
@@ -611,10 +617,110 @@
     </div>
   </div>
 
+  <!-- MODAL: SALVAR E ENVIAR PROGRESSO (ALUNO) -->
+  <div id="progress-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-info">📤 Acompanhamento da Turma</span>
+          <h2>Salvar &amp; Enviar Progresso</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-progress">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="progress-live-summary" class="squad-summary-box" style="margin-bottom:14px;"></div>
+
+        <div class="form-group">
+          <label for="progress-code-output">Código de Progresso (envie ao professor para entrar no Painel da Turma)</label>
+          <textarea id="progress-code-output" class="code-textarea" rows="3" readonly></textarea>
+        </div>
+
+        <div class="progress-actions-grid">
+          <button type="button" id="btn-copy-progress-code" class="btn btn-primary">📋 Copiar Código de Progresso</button>
+          <button type="button" id="btn-copy-progress-text" class="btn btn-secondary">📝 Copiar Resumo em Texto</button>
+          <button type="button" id="btn-send-google-form" class="btn btn-secondary">📨 Enviar no Google Forms</button>
+          <button type="button" id="btn-download-save" class="btn btn-ghost">💾 Baixar Save (.json)</button>
+        </div>
+
+        <div id="google-form-hint" class="challenge-info-box" style="margin-top:14px;margin-bottom:0;">
+          <strong>Dica para trocar de computador:</strong> clique em <em>Baixar Save (.json)</em> e, na próxima aula, use <em>Carregar Save (.json)</em> na tela inicial.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PAINEL DO PROFESSOR -->
+  <div id="teacher-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-success">👨‍🏫 Modo Professor</span>
+          <h2>Painel de Acompanhamento da Turma</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-teacher">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card" style="background:var(--surface-2);">
+            <h3 style="margin-bottom:8px;">📥 Importar Códigos dos Alunos</h3>
+            <p class="muted" style="margin-bottom:8px;">Cole um ou vários códigos <code>CGFC:...</code> (um por linha, copiados do Classroom ou Google Forms).</p>
+            <textarea id="teacher-import-codes" class="code-textarea" rows="3" placeholder="Cole aqui os códigos CGFC:... dos alunos"></textarea>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-teacher-parse" class="btn btn-primary btn-sm">➕ Adicionar à Tabela</button>
+              <button type="button" id="btn-teacher-import-json" class="btn btn-secondary btn-sm">📂 Importar Save (.json)</button>
+              <input type="file" id="input-teacher-json" accept=".json" multiple class="hidden" />
+            </div>
+          </div>
+
+          <div class="card" style="background:var(--surface-2);">
+            <h3 style="margin-bottom:8px;">🔗 Gerar Link da Turma + Google Forms</h3>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="teacher-seed-input">Código da Turma</label>
+              <input type="text" id="teacher-seed-input" value="TURMA-2026" maxlength="20" />
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="teacher-form-url">URL pré-preenchida do Google Forms (opcional)</label>
+              <input type="text" id="teacher-form-url" placeholder="https://docs.google.com/forms/d/e/.../viewform?usp=pp_url&entry.12345=" />
+            </div>
+            <button type="button" id="btn-copy-class-link" class="btn btn-secondary btn-sm">🔗 Copiar Link Pronto para os Alunos</button>
+          </div>
+        </div>
+
+        <div class="card-header" style="margin-bottom:8px;">
+          <h3>📊 Ranking &amp; Saúde Financeira da Turma (<span id="teacher-count">0</span> equipes)</h3>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="btn-teacher-export-csv" class="btn btn-secondary btn-sm">⬇️ Exportar CSV</button>
+            <button type="button" id="btn-teacher-clear" class="btn btn-danger btn-sm">🗑️ Limpar Lista</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="teacher-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Clube / Gestor</th>
+                <th>Turma</th>
+                <th>Progresso</th>
+                <th>Liga / Copa</th>
+                <th>Caixa / Dívida</th>
+                <th>Situação</th>
+                <th>Score</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=3"></script>
-  <script src="game.js?v=3"></script>
+  <script src="game-data.js?v=4"></script>
+  <script src="game.js?v=4"></script>
 </body>
 </html>
