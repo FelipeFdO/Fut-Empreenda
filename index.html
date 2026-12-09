@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -531,10 +531,21 @@
 
           <div class="card">
             <div class="card-header">
-              <h2>📅 Calendário do Seu Clube</h2>
+              <h2>📅 Calendário da Liga</h2>
             </div>
             <div id="schedule-list" class="schedule-list"></div>
           </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <div>
+              <h2>🇧🇷 Copa do Brasil — Mata-Mata</h2>
+              <small class="muted">Jogo único com pênaltis em caso de empate! Disputada após as rodadas 4 (Quartas), 8 (Semifinal) e 12 (Final).</small>
+            </div>
+            <span class="badge badge-warning" id="cup-status-badge">Aguardando Quartas (após R4)</span>
+          </div>
+          <div id="cup-bracket" class="cup-bracket"></div>
         </div>
       </div>
     </main>
@@ -603,7 +614,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js"></script>
-  <script src="game.js"></script>
+  <script src="game-data.js?v=3"></script>
+  <script src="game.js?v=3"></script>
 </body>
 </html>

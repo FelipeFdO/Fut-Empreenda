@@ -103,6 +103,40 @@ function generateSchedule(clubIds) {
   return [...firstHalf, ...secondHalf];
 }
 
+function createCupBracket(clubIds, seedStr) {
+  const rng = createRng(hashSeed(seedStr + "_COPA"));
+  const shuffled = [...clubIds];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const qf = [];
+  for (let i = 0; i < 4; i++) {
+    qf.push({
+      home: shuffled[i * 2],
+      away: shuffled[i * 2 + 1],
+      played: false,
+      homeGoals: null,
+      awayGoals: null,
+      penalties: null,
+      winner: null
+    });
+  }
+  const sf = [0, 1].map(() => ({
+    home: null, away: null, played: false, homeGoals: null, awayGoals: null, penalties: null, winner: null
+  }));
+  const fin = [{
+    home: null, away: null, played: false, homeGoals: null, awayGoals: null, penalties: null, winner: null
+  }];
+  return {
+    pendingStage: null,
+    completedStages: [],
+    rounds: [qf, sf, fin],
+    championId: null,
+    playerStatus: "Quartas de Final"
+  };
+}
+
 // ===================== CRIAÇÃO DO ESTADO INICIAL =====================
 function createNewGame({ managerName, clubName, clubColor, clubCrest, seed }) {
   const seedNorm = seed.trim().toUpperCase() || "TURMA-2026";
@@ -181,6 +215,7 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed }) {
     nextPlayerId: 100,
     clubs,
     schedule: generateSchedule(clubs.map(c => c.id)),
+    cup: createCupBracket(clubs.map(c => c.id), seedNorm),
     squad,
     market: [],
     dreHistory: [],
@@ -230,6 +265,9 @@ function loadState() {
       ["stadium", "training", "ct_defense", "ct_midfield", "ct_attack", "medical", "youth"].forEach(k => {
         if (!parsed.infra[k]) parsed.infra[k] = 1;
       });
+      if (!parsed.cup && Array.isArray(parsed.clubs)) {
+        parsed.cup = createCupBracket(parsed.clubs.map(c => c.id), parsed.seed || "TURMA-2026");
+      }
       if (Array.isArray(parsed.clubs)) {
         parsed.clubs.forEach(c => {
           if (!c.crest) {
@@ -467,7 +505,8 @@ function toggleStarter(playerId) {
   const p = state.squad.find(x => x.id === playerId);
   if (!p) return;
   if (!p.starter && getStarters().length >= 11) {
-    showToast("Já existem 11 titulares escalados. Desmarque um jogador primeiro.");
+    showToast("Limite de 11 titulares atingido! Desmarque um titular primeiro.");
+    renderSquad();
     return;
   }
   p.starter = !p.starter;
@@ -935,9 +974,10 @@ function playCurrentRound() {
   const resText = outcome === "W" ? "Vitória" : outcome === "D" ? "Empate" : "Derrota";
   addNews(`${resText}: ${homeClub.name} ${pResult.homeGoals} x ${pResult.awayGoals} ${awayClub.name}.`);
 
-  // Prepara próxima rodada
+  // Prepara próxima rodada e verifica se há fase da Copa do Brasil agendada
   state.marketingUsedThisRound = false;
   if (state.youthCooldown > 0) state.youthCooldown--;
+  const completedRound = state.round;
   state.round++;
   if (state.round <= GAME_CONFIG.TOTAL_ROUNDS) {
     refreshMarket();
@@ -945,13 +985,229 @@ function playCurrentRound() {
     state.finished = true;
   }
 
+  checkAndScheduleCupStage(completedRound);
+
   saveState();
   openMatchModal({
-    roundNum: roundIdx + 1,
+    modalTitle: `Dia de Jogo — Rodada ${roundIdx + 1}`,
     homeClub,
     awayClub,
     homeGoals: pResult.homeGoals,
     awayGoals: pResult.awayGoals,
+    isHome,
+    dreEntry
+  });
+}
+
+// ===================== MOTOR DA COPA DO BRASIL =====================
+function simulatePenalties() {
+  let h = 0, a = 0;
+  for (let i = 0; i < 5; i++) {
+    if (nextRand() < 0.76) h++;
+    if (nextRand() < 0.76) a++;
+  }
+  while (h === a) {
+    const sh = nextRand() < 0.74;
+    const sa = nextRand() < 0.74;
+    if (sh) h++;
+    if (sa) a++;
+  }
+  return { home: h, away: a };
+}
+
+function advanceCupWinners(stageIndex) {
+  const matches = state.cup.rounds[stageIndex];
+  if (stageIndex < 2) {
+    const nextMatches = state.cup.rounds[stageIndex + 1];
+    for (let i = 0; i < nextMatches.length; i++) {
+      nextMatches[i].home = matches[i * 2].winner;
+      nextMatches[i].away = matches[i * 2 + 1].winner;
+    }
+  } else {
+    state.cup.championId = matches[0].winner;
+  }
+}
+
+function checkAndScheduleCupStage(completedRound) {
+  const due = GAME_CONFIG.CUP_SCHEDULE.find(
+    s => s.afterRound === completedRound && !state.cup.completedStages.includes(s.stageIndex)
+  );
+  if (!due) return;
+
+  const matches = state.cup.rounds[due.stageIndex];
+  const playerMatch = matches.find(m => m.home === "player" || m.away === "player");
+
+  if (playerMatch) {
+    state.cup.pendingStage = due.stageIndex;
+    addNews(`🇧🇷 Copa do Brasil: Chegou a hora da ${due.name}! Prêmio de ${formatMoney(due.prizeWin)} por avançar.`);
+  } else {
+    // Jogador já foi eliminado: simula a fase nos bastidores
+    matches.forEach(m => {
+      const hc = getClubById(m.home);
+      const ac = getClubById(m.away);
+      const res = simulateMatchResult(hc.ovr, ac.ovr, hc.style, ac.style);
+      m.homeGoals = res.homeGoals;
+      m.awayGoals = res.awayGoals;
+      m.played = true;
+      if (res.homeGoals === res.awayGoals) {
+        m.penalties = simulatePenalties();
+        m.winner = m.penalties.home > m.penalties.away ? m.home : m.away;
+      } else {
+        m.winner = res.homeGoals > res.awayGoals ? m.home : m.away;
+      }
+    });
+    advanceCupWinners(due.stageIndex);
+    state.cup.completedStages.push(due.stageIndex);
+    if (due.stageIndex === 2 && state.cup.championId) {
+      const champ = getClubById(state.cup.championId);
+      addNews(`🇧🇷 Copa do Brasil encerrada! ${champ.name} conquistou o título.`);
+    }
+  }
+}
+
+function getPendingCupInfo() {
+  if (!state.cup || state.cup.pendingStage === null || state.cup.pendingStage === undefined) return null;
+  const stageIdx = state.cup.pendingStage;
+  const meta = GAME_CONFIG.CUP_SCHEDULE[stageIdx];
+  const match = state.cup.rounds[stageIdx].find(m => m.home === "player" || m.away === "player");
+  if (!meta || !match) return null;
+  return { stageIdx, meta, match };
+}
+
+function playCupStage() {
+  const pending = getPendingCupInfo();
+  if (!pending) return;
+
+  const check = validateLineup();
+  if (!check.ok) {
+    showToast(check.msg);
+    switchTab("squad");
+    return;
+  }
+
+  const { stageIdx, meta, match: playerMatch } = pending;
+  const matches = state.cup.rounds[stageIdx];
+  const isHome = playerMatch.home === "player";
+  const opponent = getClubById(isHome ? playerMatch.away : playerMatch.home);
+
+  const playerOvr = getTeamEffectiveOvr();
+  const form = FORMATIONS_CATALOG[state.formation] || FORMATIONS_CATALOG["4-4-2"];
+  const coach = getCurrentCoach();
+  const ctDefBonus = INFRA_CATALOG.ct_defense.levels[(state.infra.ct_defense || 1) - 1].sectorBonus;
+  const ctMidBonus = INFRA_CATALOG.ct_midfield.levels[(state.infra.ct_midfield || 1) - 1].sectorBonus;
+  const ctAtkBonus = INFRA_CATALOG.ct_attack.levels[(state.infra.ct_attack || 1) - 1].sectorBonus;
+  const playerExtra = {
+    atk: form.atkBonus + coach.atkBonus + ctAtkBonus + ctMidBonus * 0.5,
+    def: form.defBonus + coach.defBonus + ctDefBonus + ctMidBonus * 0.5
+  };
+
+  const pResult = isHome
+    ? simulateMatchResult(playerOvr, opponent.ovr, state.tactic, opponent.style, playerExtra, { atk: 0, def: 0 })
+    : simulateMatchResult(opponent.ovr, playerOvr, opponent.style, state.tactic, { atk: 0, def: 0 }, playerExtra);
+
+  playerMatch.homeGoals = pResult.homeGoals;
+  playerMatch.awayGoals = pResult.awayGoals;
+  playerMatch.played = true;
+
+  if (pResult.homeGoals === pResult.awayGoals) {
+    playerMatch.penalties = simulatePenalties();
+    playerMatch.winner = playerMatch.penalties.home > playerMatch.penalties.away ? playerMatch.home : playerMatch.away;
+  } else {
+    playerMatch.winner = pResult.homeGoals > pResult.awayGoals ? playerMatch.home : playerMatch.away;
+  }
+
+  // Simula os demais confrontos da mesma fase
+  matches.forEach(m => {
+    if (m === playerMatch) return;
+    const hc = getClubById(m.home);
+    const ac = getClubById(m.away);
+    const res = simulateMatchResult(hc.ovr, ac.ovr, hc.style, ac.style);
+    m.homeGoals = res.homeGoals;
+    m.awayGoals = res.awayGoals;
+    m.played = true;
+    if (res.homeGoals === res.awayGoals) {
+      m.penalties = simulatePenalties();
+      m.winner = m.penalties.home > m.penalties.away ? m.home : m.away;
+    } else {
+      m.winner = res.homeGoals > res.awayGoals ? m.home : m.away;
+    }
+  });
+
+  advanceCupWinners(stageIdx);
+  state.cup.completedStages.push(stageIdx);
+  state.cup.pendingStage = null;
+
+  const playerWon = playerMatch.winner === "player";
+  if (playerWon) {
+    if (stageIdx === 0) state.cup.playerStatus = "Semifinal";
+    else if (stageIdx === 1) state.cup.playerStatus = "Grande Final";
+    else state.cup.playerStatus = "🏆 Campeão da Copa do Brasil";
+  } else {
+    state.cup.playerStatus = stageIdx === 2 ? "🥈 Vice-Campeão da Copa" : `Eliminado (${meta.name})`;
+  }
+
+  // Finanças da Copa (bilheteria se casa + premiação gorda - custo operacional de jogo)
+  let ticketRevenue = 0;
+  let attendance = 0;
+  if (isHome) {
+    const ticketEst = estimateTicketDemand(state.ticketPrice, opponent);
+    ticketRevenue = Math.round(ticketEst.revenue * 1.15); // Copa tem apelo maior de público
+    attendance = ticketEst.attendance;
+  }
+  const prizeRevenue = meta.prizeParticipation + (playerWon ? meta.prizeWin : 0);
+  const matchOpCost = 25000;
+  const operationalNet = ticketRevenue + prizeRevenue - matchOpCost;
+  state.cash += operationalNet;
+
+  const shortStage = stageIdx === 0 ? "Copa QF" : stageIdx === 1 ? "Copa SF" : "Copa FIN";
+  const dreEntry = {
+    round: shortStage,
+    ticketRevenue,
+    attendance,
+    memberRevenue: 0,
+    sponsorAndPrizes: prizeRevenue,
+    transferNet: 0,
+    fixedCosts: matchOpCost,
+    interestExpense: 0,
+    netResult: operationalNet,
+    operationalNet,
+    endingCash: state.cash,
+    isCup: true
+  };
+  state.dreHistory.push(dreEntry);
+
+  // Moral, sócios e desgaste físico (dilema da Copa!)
+  if (playerWon) {
+    state.morale = clamp(state.morale + (stageIdx === 2 ? 12 : 6), 15, 100);
+    state.members += stageIdx === 2 ? 320 : 120;
+  } else {
+    state.morale = clamp(state.morale - 5, 15, 100);
+  }
+
+  const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus;
+  const fitnessBonus = state.staff.fitness ? 6 : 0;
+  const cupDrain = Math.round((state.tactic === "offensive" ? 16 : state.tactic === "defensive" ? 10 : 13));
+  state.squad.forEach(p => {
+    if (p.starter) {
+      p.energy = clamp(p.energy - cupDrain + Math.round((medBonus + fitnessBonus) * 0.5), 35, 100);
+    } else {
+      p.energy = clamp(p.energy + 10, 45, 100);
+    }
+  });
+
+  const homeClub = getClubById(playerMatch.home);
+  const awayClub = getClubById(playerMatch.away);
+  const penStr = playerMatch.penalties ? ` (Pên: ${playerMatch.penalties.home}x${playerMatch.penalties.away})` : "";
+  addNews(`🇧🇷 Copa (${meta.name}): ${homeClub.name} ${pResult.homeGoals}x${pResult.awayGoals}${penStr} ${awayClub.name} — ${playerWon ? `Avançou! +${formatMoney(prizeRevenue)}` : "Eliminado."}`);
+
+  saveState();
+  openMatchModal({
+    modalTitle: `🇧🇷 Copa do Brasil — ${meta.name}`,
+    homeClub,
+    awayClub,
+    homeGoals: pResult.homeGoals,
+    awayGoals: pResult.awayGoals,
+    penalties: playerMatch.penalties,
     isHome,
     dreEntry
   });
@@ -971,7 +1227,7 @@ function applyMatchToStandings(home, away, hg, ag) {
 }
 
 // ===================== MODAL DE DIA DE JOGO (ANIMAÇÃO RÁPIDA) =====================
-function openMatchModal({ roundNum, homeClub, awayClub, homeGoals, awayGoals, isHome, dreEntry }) {
+function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, penalties = null, isHome, dreEntry }) {
   const modal = document.getElementById("match-modal");
   const title = document.getElementById("match-modal-title");
   const clock = document.getElementById("match-clock");
@@ -982,7 +1238,7 @@ function openMatchModal({ roundNum, homeClub, awayClub, homeGoals, awayGoals, is
   const btnSkip = document.getElementById("btn-skip-match");
   const btnClose = document.getElementById("btn-close-match");
 
-  title.textContent = `Dia de Jogo — Rodada ${roundNum}`;
+  title.textContent = modalTitle || "Dia de Jogo";
   clock.textContent = "00'";
   fill.style.width = "0%";
   eventsBox.innerHTML = "";
@@ -1016,20 +1272,31 @@ function openMatchModal({ roundNum, homeClub, awayClub, homeGoals, awayGoals, is
   }
   timeline.push({ min: 76, goal: false, text: "🔥 Reta final de jogo! A torcida empurra das arquibancadas." });
   timeline.sort((a, b) => a.min - b.min);
+  if (penalties) {
+    const penWinner = penalties.home > penalties.away ? homeClub.name : awayClub.name;
+    timeline.push({
+      min: 90,
+      goal: true,
+      text: `🎯 PÊNALTIS! ${homeClub.name} ${penalties.home} x ${penalties.away} ${awayClub.name} — ${penWinner} vence a disputa!`
+    });
+  }
 
   let liveH = 0;
   let liveA = 0;
   let minute = 0;
   let eventIdx = 0;
 
-  function renderScoreboard(h, a) {
+  function renderScoreboard(h, a, showPen = false) {
     scoreboard.innerHTML = `
       <div class="team-side">
         <div class="team-avatar">${renderCrestSVG(homeClub.crest, homeClub.short, 60)}</div>
         <strong>${homeClub.name}</strong>
         <span>Mandante</span>
       </div>
-      <div class="score-numbers">${h} - ${a}</div>
+      <div>
+        <div class="score-numbers">${h} - ${a}</div>
+        ${showPen && penalties ? `<div class="badge badge-warning" style="margin-top:4px;">Pênaltis: ${penalties.home} - ${penalties.away}</div>` : ""}
+      </div>
       <div class="team-side">
         <div class="team-avatar">${renderCrestSVG(awayClub.crest, awayClub.short, 60)}</div>
         <strong>${awayClub.name}</strong>
@@ -1042,7 +1309,7 @@ function openMatchModal({ roundNum, homeClub, awayClub, homeGoals, awayGoals, is
     clearInterval(matchTimer);
     while (eventIdx < timeline.length) {
       const ev = timeline[eventIdx++];
-      if (ev.goal) {
+      if (ev.goal && ev.team) {
         if (ev.team === "home") liveH++; else liveA++;
       }
       const line = document.createElement("div");
@@ -1050,34 +1317,34 @@ function openMatchModal({ roundNum, homeClub, awayClub, homeGoals, awayGoals, is
       line.textContent = `${ev.min}' — ${ev.text}`;
       eventsBox.appendChild(line);
     }
-    clock.textContent = "90' FIM";
+    clock.textContent = penalties ? "PÊNALTIS FIM" : "90' FIM";
     fill.style.width = "100%";
-    renderScoreboard(homeGoals, awayGoals);
+    renderScoreboard(homeGoals, awayGoals, true);
     eventsBox.scrollTop = eventsBox.scrollHeight;
 
     const opClass = dreEntry.operationalNet >= 0 ? "pos-val" : "neg-val";
     dreSummary.innerHTML = `
-      <h3 style="margin-bottom:8px;">📑 Resumo Financeiro da Rodada ${roundNum}</h3>
+      <h3 style="margin-bottom:8px;">📑 Resumo Financeiro (${dreEntry.isCup ? dreEntry.round : `Rodada ${dreEntry.round}`})</h3>
       ${isHome ? `<div class="line-item"><span>🎟️ Bilheteria (${dreEntry.attendance.toLocaleString("pt-BR")} torcedores)</span><span class="pos-val">+ ${formatMoney(dreEntry.ticketRevenue)}</span></div>` : `<div class="line-item"><span>✈️ Jogo Fora de Casa (sem bilheteria)</span><span class="muted">R$ 0</span></div>`}
-      <div class="line-item"><span>👥 Sócio-Torcedor (${state.members.toLocaleString("pt-BR")} sócios)</span><span class="pos-val">+ ${formatMoney(dreEntry.memberRevenue)}</span></div>
-      <div class="line-item"><span>🤝 Patrocínio + Cota de TV</span><span class="pos-val">+ ${formatMoney(dreEntry.sponsorAndPrizes)}</span></div>
-      <div class="line-item"><span>💸 Folha Salarial + Manutenção</span><span class="neg-val">- ${formatMoney(dreEntry.fixedCosts)}</span></div>
+      ${!dreEntry.isCup ? `<div class="line-item"><span>👥 Sócio-Torcedor (${state.members.toLocaleString("pt-BR")} sócios)</span><span class="pos-val">+ ${formatMoney(dreEntry.memberRevenue)}</span></div>` : ""}
+      <div class="line-item"><span>${dreEntry.isCup ? "🏆 Premiação da Copa do Brasil" : "🤝 Patrocínio + Cota de TV"}</span><span class="pos-val">+ ${formatMoney(dreEntry.sponsorAndPrizes)}</span></div>
+      <div class="line-item"><span>💸 ${dreEntry.isCup ? "Custos Operacionais da Partida" : "Folha Salarial + Manutenção"}</span><span class="neg-val">- ${formatMoney(dreEntry.fixedCosts)}</span></div>
       ${dreEntry.interestExpense > 0 ? `<div class="line-item"><span>🏦 Juros de Empréstimo (8%)</span><span class="neg-val">- ${formatMoney(dreEntry.interestExpense)}</span></div>` : ""}
-      <div class="line-item total"><span>Resultado Operacional da Rodada</span><span class="${opClass}">${dreEntry.operationalNet >= 0 ? "+" : ""}${formatMoney(dreEntry.operationalNet)}</span></div>
+      <div class="line-item total"><span>Resultado Operacional</span><span class="${opClass}">${dreEntry.operationalNet >= 0 ? "+" : ""}${formatMoney(dreEntry.operationalNet)}</span></div>
     `;
     dreSummary.classList.remove("hidden");
     btnSkip.classList.add("hidden");
     btnClose.classList.remove("hidden");
   }
 
-  renderScoreboard(0, 0);
+  renderScoreboard(0, 0, false);
   modal.classList.remove("hidden");
 
   btnSkip.onclick = finishSimulation;
   btnClose.onclick = () => {
     modal.classList.add("hidden");
     renderAll();
-    checkPostRoundEvents();
+    if (!dreEntry.isCup) checkPostRoundEvents();
   };
 
   clearInterval(matchTimer);
@@ -1092,9 +1359,9 @@ function openMatchModal({ roundNum, homeClub, awayClub, homeGoals, awayGoals, is
 
     while (eventIdx < timeline.length && timeline[eventIdx].min <= minute) {
       const ev = timeline[eventIdx++];
-      if (ev.goal) {
+      if (ev.goal && ev.team) {
         if (ev.team === "home") liveH++; else liveA++;
-        renderScoreboard(liveH, liveA);
+        renderScoreboard(liveH, liveA, false);
       }
       const line = document.createElement("div");
       line.className = `match-event-line ${ev.goal ? "goal" : ""}`;
@@ -1146,9 +1413,15 @@ function checkPostRoundEvents() {
 
 function calculateFinalScore() {
   const pos = getPlayerPosition();
-  // 1. Esportivo (0 - 300)
-  const posTable = [300, 255, 215, 175, 140, 105, 70, 40];
-  const sportScore = posTable[pos - 1] || 40;
+  // 1. Esportivo (0 - 300) + bônus Copa do Brasil
+  const posTable = [280, 240, 205, 170, 135, 100, 70, 40];
+  let cupBonus = 0;
+  if (state.cup) {
+    if (state.cup.championId === "player") cupBonus = 45;
+    else if (state.cup.playerStatus && state.cup.playerStatus.includes("Vice")) cupBonus = 25;
+    else if (state.cup.playerStatus && state.cup.playerStatus.includes("Semifinal")) cupBonus = 12;
+  }
+  const sportScore = Math.min(300, (posTable[pos - 1] || 40) + cupBonus);
 
   // 2. Saúde Financeira (0 - 300): Caixa líquido (caixa - dívida)
   const netCash = state.cash - state.debt;
@@ -1226,7 +1499,8 @@ function openEndSeasonModal() {
         <h3 style="margin-bottom:10px;">Resumo da Campanha</h3>
         <div class="line-item"><span>Gestor / Dupla</span><strong>${state.managerName}</strong></div>
         <div class="line-item"><span>Código da Turma</span><strong>${state.seed}</strong></div>
-        <div class="line-item"><span>Campanha</span><strong>${playerClub.pts} pts (${playerClub.w}V ${playerClub.d}E ${playerClub.l}D)</strong></div>
+        <div class="line-item"><span>Campanha na Liga</span><strong>${playerClub.pts} pts (${playerClub.w}V ${playerClub.d}E ${playerClub.l}D)</strong></div>
+        <div class="line-item"><span>Copa do Brasil</span><strong>${state.cup ? state.cup.playerStatus : "—"}</strong></div>
         <div class="line-item"><span>Gols (GP / GC)</span><strong>${playerClub.gf} / ${playerClub.ga} (SG ${playerClub.gf - playerClub.ga})</strong></div>
       </div>
 
@@ -1247,7 +1521,7 @@ function openEndSeasonModal() {
       `Gestor(es): ${state.managerName}`,
       `Clube: ${state.clubName}`,
       `Score Empreendedor: ${score.total}/1000 (${score.profile})`,
-      `- Esportivo: ${score.sportScore}/300 (${score.pos}º lugar, ${playerClub.pts} pts)`,
+      `- Esportivo: ${score.sportScore}/300 (${score.pos}º na Liga, ${playerClub.pts} pts | Copa: ${state.cup ? state.cup.playerStatus : "—"})`,
       `- Saúde Financeira: ${score.financeScore}/300 (Caixa: ${formatMoney(state.cash)} | Dívida: ${formatMoney(state.debt)})`,
       `- Patrimônio: ${score.assetScore}/200 (${formatMoney(score.totalAssets)})`,
       `- Torcida & Marca: ${score.brandScore}/200 (${state.members} sócios | Moral ${state.morale}%)`
@@ -1302,7 +1576,13 @@ function renderTopbar() {
   document.getElementById("hud-morale").textContent = `${state.morale}%`;
 
   const btnPlay = document.getElementById("btn-play-round");
-  if (state.finished) {
+  const pendingCup = getPendingCupInfo();
+  btnPlay.classList.remove("cup-mode");
+  if (pendingCup) {
+    btnPlay.textContent = `🇧🇷 Jogar ${pendingCup.meta.name} ▶`;
+    btnPlay.classList.add("cup-mode");
+    btnPlay.onclick = playCupStage;
+  } else if (state.finished) {
     btnPlay.textContent = "Ver Relatório Final 🏆";
     btnPlay.onclick = openEndSeasonModal;
   } else {
@@ -1339,7 +1619,8 @@ function renderAlerts() {
 }
 
 function renderDashboard() {
-  const nextMatch = getNextPlayerMatch();
+  const pendingCup = getPendingCupInfo();
+  const nextMatch = pendingCup ? pendingCup.match : getNextPlayerMatch();
   const preview = document.getElementById("next-match-preview");
   const venueBadge = document.getElementById("next-match-venue");
 
@@ -1350,8 +1631,13 @@ function renderDashboard() {
     const home = getClubById(nextMatch.home);
     const away = getClubById(nextMatch.away);
     const isHome = nextMatch.home === "player";
-    venueBadge.textContent = isHome ? "🏟️ Em Casa (com bilheteria)" : "✈️ Fora de Casa";
-    venueBadge.className = `badge ${isHome ? "badge-success" : "badge-neutral"}`;
+    if (pendingCup) {
+      venueBadge.textContent = `🇧🇷 Copa do Brasil — ${pendingCup.meta.name} (${isHome ? "Casa" : "Fora"})`;
+      venueBadge.className = "badge badge-warning";
+    } else {
+      venueBadge.textContent = isHome ? "🏟️ Em Casa (com bilheteria)" : "✈️ Fora de Casa";
+      venueBadge.className = `badge ${isHome ? "badge-success" : "badge-neutral"}`;
+    }
 
     preview.innerHTML = `
       <div class="team-side">
@@ -1522,13 +1808,15 @@ function renderSquad() {
   });
 
   const tbody = document.querySelector("#squad-table tbody");
+  const isFullLineup = starters.length >= 11;
   tbody.innerHTML = sorted.map(p => {
     const energyClass = p.energy >= 80 ? "energy-high" : p.energy >= 60 ? "energy-mid" : "energy-low";
     const sellVal = Math.round(p.value * 0.9);
+    const disableCheck = !p.starter && isFullLineup;
     return `
       <tr>
         <td>
-          <input type="checkbox" ${p.starter ? "checked" : ""} onchange="toggleStarter('${p.id}')" />
+          <input type="checkbox" ${p.starter ? "checked" : ""} ${disableCheck ? 'disabled title="Limite de 11 titulares atingido. Desmarque um titular primeiro."' : ""} onchange="toggleStarter('${p.id}')" />
         </td>
         <td><span class="pos-tag pos-${p.pos}">${p.pos}</span></td>
         <td><strong>${p.name}</strong> ${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}</td>
@@ -1847,6 +2135,64 @@ function renderLeague() {
       </div>
     `;
   }).join("");
+
+  renderCupBracket();
+}
+
+function renderCupBracket() {
+  if (!state.cup) return;
+  const badge = document.getElementById("cup-status-badge");
+  const bracketEl = document.getElementById("cup-bracket");
+  const pending = getPendingCupInfo();
+
+  if (state.cup.championId) {
+    const champ = getClubById(state.cup.championId);
+    badge.textContent = `🏆 Campeão: ${champ.name}`;
+    badge.className = "badge badge-success";
+  } else if (pending) {
+    badge.textContent = `⚡ Sua vez: ${pending.meta.name}!`;
+    badge.className = "badge badge-warning";
+  } else {
+    badge.textContent = `Status: ${state.cup.playerStatus}`;
+    badge.className = "badge badge-info";
+  }
+
+  const stageNames = ["Quartas de Final (após R4)", "Semifinal (após R8)", "Grande Final (após R12)"];
+  const stagePrizes = ["Prêmio: R$ 250k", "Prêmio: R$ 400k", "Título: R$ 750k"];
+
+  bracketEl.innerHTML = state.cup.rounds.map((matches, sIdx) => `
+    <div class="cup-round-col">
+      <div class="cup-round-title">
+        <span>${stageNames[sIdx]}</span>
+        <span>${stagePrizes[sIdx]}</span>
+      </div>
+      ${matches.map(m => {
+        const hc = m.home ? getClubById(m.home) : null;
+        const ac = m.away ? getClubById(m.away) : null;
+        const isPlayerMatch = m.home === "player" || m.away === "player";
+        const renderTeamRow = (club, goals, isWinner) => {
+          if (!club) return `<div class="cup-team-row"><span class="muted">A definir</span><span>-</span></div>`;
+          return `
+            <div class="cup-team-row ${isWinner ? "winner" : ""}">
+              <span class="club-cell">
+                ${renderCrestSVG(club.crest, club.short, 20)}
+                <span>${club.name}${club.isPlayer ? " ⭐" : ""}</span>
+              </span>
+              <strong>${m.played ? goals : "-"}</strong>
+            </div>
+          `;
+        };
+        return `
+          <div class="cup-match-card ${isPlayerMatch ? "is-player-match" : ""}">
+            ${renderTeamRow(hc, m.homeGoals, m.played && m.winner === m.home)}
+            ${renderTeamRow(ac, m.awayGoals, m.played && m.winner === m.away)}
+            ${m.penalties ? `<div class="cup-pen-note">Pênaltis: ${m.penalties.home} x ${m.penalties.away}</div>` : ""}
+          </div>
+        `;
+      }).join("")}
+      ${sIdx === 2 && state.cup.championId ? `<div class="cup-champion-banner">🏆 Campeão da Copa do Brasil: ${getClubById(state.cup.championId).name}</div>` : ""}
+    </div>
+  `).join("");
 }
 
 // ===================== NAVEGAÇÃO E EVENTOS INICIAIS =====================

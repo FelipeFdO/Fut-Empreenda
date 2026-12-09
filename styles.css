@@ -344,6 +344,88 @@ body {
 .btn-lg { padding: 13px 20px; font-size: 1rem; width: 100%; }
 .btn-sm { padding: 6px 11px; font-size: 0.82rem; border-radius: 8px; }
 .btn-play { padding: 11px 20px; font-size: 0.98rem; box-shadow: 0 0 20px rgba(16, 185, 129, 0.3); }
+.btn-play.cup-mode {
+  background: linear-gradient(135deg, #f59e0b, #eab308);
+  color: #1c1917;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.42);
+}
+.btn-play.cup-mode:hover:not(:disabled) {
+  background: linear-gradient(135deg, #fbbf24, #fde047);
+}
+
+/* ===================== COPA DO BRASIL (BRACKET) ===================== */
+.cup-bracket {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.cup-round-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cup-round-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #fbbf24;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+}
+
+.cup-match-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cup-match-card.is-player-match {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.09);
+}
+
+.cup-team-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.cup-team-row.winner {
+  font-weight: 800;
+  color: #6ee7b7;
+}
+
+.cup-pen-note {
+  font-size: 0.74rem;
+  color: #fbbf24;
+  text-align: right;
+}
+
+.cup-champion-banner {
+  margin-top: 10px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(16, 185, 129, 0.16));
+  border: 1px solid #f59e0b;
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+@media (max-width: 960px) {
+  .cup-bracket { grid-template-columns: 1fr; }
+}
 
 /* ===================== TOPBAR & NAV ===================== */
 .topbar {
