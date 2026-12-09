@@ -4,6 +4,11 @@ const STORAGE_KEY = "clube_gestor_fc_v1";
 const TEACHER_STORAGE_KEY = "clube_gestor_fc_teacher_v1";
 const FORM_URL_STORAGE_KEY = "clube_gestor_fc_form_url_v1";
 const SYNC_URL_STORAGE_KEY = "clube_gestor_fc_sync_url_v1";
+const DEFAULT_SYNC_URL = "https://script.google.com/macros/s/AKfycbzlzL8dR5SxbcnqnrLIKfogYWPZL8sAZN9ChSJpU35NiRAwDJpI_dwhpjcCJpAjGbQRRQ/exec";
+
+function getActiveSyncUrl() {
+  return (localStorage.getItem(SYNC_URL_STORAGE_KEY) || DEFAULT_SYNC_URL || "").trim();
+}
 
 let state = null;
 let marketFilter = "ALL";
@@ -2638,7 +2643,7 @@ function openProgressModal() {
     <div class="line-item total"><span>Score Empreendedor Atual</span><strong class="pos-val">${snap.score} / 1000</strong></div>
   `;
 
-  const savedSyncUrl = localStorage.getItem(SYNC_URL_STORAGE_KEY);
+  const savedSyncUrl = getActiveSyncUrl();
   const savedFormUrl = localStorage.getItem(FORM_URL_STORAGE_KEY);
   const statusEl = document.getElementById("cloud-sync-status");
   statusEl.textContent = savedSyncUrl
@@ -2659,7 +2664,7 @@ function openProgressModal() {
 
 async function sendProgressToCloud(silent = false) {
   if (!state) return;
-  let syncUrl = localStorage.getItem(SYNC_URL_STORAGE_KEY) || "";
+  let syncUrl = getActiveSyncUrl();
   if (!syncUrl) {
     if (silent) return;
     syncUrl = prompt("Cole a URL do Google Apps Script (/exec) fornecida pelo professor:");
@@ -2787,7 +2792,7 @@ function removeTeacherRecord(index) {
 }
 
 function openTeacherModal() {
-  const savedSync = localStorage.getItem(SYNC_URL_STORAGE_KEY);
+  const savedSync = getActiveSyncUrl();
   if (savedSync) document.getElementById("teacher-sync-url").value = savedSync;
   const savedForm = localStorage.getItem(FORM_URL_STORAGE_KEY);
   if (savedForm) document.getElementById("teacher-form-url").value = savedForm;
@@ -2797,7 +2802,7 @@ function openTeacherModal() {
 
 async function pullTeacherRecordsFromCloud() {
   const inputEl = document.getElementById("teacher-sync-url");
-  const syncUrl = (inputEl.value || localStorage.getItem(SYNC_URL_STORAGE_KEY) || "").trim();
+  const syncUrl = (inputEl.value || getActiveSyncUrl() || "").trim();
   if (!syncUrl) {
     showToast("Cole primeiro a URL do App da Web (/exec) do seu Google Apps Script!");
     inputEl.focus();
