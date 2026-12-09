@@ -3,10 +3,10 @@
 const GAME_CONFIG = {
   TOTAL_ROUNDS: 14,
   INITIAL_CASH: 1200000,
-  INITIAL_MEMBERS: 1200,
-  INITIAL_MORALE: 70,
+  INITIAL_MEMBERS: 1400,
+  INITIAL_MORALE: 72,
   INITIAL_TICKET_PRICE: 50,
-  MEMBER_REVENUE_PER_ROUND: 45, // Receita recorrente por sócio por rodada
+  MEMBER_REVENUE_PER_ROUND: 55, // Receita recorrente por sócio por rodada
   LOAN_INTEREST_RATE: 0.08,     // 8% por rodada sobre saldo devedor
   MAX_LOAN_LIMIT: 1500000,
   MIN_SQUAD_SIZE: 13,
@@ -18,6 +18,24 @@ const GAME_CONFIG = {
     { stageIndex: 1, afterRound: 8, name: "Semifinal", prizeWin: 400000, prizeParticipation: 80000 },
     { stageIndex: 2, afterRound: 12, name: "Grande Final", prizeWin: 750000, prizeParticipation: 150000 }
   ]
+};
+
+const ROLE_OPTIONS_BY_POS = {
+  GOL: ["GOL"],
+  DEF: ["ZAG", "LAT"],
+  MEI: ["VOL", "MC", "MEI-A"],
+  ATA: ["PON", "CA"]
+};
+
+const ROLE_LABELS = {
+  GOL: "Goleiro",
+  ZAG: "Zagueiro",
+  LAT: "Lateral",
+  VOL: "Volante",
+  MC: "Meia Central",
+  "MEI-A": "Meia-Atacante",
+  PON: "Ponta",
+  CA: "Centroavante"
 };
 
 // ===================== CRIADOR DE ESCUDOS (SVG) =====================
@@ -228,27 +246,27 @@ const AI_CLUBS_TEMPLATE = [
   { id: "ai_7", name: "Comercial Esporte", short: "COM", color: "#475569", ovr: 62, style: "defensive", prestige: 58 }
 ];
 
-// Elenco inicial padronizado (16 jogadores, média ~66 OVR)
+// Elenco inicial padronizado (16 jogadores com funções específicas, média ~67 OVR)
 const INITIAL_SQUAD_TEMPLATE = [
-  { name: "Rafael Mendes", pos: "GOL", age: 27, ovr: 68, pot: 70, salary: 18000, value: 260000, starter: true },
-  { name: "Tiago Costa", pos: "GOL", age: 21, ovr: 61, pot: 70, salary: 9000, value: 130000, starter: false },
+  { name: "Rafael Mendes", pos: "GOL", role: "GOL", age: 27, ovr: 69, pot: 71, salary: 17000, value: 260000, starter: true },
+  { name: "Tiago Costa", pos: "GOL", role: "GOL", age: 21, ovr: 62, pot: 71, salary: 8500, value: 130000, starter: false },
 
-  { name: "Bruno Rocha", pos: "DEF", age: 28, ovr: 68, pot: 69, salary: 19000, value: 250000, starter: true },
-  { name: "Lucas Ferreira", pos: "DEF", age: 24, ovr: 67, pot: 73, salary: 17000, value: 280000, starter: true },
-  { name: "Diego Martins", pos: "DEF", age: 26, ovr: 66, pot: 69, salary: 16000, value: 230000, starter: true },
-  { name: "Caio Nogueira", pos: "DEF", age: 22, ovr: 64, pot: 72, salary: 12000, value: 210000, starter: true },
-  { name: "Renan Alves", pos: "DEF", age: 29, ovr: 63, pot: 64, salary: 11000, value: 140000, starter: false },
+  { name: "Bruno Rocha", pos: "DEF", role: "ZAG", age: 28, ovr: 69, pot: 70, salary: 18000, value: 250000, starter: true },
+  { name: "Lucas Ferreira", pos: "DEF", role: "ZAG", age: 24, ovr: 68, pot: 74, salary: 16000, value: 280000, starter: true },
+  { name: "Diego Martins", pos: "DEF", role: "LAT", age: 26, ovr: 67, pot: 70, salary: 15000, value: 230000, starter: true },
+  { name: "Caio Nogueira", pos: "DEF", role: "LAT", age: 22, ovr: 65, pot: 73, salary: 11500, value: 210000, starter: true },
+  { name: "Renan Alves", pos: "DEF", role: "ZAG", age: 29, ovr: 64, pot: 65, salary: 10500, value: 140000, starter: false },
 
-  { name: "Matheus Lima", pos: "MEI", age: 25, ovr: 69, pot: 74, salary: 22000, value: 340000, starter: true },
-  { name: "Gabriel Souza", pos: "MEI", age: 23, ovr: 67, pot: 75, salary: 18000, value: 310000, starter: true },
-  { name: "Igor Teixeira", pos: "MEI", age: 27, ovr: 66, pot: 68, salary: 16000, value: 240000, starter: true },
-  { name: "Henrique Dias", pos: "MEI", age: 20, ovr: 62, pot: 74, salary: 10000, value: 190000, starter: true },
-  { name: "Pedro Castro", pos: "MEI", age: 26, ovr: 62, pot: 65, salary: 11000, value: 150000, starter: false },
+  { name: "Matheus Lima", pos: "MEI", role: "MEI-A", age: 25, ovr: 70, pot: 75, salary: 21000, value: 340000, starter: true },
+  { name: "Gabriel Souza", pos: "MEI", role: "MC", age: 23, ovr: 68, pot: 76, salary: 17000, value: 310000, starter: true },
+  { name: "Igor Teixeira", pos: "MEI", role: "VOL", age: 27, ovr: 67, pot: 69, salary: 15000, value: 240000, starter: true },
+  { name: "Henrique Dias", pos: "MEI", role: "VOL", age: 20, ovr: 63, pot: 75, salary: 9500, value: 190000, starter: true },
+  { name: "Pedro Castro", pos: "MEI", role: "MC", age: 26, ovr: 63, pot: 66, salary: 10500, value: 150000, starter: false },
 
-  { name: "Felipe Moura", pos: "ATA", age: 24, ovr: 69, pot: 75, salary: 24000, value: 380000, starter: true },
-  { name: "Vitor Hugo", pos: "ATA", age: 22, ovr: 66, pot: 74, salary: 17000, value: 290000, starter: true },
-  { name: "André Sales", pos: "ATA", age: 28, ovr: 64, pot: 65, salary: 14000, value: 180000, starter: false },
-  { name: "Cauã Ribeiro", pos: "ATA", age: 19, ovr: 60, pot: 75, salary: 8500, value: 170000, starter: false }
+  { name: "Felipe Moura", pos: "ATA", role: "CA", age: 24, ovr: 70, pot: 76, salary: 22500, value: 380000, starter: true },
+  { name: "Vitor Hugo", pos: "ATA", role: "PON", age: 22, ovr: 67, pot: 75, salary: 16000, value: 290000, starter: true },
+  { name: "André Sales", pos: "ATA", role: "CA", age: 28, ovr: 65, pot: 66, salary: 13000, value: 180000, starter: false },
+  { name: "Cauã Ribeiro", pos: "ATA", role: "PON", age: 19, ovr: 61, pot: 76, salary: 8000, value: 170000, starter: false }
 ];
 
 const FIRST_NAMES = [
@@ -453,29 +471,29 @@ const INFRA_CATALOG = {
   },
   ct_defense: {
     name: "🛡️ CT — Setor Defensivo (GOL/DEF)",
-    desc: "Foco em goleiros e zagueiros: acelera evolução defensiva e reduz gols sofridos.",
+    desc: "Foco em goleiros, zagueiros e laterais: acelera evolução defensiva e reduz gols sofridos.",
     levels: [
-      { level: 1, label: "Treino Defensivo Básico", sectorBonus: 0, growthBonus: 0, upkeep: 6000, cost: 0 },
-      { level: 2, label: "Academia de Marcação", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 16000, cost: 220000 },
-      { level: 3, label: "Lab. Defensivo de Elite", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 30000, cost: 440000 }
+      { level: 1, label: "Treino Defensivo Básico", sectorBonus: 0, growthBonus: 0, upkeep: 0, cost: 0 },
+      { level: 2, label: "Academia de Marcação", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 14000, cost: 220000 },
+      { level: 3, label: "Lab. Defensivo de Elite", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 26000, cost: 440000 }
     ]
   },
   ct_midfield: {
     name: "🎯 CT — Setor de Meio-Campo (MEI)",
-    desc: "Foco em meias: acelera evolução de criação/posse e equilibra ataque e defesa.",
+    desc: "Foco em volantes e meias: acelera evolução de criação/posse e equilibra ataque e defesa.",
     levels: [
-      { level: 1, label: "Roda de Bobinho Básica", sectorBonus: 0, growthBonus: 0, upkeep: 6000, cost: 0 },
-      { level: 2, label: "Centro de Transição", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 16000, cost: 220000 },
-      { level: 3, label: "Lab. Tático de Posse", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 30000, cost: 440000 }
+      { level: 1, label: "Roda de Bobinho Básica", sectorBonus: 0, growthBonus: 0, upkeep: 0, cost: 0 },
+      { level: 2, label: "Centro de Transição", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 14000, cost: 220000 },
+      { level: 3, label: "Lab. Tático de Posse", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 26000, cost: 440000 }
     ]
   },
   ct_attack: {
     name: "⚡ CT — Setor Ofensivo (ATA)",
-    desc: "Foco em atacantes: acelera evolução de finalização e aumenta chances de gol.",
+    desc: "Foco em pontas e centroavantes: acelera evolução de finalização e aumenta chances de gol.",
     levels: [
-      { level: 1, label: "Treino de Finalização Básico", sectorBonus: 0, growthBonus: 0, upkeep: 6000, cost: 0 },
-      { level: 2, label: "Clínica de Artilheiros", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 16000, cost: 220000 },
-      { level: 3, label: "Lab. Ofensivo de Elite", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 30000, cost: 440000 }
+      { level: 1, label: "Treino de Finalização Básico", sectorBonus: 0, growthBonus: 0, upkeep: 0, cost: 0 },
+      { level: 2, label: "Clínica de Artilheiros", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 14000, cost: 220000 },
+      { level: 3, label: "Lab. Ofensivo de Elite", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 26000, cost: 440000 }
     ]
   },
   medical: {

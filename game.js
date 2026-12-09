@@ -289,6 +289,16 @@ function loadState() {
           }
         });
       }
+      if (Array.isArray(parsed.squad)) {
+        parsed.squad.forEach((p, i) => {
+          if (!p.role) p.role = defaultRoleForPos(p.pos, i);
+        });
+      }
+      if (Array.isArray(parsed.market)) {
+        parsed.market.forEach((p, i) => {
+          if (!p.role) p.role = defaultRoleForPos(p.pos, i);
+        });
+      }
       return parsed;
     }
   } catch (e) {
@@ -297,10 +307,21 @@ function loadState() {
   return null;
 }
 
+function defaultRoleForPos(pos, idx = 0) {
+  const list = ROLE_OPTIONS_BY_POS[pos] || [pos];
+  return list[idx % list.length];
+}
+
+function getPlayerRole(p) {
+  return p.role || defaultRoleForPos(p.pos, 0);
+}
+
 // ===================== GERAÇÃO DE JOGADORES (MERCADO & BASE) =====================
 function makePlayer(pos, minOvr, maxOvr, minAge, maxAge, isYouth = false) {
   const first = FIRST_NAMES[randInt(0, FIRST_NAMES.length - 1)];
   const last = LAST_NAMES[randInt(0, LAST_NAMES.length - 1)];
+  const roleList = ROLE_OPTIONS_BY_POS[pos] || [pos];
+  const role = roleList[randInt(0, roleList.length - 1)];
   const ovr = randInt(minOvr, maxOvr);
   const age = randInt(minAge, maxAge);
   const potBonus = age <= 21 ? randInt(7, 14) : age <= 25 ? randInt(3, 8) : randInt(0, 3);
@@ -319,6 +340,7 @@ function makePlayer(pos, minOvr, maxOvr, minAge, maxAge, isYouth = false) {
     id: `p_${state.nextPlayerId++}`,
     name: `${first} ${last}`,
     pos,
+    role,
     age,
     ovr,
     pot,
@@ -845,9 +867,13 @@ function playCurrentRound() {
   const ctMidBonus = INFRA_CATALOG.ct_midfield.levels[(state.infra.ct_midfield || 1) - 1].sectorBonus;
   const ctAtkBonus = INFRA_CATALOG.ct_attack.levels[(state.infra.ct_attack || 1) - 1].sectorBonus;
 
+  const startersNow = getStarters();
+  const roleAtk = startersNow.filter(p => ["LAT", "MEI-A", "PON"].includes(getPlayerRole(p))).length * 0.22;
+  const roleDef = startersNow.filter(p => ["ZAG", "VOL"].includes(getPlayerRole(p))).length * 0.22;
+
   const playerExtra = {
-    atk: form.atkBonus + coach.atkBonus + ctAtkBonus + ctMidBonus * 0.5,
-    def: form.defBonus + coach.defBonus + ctDefBonus + ctMidBonus * 0.5
+    atk: form.atkBonus + coach.atkBonus + ctAtkBonus + ctMidBonus * 0.5 + roleAtk,
+    def: form.defBonus + coach.defBonus + ctDefBonus + ctMidBonus * 0.5 + roleDef
   };
 
   // Simula o jogo do jogador
@@ -904,7 +930,7 @@ function playCurrentRound() {
   }
 
   // Prêmio de TV/desempenho básico por ponto conquistado
-  const tvBonus = outcome === "W" ? 45000 : outcome === "D" ? 20000 : 10000;
+  const tvBonus = outcome === "W" ? 65000 : outcome === "D" ? 35000 : 20000;
   const sponsorAndPrizes = sponsorRevenue + tvBonus;
 
   const salaryExpense = getTotalPayroll();
@@ -1284,6 +1310,8 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
   const dreSummary = document.getElementById("match-dre-summary");
   const btnSkip = document.getElementById("btn-skip-match");
   const btnClose = document.getElementById("btn-close-match");
+  const liveBall = document.getElementById("live-ball");
+  const goalFlash = document.getElementById("live-goal-flash");
 
   title.textContent = modalTitle || "Dia de Jogo";
   clock.textContent = "00'";
@@ -1292,6 +1320,8 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
   dreSummary.classList.add("hidden");
   btnSkip.classList.remove("hidden");
   btnClose.classList.add("hidden");
+  if (liveBall) { liveBall.style.left = "50%"; liveBall.style.top = "50%"; }
+  if (goalFlash) goalFlash.classList.add("hidden");
 
   // Gera timeline de lances
   const timeline = [];
@@ -1404,10 +1434,12 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
     clock.textContent = `${minute}'`;
     fill.style.width = `${Math.round((minute / 90) * 100)}%`;
 
+    let scoredThisTick = null;
     while (eventIdx < timeline.length && timeline[eventIdx].min <= minute) {
       const ev = timeline[eventIdx++];
       if (ev.goal && ev.team) {
         if (ev.team === "home") liveH++; else liveA++;
+        scoredThisTick = ev.team;
         renderScoreboard(liveH, liveA, false);
       }
       const line = document.createElement("div");
@@ -1415,6 +1447,26 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
       line.textContent = `${ev.min}' — ${ev.text}`;
       eventsBox.appendChild(line);
       eventsBox.scrollTop = eventsBox.scrollHeight;
+    }
+
+    // Movimento animado da bola no mini-campo 2D
+    if (liveBall) {
+      if (scoredThisTick) {
+        liveBall.style.left = scoredThisTick === "home" ? "93%" : "7%";
+        liveBall.style.top = "50%";
+        if (goalFlash) {
+          goalFlash.textContent = scoredThisTick === "home"
+            ? `⚽ GOOOOL! ${homeClub.short}`
+            : `⚽ GOOOOL! ${awayClub.short}`;
+          goalFlash.classList.remove("hidden");
+          setTimeout(() => goalFlash.classList.add("hidden"), 480);
+        }
+      } else {
+        const bx = 16 + Math.floor(Math.random() * 68);
+        const by = 22 + Math.floor(Math.random() * 56);
+        liveBall.style.left = `${bx}%`;
+        liveBall.style.top = `${by}%`;
+      }
     }
   }, 180);
 }
@@ -1654,33 +1706,76 @@ function renderTopbar() {
 
 function renderAlerts() {
   const banner = document.getElementById("alert-banner");
-  const msgs = [];
-  let isDanger = false;
+  const alerts = []; // { text, tab, danger }
+  const tabDots = new Set();
 
   if (state.bankrupt) {
-    msgs.push("🚨 FALÊNCIA DECRETADA! A temporada foi encerrada por insolvência financeira.");
-    isDanger = true;
+    alerts.push({ text: "🚨 FALÊNCIA DECRETADA! Veja o relatório final.", tab: "dashboard", danger: true });
   } else if (state.recoveryRounds > 0) {
-    msgs.push(`⚖️ RECUPERAÇÃO JUDICIAL (${state.recoveryRounds}/${GAME_CONFIG.MAX_RECOVERY_ROUNDS}): Recupere o caixa acima de -R$ 500.000 nesta rodada (venda jogadores ou use crédito) ou o clube irá à FALÊNCIA!`);
-    isDanger = true;
+    alerts.push({ text: `⚖️ RECUPERAÇÃO JUDICIAL (${state.recoveryRounds}/${GAME_CONFIG.MAX_RECOVERY_ROUNDS}): Recupere o caixa acima de -R$ 500k ou falirá!`, tab: "finances", danger: true });
+    tabDots.add("finances");
   } else if (state.cash < 0) {
-    msgs.push("⚠️ Caixa negativo! Considere vender um jogador, reduzir custos ou usar crédito temporário.");
-    isDanger = true;
-  }
-  if (!state.sponsor && !state.finished) {
-    msgs.push("🤝 Você está sem patrocinador master! Acesse a aba Finanças para fechar um contrato.");
-  }
-  const lineupCheck = validateLineup();
-  if (!lineupCheck.ok) {
-    msgs.push(`⚽ Escalação inválida: ${lineupCheck.msg}`);
-    isDanger = true;
+    alerts.push({ text: "⚠️ Caixa negativo! Venda jogadores ou ajuste finanças.", tab: "finances", danger: true });
+    tabDots.add("finances");
   }
 
-  if (msgs.length === 0) {
+  if (!state.sponsor && !state.finished) {
+    alerts.push({ text: "🤝 Sem patrocinador master! Feche contrato em Finanças.", tab: "finances", danger: false });
+    tabDots.add("finances");
+  }
+
+  const lineupCheck = validateLineup();
+  if (!lineupCheck.ok) {
+    alerts.push({ text: `⚽ Escalação inválida: ${lineupCheck.msg}`, tab: "squad", danger: true });
+    tabDots.add("squad");
+  } else if (!state.finished) {
+    const tiredCount = getStarters().filter(p => p.energy < 65).length;
+    if (tiredCount > 0) {
+      alerts.push({ text: `🔋 ${tiredCount} titular(es) cansado(s)! Rode o banco ou use Recuperação.`, tab: "squad", danger: false });
+      tabDots.add("squad");
+    }
+  }
+
+  if (!state.finished) {
+    if (state.round >= 3 && state.coachId === "coach_base" && state.cash >= 220000) {
+      alerts.push({ text: "👔 Ainda com Técnico Interino! Contrate um treinador em Comissão Técnica.", tab: "staff", danger: false });
+      tabDots.add("staff");
+    }
+    if (state.youthCooldown === 0 && !state.youthCandidate && state.cash >= 100000) {
+      alerts.push({ text: "🌱 Peneira da Base disponível! Revele um jovem em Mercado & Base.", tab: "market", danger: false });
+      tabDots.add("market");
+    }
+    const allCtLvl1 = (state.infra.training || 1) === 1 && (state.infra.ct_defense || 1) === 1 && (state.infra.ct_midfield || 1) === 1 && (state.infra.ct_attack || 1) === 1;
+    if (state.round >= 4 && allCtLvl1 && state.cash >= 350000) {
+      alerts.push({ text: "🏋️ CT ainda no Nível 1! Invista em um setor em Estádio & CT.", tab: "infra", danger: false });
+      tabDots.add("infra");
+    }
+    if (state.morale < 60 && !state.marketingUsedThisRound && state.cash >= 150000) {
+      alerts.push({ text: "📣 Moral da torcida baixa! Faça Marketing ou reduza o ingresso.", tab: "infra", danger: false });
+      tabDots.add("infra");
+    }
+  }
+
+  // Atualiza bolinhas de atenção nas abas
+  document.querySelectorAll("#main-nav .nav-tab").forEach(btn => {
+    const existingDot = btn.querySelector(".nav-dot");
+    if (existingDot) existingDot.remove();
+    if (tabDots.has(btn.dataset.tab)) {
+      const dot = document.createElement("span");
+      dot.className = "nav-dot";
+      dot.title = "Ação sugerida nesta aba";
+      btn.appendChild(dot);
+    }
+  });
+
+  if (alerts.length === 0) {
     banner.classList.add("hidden");
   } else {
-    banner.innerHTML = msgs.join(" &nbsp;|&nbsp; ");
-    banner.classList.toggle("danger", isDanger);
+    const hasDanger = alerts.some(a => a.danger);
+    banner.innerHTML = `<div class="alerts-wrap">${alerts.slice(0, 4).map(a =>
+      `<button type="button" class="alert-chip" onclick="switchTab('${a.tab}')">${a.text} ➔</button>`
+    ).join("")}</div>`;
+    banner.classList.toggle("danger", hasDanger);
     banner.classList.remove("hidden");
   }
 }
@@ -1806,12 +1901,13 @@ function renderSquad() {
       const p = assigned[i];
       if (p) {
         const shortName = p.name.split(" ")[0];
+        const role = getPlayerRole(p);
         const eColor = p.energy >= 80 ? "#6ee7b7" : p.energy >= 60 ? "#fde047" : "#fca5a5";
         slots.push(`
-          <div class="pitch-player" onclick="toggleStarter('${p.id}')" title="Clique para enviar ${p.name} ao banco">
+          <div class="pitch-player" onclick="toggleStarter('${p.id}')" title="${p.name} (${ROLE_LABELS[role] || role}) — Clique para enviar ao banco">
             <div class="pitch-badge">${p.ovr}</div>
             <div class="pitch-name">${shortName}</div>
-            <div class="pitch-energy" style="color:${eColor}">${p.energy}%</div>
+            <div class="pitch-energy" style="color:${eColor}">${role} • ${p.energy}%</div>
           </div>
         `);
       } else {
@@ -1837,10 +1933,11 @@ function renderSquad() {
     ? `<span class="muted">Sem reservas disponíveis.</span>`
     : bench.map(p => {
       const eClass = p.energy >= 80 ? "energy-high" : p.energy >= 60 ? "energy-mid" : "energy-low";
+      const role = getPlayerRole(p);
       return `
-        <div class="bench-chip" onclick="toggleStarter('${p.id}')" title="Clique para escalar ${p.name} como titular">
+        <div class="bench-chip" onclick="toggleStarter('${p.id}')" title="${ROLE_LABELS[role] || role} — Clique para escalar como titular">
           <div class="bench-chip-top">
-            <span class="pos-tag pos-${p.pos}">${p.pos}</span>
+            <span class="pos-tag pos-${p.pos}">${role}</span>
             <strong>OVR ${p.ovr}</strong>
             <span class="energy-pill ${eClass}">${p.energy}%</span>
           </div>
@@ -1880,12 +1977,13 @@ function renderSquad() {
     const energyClass = p.energy >= 80 ? "energy-high" : p.energy >= 60 ? "energy-mid" : "energy-low";
     const sellVal = Math.round(p.value * 0.9);
     const disableCheck = !p.starter && isFullLineup;
+    const role = getPlayerRole(p);
     return `
       <tr>
         <td>
           <input type="checkbox" ${p.starter ? "checked" : ""} ${disableCheck ? 'disabled title="Limite de 11 titulares atingido. Desmarque um titular primeiro."' : ""} onchange="toggleStarter('${p.id}')" />
         </td>
-        <td><span class="pos-tag pos-${p.pos}">${p.pos}</span></td>
+        <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
         <td><strong>${p.name}</strong> ${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}</td>
         <td>${p.age}</td>
         <td><span class="ovr-pill">${p.ovr}</span></td>
@@ -1956,9 +2054,10 @@ function renderMarketAndYouth() {
     : filtered.map(p => {
       const effPrice = getEffectiveMarketPrice(p);
       const hasDiscount = effPrice < p.value;
+      const role = getPlayerRole(p);
       return `
       <tr>
-        <td><span class="pos-tag pos-${p.pos}">${p.pos}</span></td>
+        <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
         <td><strong>${p.name}</strong></td>
         <td>${p.age}</td>
         <td><span class="ovr-pill">${p.ovr}</span></td>
@@ -2488,6 +2587,16 @@ document.addEventListener("DOMContentLoaded", () => {
     e.target.value = "";
   });
 
+  // Modal QR Code (tela inicial)
+  document.getElementById("btn-open-qr").addEventListener("click", openQrModal);
+  document.getElementById("btn-close-qr").addEventListener("click", () => {
+    document.getElementById("qr-modal").classList.add("hidden");
+  });
+  document.getElementById("btn-copy-qr-url").addEventListener("click", () => {
+    const url = document.getElementById("qr-modal-url").textContent;
+    copyTextToClipboard(url, "Link do jogo copiado!");
+  });
+
   // Painel do Professor
   document.getElementById("btn-open-teacher").addEventListener("click", openTeacherModal);
   document.getElementById("btn-close-teacher").addEventListener("click", () => {
@@ -2789,6 +2898,16 @@ function removeTeacherRecord(index) {
   list.splice(index, 1);
   saveTeacherRecords(list);
   renderTeacherTable();
+}
+
+function openQrModal() {
+  const currentUrl = window.location.href.startsWith("http")
+    ? window.location.href.split("#")[0]
+    : "https://felipefdo.github.io/Fut-Empreenda/";
+  document.getElementById("qr-modal-img").src =
+    `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(currentUrl)}`;
+  document.getElementById("qr-modal-url").textContent = currentUrl;
+  document.getElementById("qr-modal").classList.remove("hidden");
 }
 
 function openTeacherModal() {

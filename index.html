@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -99,8 +99,9 @@
             <button type="submit" class="btn btn-primary btn-lg">Iniciar Temporada ⚽</button>
             <button type="button" id="btn-continue-saved" class="btn btn-secondary btn-lg hidden">Continuar Jogo Salvo</button>
             <div class="setup-secondary-row">
-              <button type="button" id="btn-import-save-setup" class="btn btn-ghost btn-sm">📂 Carregar Save (.json)</button>
-              <button type="button" id="btn-open-teacher" class="btn btn-ghost btn-sm">👨‍🏫 Painel do Professor</button>
+              <button type="button" id="btn-import-save-setup" class="btn btn-ghost btn-sm">📂 Carregar Save</button>
+              <button type="button" id="btn-open-qr" class="btn btn-ghost btn-sm">📱 QR Code</button>
+              <button type="button" id="btn-open-teacher" class="btn btn-ghost btn-sm">👨‍🏫 Painel Professor</button>
             </div>
             <input type="file" id="input-import-save" accept=".json" class="hidden" />
           </div>
@@ -567,6 +568,14 @@
       </div>
       <div class="modal-body">
         <div class="scoreboard" id="match-scoreboard"></div>
+        <div class="live-pitch" id="live-pitch">
+          <div class="live-pitch-mid"></div>
+          <div class="live-pitch-circle"></div>
+          <div class="live-pitch-goal left"></div>
+          <div class="live-pitch-goal right"></div>
+          <div class="live-ball" id="live-ball">⚽</div>
+          <div class="live-goal-flash hidden" id="live-goal-flash">GOOOOL! ⚽</div>
+        </div>
         <div class="match-progress-bar">
           <div class="match-progress-fill" id="match-progress-fill"></div>
         </div>
@@ -728,10 +737,32 @@
     </div>
   </div>
 
+  <!-- MODAL: QR CODE PARA OS ALUNOS -->
+  <div id="qr-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog" style="max-width:440px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-success">📱 Acesso Rápido da Turma</span>
+          <h2>QR Code do Jogo</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-qr">✕</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <p class="muted" style="margin-bottom:14px;">Aponte a câmera do celular ou tablet para entrar diretamente no simulador:</p>
+        <div class="qr-box">
+          <img id="qr-modal-img" alt="QR Code Clube Gestor FC" width="240" height="240" />
+        </div>
+        <div id="qr-modal-url" class="muted" style="margin-top:12px;word-break:break-all;font-size:0.8rem;"></div>
+        <button type="button" id="btn-copy-qr-url" class="btn btn-primary btn-sm" style="margin-top:12px;">📋 Copiar Link</button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=6"></script>
-  <script src="game.js?v=6"></script>
+  <script src="game-data.js?v=7"></script>
+  <script src="game.js?v=7"></script>
 </body>
 </html>

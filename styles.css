@@ -327,6 +327,135 @@ body {
   color: #fecaca;
 }
 
+.qr-box {
+  display: inline-flex;
+  padding: 14px;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* ===================== MINI-CAMPO ANIMADO (DIA DE JOGO) ===================== */
+.live-pitch {
+  position: relative;
+  height: 92px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: repeating-linear-gradient(
+    to right,
+    #166534 0px,
+    #166534 28px,
+    #15803d 28px,
+    #15803d 56px
+  );
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.live-pitch-mid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.live-pitch-circle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.32);
+}
+
+.live-pitch-goal {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 54px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+.live-pitch-goal.left { left: 0; border-left: none; }
+.live-pitch-goal.right { right: 0; border-right: none; }
+
+.live-ball {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 1.25rem;
+  line-height: 1;
+  transition: left 0.22s ease-out, top 0.22s ease-out;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
+  z-index: 3;
+}
+
+.live-goal-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 185, 129, 0.85);
+  color: #052e16;
+  font-weight: 900;
+  font-size: 1.55rem;
+  letter-spacing: 0.1em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+  animation: goalPop 0.45s ease;
+}
+
+@keyframes goalPop {
+  0% { transform: scale(0.85); opacity: 0.4; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ===================== ALERTAS INTELIGENTES CLICÁVEIS ===================== */
+.alerts-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.alert-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: inherit;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.12s;
+}
+
+.alert-chip:hover {
+  background: rgba(15, 23, 42, 0.85);
+  transform: translateY(-1px);
+}
+
+.nav-tab { position: relative; }
+.nav-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  margin-left: 5px;
+  vertical-align: middle;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.85);
+}
+
 @media (max-width: 720px) {
   .progress-actions-grid { grid-template-columns: 1fr; }
 }
@@ -797,11 +926,11 @@ body {
 
 .pos-tag {
   display: inline-block;
-  width: 38px;
+  min-width: 44px;
   text-align: center;
-  padding: 2px 5px;
+  padding: 2px 6px;
   border-radius: 6px;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
 }
 .pos-GOL { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
