@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -172,6 +172,8 @@
     <main class="main-content">
       <!-- ABA 1: PAINEL -->
       <div class="tab-pane active" id="tab-dashboard">
+        <div id="onboarding-checklist" class="onboarding-card hidden"></div>
+
         <div class="grid-2-1">
           <div class="card next-match-card">
             <div class="card-header">
@@ -222,10 +224,19 @@
 
           <div class="card">
             <div class="card-header">
-              <h3>Notícias &amp; Histórico</h3>
+              <h3>Notícias &amp; Artilharia</h3>
             </div>
+            <div id="dash-top-scorer" class="top-scorer-pill hidden"></div>
             <ul id="dash-news" class="news-list"></ul>
           </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <h3>📈 Evolução do Caixa por Rodada</h3>
+            <span class="badge badge-neutral" id="cash-chart-trend">Início: R$ 1.200.000</span>
+          </div>
+          <div id="dash-cash-chart" class="cash-chart-wrap"></div>
         </div>
       </div>
 
@@ -323,6 +334,7 @@
                   <th>Idade</th>
                   <th>OVR</th>
                   <th>Energia</th>
+                  <th>Gols</th>
                   <th>Salário/Rod.</th>
                   <th>Valor</th>
                   <th>Ação</th>
@@ -710,7 +722,8 @@
 
         <div class="card-header" style="margin-bottom:8px;">
           <h3>📊 Ranking &amp; Saúde Financeira da Turma (<span id="teacher-count">0</span> equipes)</h3>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btn-teacher-podium" class="btn btn-primary btn-sm">🏆 Projetar Pódio</button>
             <button type="button" id="btn-teacher-export-csv" class="btn btn-secondary btn-sm">⬇️ Exportar CSV</button>
             <button type="button" id="btn-teacher-clear" class="btn btn-danger btn-sm">🗑️ Limpar Lista</button>
           </div>
@@ -759,10 +772,25 @@
     </div>
   </div>
 
+  <!-- MODAL: MODO PÓDIO DA TURMA (PROJEÇÃO) -->
+  <div id="podium-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-warning">🏆 Premiação da Sala</span>
+          <h2>Pódio Empreendedor da Turma</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-podium">✕</button>
+      </div>
+      <div class="modal-body" id="podium-modal-body"></div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=7"></script>
-  <script src="game.js?v=7"></script>
+  <script src="game-data.js?v=8"></script>
+  <script src="game.js?v=8"></script>
 </body>
 </html>

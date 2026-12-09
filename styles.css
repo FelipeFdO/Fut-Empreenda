@@ -456,6 +456,136 @@ body {
   box-shadow: 0 0 6px rgba(245, 158, 11, 0.85);
 }
 
+/* ===================== CHECKLIST PRIMEIROS PASSOS ===================== */
+.onboarding-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(56, 189, 248, 0.1));
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.onboarding-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.onboarding-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.onboarding-step {
+  background: rgba(11, 18, 32, 0.65);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 10px;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.onboarding-step:hover { border-color: var(--primary); background: var(--surface-2); }
+.onboarding-step.done {
+  border-color: rgba(16, 185, 129, 0.6);
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+/* ===================== GRÁFICO DE CAIXA & ARTILHEIRO ===================== */
+.cash-chart-wrap {
+  width: 100%;
+  min-height: 150px;
+}
+
+.top-scorer-pill {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #fde68a;
+  margin-bottom: 10px;
+}
+
+/* ===================== MODO PÓDIO (PROJEÇÃO) ===================== */
+.podium-stage {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  gap: 14px;
+  align-items: end;
+  margin-bottom: 20px;
+  padding-top: 10px;
+}
+
+.podium-col {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.podium-col.rank-1 {
+  background: linear-gradient(180deg, rgba(250, 204, 21, 0.2), var(--surface-2));
+  border-color: #facc15;
+  padding-top: 24px;
+  padding-bottom: 22px;
+  box-shadow: 0 0 28px rgba(250, 204, 21, 0.22);
+}
+
+.podium-col.rank-2 {
+  border-color: #94a3b8;
+  padding-top: 18px;
+}
+
+.podium-col.rank-3 {
+  border-color: #d97706;
+}
+
+.podium-medal { font-size: 2rem; line-height: 1; }
+.podium-score { font-size: 1.45rem; font-weight: 900; color: #34d399; }
+
+.awards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.award-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+}
+.award-card span { display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px; }
+.award-card strong { display: block; font-size: 0.94rem; color: #fff; }
+.award-card small { display: block; font-size: 0.78rem; color: #6ee7b7; margin-top: 3px; }
+
+/* Abas mais compactas em notebooks/Chromebooks escolares */
+@media (max-width: 1180px) {
+  .main-nav { padding: 0 12px; gap: 2px; }
+  .nav-tab { padding: 11px 10px; font-size: 0.82rem; }
+}
+
+@media (max-width: 960px) {
+  .onboarding-steps { grid-template-columns: 1fr 1fr; }
+  .podium-stage { grid-template-columns: 1fr; }
+  .awards-grid { grid-template-columns: 1fr 1fr; }
+}
+
 @media (max-width: 720px) {
   .progress-actions-grid { grid-template-columns: 1fr; }
 }

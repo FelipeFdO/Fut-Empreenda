@@ -183,6 +183,8 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed }) {
     ...p,
     id: `p_init_${idx + 1}`,
     energy: 95,
+    goals: 0,
+    injuredRounds: 0,
     fromYouth: false
   }));
 
@@ -199,6 +201,8 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed }) {
     recoveryRounds: 0,
     bankrupt: false,
     bankruptReason: "",
+    checklistDismissed: false,
+    ticketAdjusted: false,
     cash: GAME_CONFIG.INITIAL_CASH,
     debt: 0,
     members: GAME_CONFIG.INITIAL_MEMBERS,
@@ -292,8 +296,12 @@ function loadState() {
       if (Array.isArray(parsed.squad)) {
         parsed.squad.forEach((p, i) => {
           if (!p.role) p.role = defaultRoleForPos(p.pos, i);
+          if (typeof p.goals !== "number") p.goals = 0;
+          if (typeof p.injuredRounds !== "number") p.injuredRounds = 0;
         });
       }
+      if (typeof parsed.checklistDismissed !== "boolean") parsed.checklistDismissed = false;
+      if (typeof parsed.ticketAdjusted !== "boolean") parsed.ticketAdjusted = false;
       if (Array.isArray(parsed.market)) {
         parsed.market.forEach((p, i) => {
           if (!p.role) p.role = defaultRoleForPos(p.pos, i);
@@ -347,6 +355,8 @@ function makePlayer(pos, minOvr, maxOvr, minAge, maxAge, isYouth = false) {
     salary,
     value,
     energy: 95,
+    goals: 0,
+    injuredRounds: 0,
     starter: false,
     fromYouth: isYouth
   };
@@ -446,7 +456,7 @@ function autoSelectLineup(targetState = state) {
 
   const pickBest = (pos, count) => {
     const candidates = targetState.squad
-      .filter(p => !p.starter && p.pos === pos)
+      .filter(p => !p.starter && !(p.injuredRounds > 0) && p.pos === pos)
       .sort((a, b) => score(b) - score(a));
     for (let i = 0; i < Math.min(count, candidates.length); i++) {
       candidates[i].starter = true;
@@ -462,7 +472,7 @@ function autoSelectLineup(targetState = state) {
   let remaining = 11 - targetState.squad.filter(p => p.starter).length;
   if (remaining > 0) {
     const rest = targetState.squad
-      .filter(p => !p.starter && p.pos !== "GOL")
+      .filter(p => !p.starter && !(p.injuredRounds > 0) && p.pos !== "GOL")
       .sort((a, b) => score(b) - score(a));
     for (let i = 0; i < Math.min(remaining, rest.length); i++) {
       rest[i].starter = true;
@@ -540,6 +550,11 @@ function estimateTicketDemand(price, opponent) {
 function toggleStarter(playerId) {
   const p = state.squad.find(x => x.id === playerId);
   if (!p) return;
+  if (!p.starter && p.injuredRounds > 0) {
+    showToast(`🏥 ${p.name} está lesionado (${p.injuredRounds} rod.) e não pode jogar agora.`);
+    renderSquad();
+    return;
+  }
   if (!p.starter && getStarters().length >= 11) {
     showToast("Limite de 11 titulares atingido! Desmarque um titular primeiro.");
     renderSquad();
@@ -839,8 +854,10 @@ function pickScorerName(isPlayerTeam) {
     const w = p.pos === "ATA" ? 5 : p.pos === "MEI" ? 3 : p.pos === "DEF" ? 1 : 0;
     for (let i = 0; i < w; i++) weighted.push(p);
   });
-  if (weighted.length === 0) return starters[0]?.name || "Atacante";
-  return weighted[randInt(0, weighted.length - 1)].name;
+  const chosen = weighted.length > 0 ? weighted[randInt(0, weighted.length - 1)] : starters[0];
+  if (!chosen) return "Atacante";
+  chosen.goals = (chosen.goals || 0) + 1;
+  return chosen.name;
 }
 
 function playCurrentRound() {
@@ -981,9 +998,26 @@ function playCurrentRound() {
   const trainRecovery = state.training === "recovery" ? 12 : state.training === "intensive" ? -5 : 0;
   const trainGrowthMult = state.training === "intensive" ? 2.0 : state.training === "recovery" ? 0.4 : 1.0;
 
+  let hadInjury = false;
+  const injuryRisk = state.infra.medical >= 3 ? 0.05 : state.infra.medical === 2 ? 0.12 : 0.22;
+
   state.squad.forEach(p => {
+    // Recupera lesionados da rodada anterior
+    if (p.injuredRounds > 0) {
+      p.injuredRounds--;
+      p.energy = clamp(p.energy + 18 + medBonus, 55, 100);
+      return;
+    }
+
     if (p.starter) {
+      const wasExhausted = p.energy < 50;
       p.energy = clamp(p.energy - tacticDrain + medBonus + fitnessBonus + benchRelief + trainRecovery, 35, 100);
+      if (wasExhausted && !hadInjury && nextRand() < injuryRisk) {
+        p.injuredRounds = 1;
+        p.starter = false;
+        hadInjury = true;
+        addNews(`🏥 Lesão muscular! ${p.name} jogou exausto e ficará fora da próxima rodada.`);
+      }
     } else {
       p.energy = clamp(p.energy + 18 + medBonus + fitnessBonus + trainRecovery, 45, 100);
     }
@@ -1004,6 +1038,7 @@ function playCurrentRound() {
       }
     }
   });
+  if (hadInjury) autoSelectLineup();
 
   // Avaliação de Solvência: Recuperação Judicial e Falência
   evaluateFinancialSolvency();
@@ -1349,6 +1384,7 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
   }
   timeline.push({ min: 76, goal: false, text: "🔥 Reta final de jogo! A torcida empurra das arquibancadas." });
   timeline.sort((a, b) => a.min - b.min);
+  saveState(); // persiste gols contabilizados na partida
   if (penalties) {
     const penWinner = penalties.home > penalties.away ? homeClub.name : awayClub.name;
     timeline.push({
@@ -1615,6 +1651,10 @@ function openEndSeasonModal() {
         <div class="line-item"><span>Campanha na Liga</span><strong>${playerClub.pts} pts (${playerClub.w}V ${playerClub.d}E ${playerClub.l}D)</strong></div>
         <div class="line-item"><span>Copa do Brasil</span><strong>${state.cup ? state.cup.playerStatus : "—"}</strong></div>
         <div class="line-item"><span>Gols (GP / GC)</span><strong>${playerClub.gf} / ${playerClub.ga} (SG ${playerClub.gf - playerClub.ga})</strong></div>
+        ${(() => {
+          const ts = getTopScorer();
+          return ts ? `<div class="line-item"><span>⚽ Artilheiro do Clube</span><strong>${ts.name} (${ts.goals} gols)</strong></div>` : "";
+        })()}
       </div>
 
       <div class="card" style="background:var(--surface-2);">
@@ -1624,6 +1664,11 @@ function openEndSeasonModal() {
         <div class="line-item"><span>Patrimônio (Elenco + Infra)</span><strong>${formatMoney(score.totalAssets)}</strong></div>
         <div class="line-item"><span>Sócios-Torcedores / Moral</span><strong>${state.members.toLocaleString("pt-BR")} | ${state.morale}%</strong></div>
       </div>
+    </div>
+
+    <div class="card mt-16" style="background:var(--surface-2);">
+      <h3 style="margin-bottom:8px;">📈 Curva de Caixa na Temporada</h3>
+      ${buildCashChartSVG(140)}
     </div>
   `;
 
@@ -1780,7 +1825,111 @@ function renderAlerts() {
   }
 }
 
+function getTopScorer() {
+  if (!state || !Array.isArray(state.squad)) return null;
+  const sorted = [...state.squad].filter(p => (p.goals || 0) > 0).sort((a, b) => b.goals - a.goals);
+  return sorted[0] || null;
+}
+
+function dismissOnboarding() {
+  state.checklistDismissed = true;
+  saveState();
+  renderOnboardingChecklist();
+}
+
+function renderOnboardingChecklist() {
+  const box = document.getElementById("onboarding-checklist");
+  if (!box) return;
+  const hasSponsor = Boolean(state.sponsor);
+  const adjustedTicket = Boolean(state.ticketAdjusted) || state.ticketPrice !== GAME_CONFIG.INITIAL_TICKET_PRICE;
+  const validLineup = validateLineup().ok;
+  const didYouth = state.youthCooldown > 0 || Boolean(state.youthCandidate) || state.squad.some(p => p.fromYouth);
+  const allDone = hasSponsor && adjustedTicket && validLineup && didYouth;
+
+  if (state.checklistDismissed || state.finished || state.round > 2 || allDone) {
+    box.classList.add("hidden");
+    return;
+  }
+
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="onboarding-header">
+      <strong>🚀 Primeiros Passos do Presidente (Guia Rápido)</strong>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="dismissOnboarding()">Ocultar</button>
+    </div>
+    <div class="onboarding-steps">
+      <button type="button" class="onboarding-step ${hasSponsor ? "done" : ""}" onclick="switchTab('finances')">
+        ${hasSponsor ? "✅" : "1️⃣"} Fechar 1º Patrocínio
+      </button>
+      <button type="button" class="onboarding-step ${adjustedTicket ? "done" : ""}" onclick="switchTab('infra')">
+        ${adjustedTicket ? "✅" : "2️⃣"} Ajustar Preço do Ingresso
+      </button>
+      <button type="button" class="onboarding-step ${validLineup ? "done" : ""}" onclick="switchTab('squad')">
+        ${validLineup ? "✅" : "3️⃣"} Conferir Esquema Tático
+      </button>
+      <button type="button" class="onboarding-step ${didYouth ? "done" : ""}" onclick="switchTab('market')">
+        ${didYouth ? "✅" : "4️⃣"} Fazer Peneira na Base
+      </button>
+    </div>
+  `;
+}
+
+function buildCashChartSVG(height = 155) {
+  const points = [{ label: "Início", val: GAME_CONFIG.INITIAL_CASH }];
+  state.dreHistory.forEach(d => {
+    points.push({ label: d.isCup ? d.round : `R${d.round}`, val: d.endingCash });
+  });
+  if (points.length === 1) {
+    return `<p class="muted">Jogue a 1ª rodada para ver a curva de evolução do caixa do clube.</p>`;
+  }
+
+  const w = 720;
+  const h = height;
+  const padL = 68, padR = 20, padT = 18, padB = 26;
+  const vals = points.map(p => p.val);
+  const minVal = Math.min(0, ...vals);
+  const maxVal = Math.max(GAME_CONFIG.INITIAL_CASH, ...vals);
+  const range = Math.max(100000, maxVal - minVal);
+
+  const xAt = i => padL + (i / (points.length - 1)) * (w - padL - padR);
+  const yAt = v => padT + ((maxVal - v) / range) * (h - padT - padB);
+
+  const polyPts = points.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`).join(" ");
+  const zeroY = yAt(0);
+  const lastVal = points[points.length - 1].val;
+  const strokeColor = lastVal < 0 ? "#ef4444" : "#10b981";
+  const areaPath = `M ${xAt(0).toFixed(1)},${(h - padB).toFixed(1)} L ${polyPts.replace(/ /g, " L ")} L ${xAt(points.length - 1).toFixed(1)},${(h - padB).toFixed(1)} Z`;
+
+  const fmtShort = v => {
+    const abs = Math.abs(v);
+    const sign = v < 0 ? "-" : "";
+    if (abs >= 1000000) return `${sign}R$${(abs / 1000000).toFixed(1)}M`;
+    return `${sign}R$${Math.round(abs / 1000)}k`;
+  };
+
+  return `
+    <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" style="display:block;">
+      <line x1="${padL}" y1="${padT}" x2="${w - padR}" y2="${padT}" stroke="rgba(148,163,184,0.18)" stroke-dasharray="3 3"/>
+      <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${w - padR}" y2="${zeroY.toFixed(1)}" stroke="rgba(239,68,68,0.55)" stroke-dasharray="5 4"/>
+      <text x="${padL - 8}" y="${padT + 4}" text-anchor="end" font-size="11" fill="#94a3b8">${fmtShort(maxVal)}</text>
+      <text x="${padL - 8}" y="${zeroY + 4}" text-anchor="end" font-size="11" fill="#f87171">R$0</text>
+      ${minVal < 0 ? `<text x="${padL - 8}" y="${h - padB}" text-anchor="end" font-size="11" fill="#f87171">${fmtShort(minVal)}</text>` : ""}
+      <path d="${areaPath}" fill="${strokeColor}" opacity="0.14"/>
+      <polyline fill="none" stroke="${strokeColor}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${polyPts}"/>
+      ${points.map((p, i) => `
+        <g>
+          <circle cx="${xAt(i).toFixed(1)}" cy="${yAt(p.val).toFixed(1)}" r="4.2" fill="${p.val < 0 ? "#ef4444" : "#34d399"}" stroke="#0b1220" stroke-width="1.5">
+            <title>${p.label}: ${formatMoney(p.val)}</title>
+          </circle>
+          ${(i === 0 || i === points.length - 1 || i % 2 === 0) ? `<text x="${xAt(i).toFixed(1)}" y="${h - 7}" text-anchor="middle" font-size="10" fill="#94a3b8">${p.label}</text>` : ""}
+        </g>
+      `).join("")}
+    </svg>
+  `;
+}
+
 function renderDashboard() {
+  renderOnboardingChecklist();
   const pendingCup = getPendingCupInfo();
   const nextMatch = pendingCup ? pendingCup.match : getNextPlayerMatch();
   const preview = document.getElementById("next-match-preview");
@@ -1871,11 +2020,27 @@ function renderDashboard() {
     `;
   }
 
-  // Notícias
+  // Artilheiro & Notícias
+  const topScorer = getTopScorer();
+  const scorerEl = document.getElementById("dash-top-scorer");
+  if (topScorer) {
+    scorerEl.textContent = `🥇 Artilheiro do Clube: ${topScorer.name} — ${topScorer.goals} gol(s)`;
+    scorerEl.classList.remove("hidden");
+  } else {
+    scorerEl.classList.add("hidden");
+  }
+
   document.getElementById("dash-news").innerHTML = state.news
     .slice(0, 6)
     .map(n => `<li>${n}</li>`)
     .join("");
+
+  // Gráfico de Caixa
+  const diffCash = state.cash - GAME_CONFIG.INITIAL_CASH;
+  const trendEl = document.getElementById("cash-chart-trend");
+  trendEl.textContent = `${diffCash >= 0 ? "+" : ""}${formatMoney(diffCash)} vs. início`;
+  trendEl.className = `badge ${diffCash >= 0 ? "badge-success" : "badge-danger"}`;
+  document.getElementById("dash-cash-chart").innerHTML = buildCashChartSVG(155);
 }
 
 function renderSquad() {
@@ -1934,12 +2099,13 @@ function renderSquad() {
     : bench.map(p => {
       const eClass = p.energy >= 80 ? "energy-high" : p.energy >= 60 ? "energy-mid" : "energy-low";
       const role = getPlayerRole(p);
+      const injured = p.injuredRounds > 0;
       return `
-        <div class="bench-chip" onclick="toggleStarter('${p.id}')" title="${ROLE_LABELS[role] || role} — Clique para escalar como titular">
+        <div class="bench-chip" onclick="toggleStarter('${p.id}')" title="${injured ? "Lesionado (recupera na próxima rodada)" : `${ROLE_LABELS[role] || role} — Clique para escalar como titular`}">
           <div class="bench-chip-top">
             <span class="pos-tag pos-${p.pos}">${role}</span>
             <strong>OVR ${p.ovr}</strong>
-            <span class="energy-pill ${eClass}">${p.energy}%</span>
+            <span class="energy-pill ${injured ? "energy-low" : eClass}">${injured ? "🏥 DM" : `${p.energy}%`}</span>
           </div>
           <div class="bench-chip-name">${p.name}</div>
         </div>
@@ -1976,18 +2142,20 @@ function renderSquad() {
   tbody.innerHTML = sorted.map(p => {
     const energyClass = p.energy >= 80 ? "energy-high" : p.energy >= 60 ? "energy-mid" : "energy-low";
     const sellVal = Math.round(p.value * 0.9);
-    const disableCheck = !p.starter && isFullLineup;
+    const injured = p.injuredRounds > 0;
+    const disableCheck = (!p.starter && isFullLineup) || (!p.starter && injured);
     const role = getPlayerRole(p);
     return `
       <tr>
         <td>
-          <input type="checkbox" ${p.starter ? "checked" : ""} ${disableCheck ? 'disabled title="Limite de 11 titulares atingido. Desmarque um titular primeiro."' : ""} onchange="toggleStarter('${p.id}')" />
+          <input type="checkbox" ${p.starter ? "checked" : ""} ${disableCheck ? `disabled title="${injured ? "Jogador lesionado (1 rod.)" : "Limite de 11 titulares atingido. Desmarque um titular primeiro."}"` : ""} onchange="toggleStarter('${p.id}')" />
         </td>
         <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
-        <td><strong>${p.name}</strong> ${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}</td>
+        <td><strong>${p.name}</strong> ${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""} ${injured ? '<span class="badge badge-danger">🏥 DM</span>' : ""}</td>
         <td>${p.age}</td>
         <td><span class="ovr-pill">${p.ovr}</span></td>
         <td><span class="energy-pill ${energyClass}">${p.energy}%</span></td>
+        <td><strong>${p.goals || 0}</strong></td>
         <td>${formatMoney(p.salary)}</td>
         <td>${formatMoney(p.value)}</td>
         <td>
@@ -2554,6 +2722,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Slider ingresso
   document.getElementById("ticket-slider").addEventListener("input", e => {
     state.ticketPrice = Number(e.target.value);
+    state.ticketAdjusted = true;
     saveState();
     renderInfraAndMarketing();
     renderDashboard();
@@ -2614,6 +2783,10 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-teacher-pull-cloud").addEventListener("click", pullTeacherRecordsFromCloud);
   document.getElementById("btn-copy-class-link").addEventListener("click", copyTeacherClassLink);
   document.getElementById("btn-copy-gas-script").addEventListener("click", copyGoogleAppsScriptTemplate);
+  document.getElementById("btn-teacher-podium").addEventListener("click", openPodiumModal);
+  document.getElementById("btn-close-podium").addEventListener("click", () => {
+    document.getElementById("podium-modal").classList.add("hidden");
+  });
   document.getElementById("btn-teacher-export-csv").addEventListener("click", exportTeacherCsv);
   document.getElementById("btn-teacher-clear").addEventListener("click", () => {
     if (confirm("Limpar todos os alunos listados no Painel do Professor?")) {
@@ -3149,4 +3322,68 @@ function renderTeacherTable() {
       </tr>
     `;
   }).join("");
+}
+
+function openPodiumModal() {
+  const list = loadTeacherRecords().sort((a, b) => b.score - a.score);
+  if (list.length === 0) {
+    showToast("Puxe os dados do Google Drive ou importe alunos antes de projetar o Pódio!");
+    return;
+  }
+
+  const top3 = [list[1] || null, list[0] || null, list[2] || null]; // Ordem visual: 2º, 1º, 3º
+  const medals = ["🥈 2º Lugar", "🥇 1º Lugar", "🥉 3º Lugar"];
+  const rankClasses = ["rank-2", "rank-1", "rank-3"];
+
+  const bestCash = [...list].sort((a, b) => b.cash - a.cash)[0];
+  const bestSport = [...list].sort((a, b) => (b.pts || 0) - (a.pts || 0))[0];
+  const bestFans = [...list].sort((a, b) => (b.members || 0) - (a.members || 0))[0];
+  const bestAssets = [...list].sort((a, b) => (b.assets || 0) - (a.assets || 0))[0];
+
+  const body = document.getElementById("podium-modal-body");
+  body.innerHTML = `
+    <div class="podium-stage">
+      ${top3.map((r, i) => {
+        if (!r) {
+          return `<div class="podium-col ${rankClasses[i]}"><div class="podium-medal">${medals[i]}</div><div class="muted">Aguardando equipe</div></div>`;
+        }
+        return `
+          <div class="podium-col ${rankClasses[i]}">
+            <div class="podium-medal">${medals[i]}</div>
+            ${renderCrestSVG(r.crest, r.short || "CG", i === 1 ? 82 : 64)}
+            <strong style="font-size:${i === 1 ? "1.15rem" : "1rem"};">${r.club}</strong>
+            <span class="muted">${r.manager} &bull; ${r.seed}</span>
+            <div class="podium-score">${r.score} pts</div>
+            <span class="badge ${r.statusKey === "bankrupt" ? "badge-danger" : "badge-success"}">${r.pos}º na Liga • ${formatMoney(r.cash)}</span>
+          </div>
+        `;
+      }).join("")}
+    </div>
+
+    <h3 style="margin-bottom:10px;">🏅 Prêmios Especiais da Turma</h3>
+    <div class="awards-grid">
+      <div class="award-card">
+        <span>💰 Maior Caixa</span>
+        <strong>${bestCash.club}</strong>
+        <small>${bestCash.manager} • ${formatMoney(bestCash.cash)}</small>
+      </div>
+      <div class="award-card">
+        <span>⚽ Melhor Campanha</span>
+        <strong>${bestSport.club}</strong>
+        <small>${bestSport.manager} • ${bestSport.pts} pts (${bestSport.pos}º)</small>
+      </div>
+      <div class="award-card">
+        <span>📣 Maior Torcida</span>
+        <strong>${bestFans.club}</strong>
+        <small>${bestFans.manager} • ${(bestFans.members || 0).toLocaleString("pt-BR")} sócios</small>
+      </div>
+      <div class="award-card">
+        <span>🏗️ Maior Patrimônio</span>
+        <strong>${bestAssets.club}</strong>
+        <small>${bestAssets.manager} • ${formatMoney(bestAssets.assets || 0)}</small>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("podium-modal").classList.remove("hidden");
 }
