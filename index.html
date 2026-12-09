@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
+  <section id="setup-screen" class="screen active">
+    <div class="setup-container">
+      <div class="setup-hero">
+        <div class="brand-badge">SIMULADOR DE EMPREENDEDORISMO &amp; GESTÃO</div>
+        <h1>Clube Gestor FC</h1>
+        <p class="subtitle">
+          Assuma a presidência de um clube na Série A Regional. Equilibre <strong>finanças</strong>,
+          <strong>elenco</strong>, <strong>marketing</strong> e <strong>resultados em campo</strong> ao longo de
+          14 rodadas para conquistar o título e o maior <strong>Score Empreendedor</strong> da turma.
+        </p>
+
+        <div class="pillars-preview">
+          <div class="pillar-chip">💰 DRE &amp; Fluxo de Caixa</div>
+          <div class="pillar-chip">⚽ Tática &amp; Campeonato</div>
+          <div class="pillar-chip">📈 Mercado &amp; Base</div>
+          <div class="pillar-chip">🏟️ Estádio &amp; Sócio-Torcedor</div>
+        </div>
+      </div>
+
+      <div class="setup-card">
+        <h2>Configurar Equipe do Desafio</h2>
+        <form id="setup-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="manager-name">Nome do Aluno ou Dupla</label>
+              <input type="text" id="manager-name" placeholder="Ex.: Ana e Lucas" maxlength="40" required />
+            </div>
+
+            <div class="form-group">
+              <label for="club-name">Nome do Clube</label>
+              <input type="text" id="club-name" placeholder="Ex.: Atlântico FC" maxlength="28" required />
+            </div>
+          </div>
+
+          <div class="crest-builder">
+            <div class="crest-builder-header">
+              <strong>🎨 Criador de Escudo do Clube</strong>
+              <button type="button" id="btn-random-crest" class="btn btn-secondary btn-sm">🎲 Aleatório</button>
+            </div>
+
+            <div class="crest-builder-body">
+              <div class="crest-preview-box">
+                <div id="crest-preview"></div>
+                <span class="hint">Preview ao vivo</span>
+              </div>
+
+              <div class="crest-controls">
+                <div class="crest-control-row">
+                  <label>Formato</label>
+                  <div class="mini-pills" id="crest-shape-picker"></div>
+                </div>
+                <div class="crest-control-row">
+                  <label>Estampa</label>
+                  <div class="mini-pills" id="crest-pattern-picker"></div>
+                </div>
+                <div class="crest-control-row">
+                  <label>Símbolo</label>
+                  <div class="mini-pills" id="crest-icon-picker"></div>
+                </div>
+                <div class="crest-colors-grid">
+                  <div>
+                    <label>Cor Principal</label>
+                    <div class="color-picker" id="color-picker"></div>
+                  </div>
+                  <div>
+                    <label>Cor Secundária</label>
+                    <div class="color-picker" id="secondary-color-picker"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="class-seed">Código da Turma (Mesmo Cenário)</label>
+            <input type="text" id="class-seed" value="TURMA-2026" maxlength="20" required />
+            <small class="hint">Todos com o mesmo código recebem o mesmo elenco, mercado e adversários.</small>
+          </div>
+
+          <div class="challenge-info-box">
+            <strong>Regras do Modo Desafio:</strong>
+            <ul>
+              <li>Caixa inicial padronizado: <strong>R$ 1.200.000</strong> | 14 rodadas (turno e returno contra 7 rivais).</li>
+              <li>Avaliação final (0–1000 pts): <strong>Esportivo (30%)</strong>, <strong>Saúde Financeira (30%)</strong>, <strong>Patrimônio (20%)</strong> e <strong>Torcida &amp; Marca (20%)</strong>.</li>
+            </ul>
+          </div>
+
+          <div class="setup-actions">
+            <button type="submit" class="btn btn-primary btn-lg">Iniciar Temporada ⚽</button>
+            <button type="button" id="btn-continue-saved" class="btn btn-secondary btn-lg hidden">Continuar Jogo Salvo</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- TELA PRINCIPAL DO JOGO -->
+  <section id="game-screen" class="screen">
+    <!-- BARRA SUPERIOR -->
+    <header class="topbar">
+      <div class="topbar-club">
+        <div class="club-crest" id="club-crest">CG</div>
+        <div>
+          <div class="club-title-row">
+            <h1 id="hud-club-name">Clube Gestor FC</h1>
+            <span class="seed-pill" id="hud-seed">TURMA-2026</span>
+          </div>
+          <div class="club-meta">
+            Gestor: <strong id="hud-manager">—</strong> &bull;
+            Rodada <strong id="hud-round">1</strong>/<span id="hud-total-rounds">14</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-kpis">
+        <div class="kpi-box" id="kpi-cash-box">
+          <span class="kpi-label">Caixa Disponível</span>
+          <strong class="kpi-value" id="hud-cash">R$ 1.200.000</strong>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-label">Posição</span>
+          <strong class="kpi-value" id="hud-position">4º</strong>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-label">Força (OVR)</span>
+          <strong class="kpi-value" id="hud-ovr">68</strong>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-label">Torcida / Moral</span>
+          <strong class="kpi-value" id="hud-morale">70%</strong>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-play-round" class="btn btn-primary btn-play">Jogar Rodada ▶</button>
+        <button id="btn-reset-game" class="btn btn-ghost btn-sm" title="Reiniciar desafio">↺ Reiniciar</button>
+      </div>
+    </header>
+
+    <!-- NAVEGAÇÃO POR ABAS -->
+    <nav class="main-nav" id="main-nav">
+      <button class="nav-tab active" data-tab="dashboard">📊 Painel</button>
+      <button class="nav-tab" data-tab="squad">⚽ Elenco &amp; Tática</button>
+      <button class="nav-tab" data-tab="market">🔄 Mercado &amp; Base</button>
+      <button class="nav-tab" data-tab="finances">💰 Finanças &amp; Patrocínio</button>
+      <button class="nav-tab" data-tab="infra">🏟️ Estádio &amp; Marketing</button>
+      <button class="nav-tab" data-tab="league">🏆 Tabela &amp; Jogos</button>
+    </nav>
+
+    <!-- ALERTAS DE GESTÃO -->
+    <div id="alert-banner" class="alert-banner hidden"></div>
+
+    <!-- CONTEÚDO DAS ABAS -->
+    <main class="main-content">
+      <!-- ABA 1: PAINEL -->
+      <div class="tab-pane active" id="tab-dashboard">
+        <div class="grid-2-1">
+          <div class="card next-match-card">
+            <div class="card-header">
+              <h2>Próxima Partida</h2>
+              <span class="badge" id="next-match-venue">Em Casa</span>
+            </div>
+            <div class="matchup-preview" id="next-match-preview">
+              <!-- preenchido via JS -->
+            </div>
+            <div class="match-quick-controls">
+              <div>
+                <label class="inline-label">Tática Atual:</label>
+                <span id="dash-tactic-label" class="badge badge-info">Equilibrada</span>
+              </div>
+              <div>
+                <label class="inline-label">Ingresso:</label>
+                <strong id="dash-ticket-price">R$ 50</strong>
+              </div>
+              <button class="btn btn-secondary btn-sm" data-goto-tab="squad">Ajustar Escalação</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Previsão Financeira da Rodada</h2>
+              <span class="badge badge-neutral">Estimativa</span>
+            </div>
+            <div id="dash-forecast" class="forecast-list"></div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-header">
+              <h3>Saúde do Clube</h3>
+            </div>
+            <div id="dash-health" class="stat-bars"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Último DRE (Resultado)</h3>
+            </div>
+            <div id="dash-last-dre" class="dre-mini">
+              <p class="muted">Jogue a 1ª rodada para ver o Demonstrativo de Resultado.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Notícias &amp; Histórico</h3>
+            </div>
+            <ul id="dash-news" class="news-list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 2: ELENCO & TÁTICA -->
+      <div class="tab-pane" id="tab-squad">
+        <div class="grid-1-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Estratégia &amp; Treino</h2>
+            </div>
+
+            <div class="strategy-section">
+              <label class="section-label">Postura Tática</label>
+              <div class="tactic-options" id="tactic-options">
+                <button type="button" class="choice-card" data-tactic="offensive">
+                  <strong>🔥 Ofensiva</strong>
+                  <span>+Ataque, +chances de gol, mais desgaste físico e risco de contra-ataque.</span>
+                </button>
+                <button type="button" class="choice-card active" data-tactic="balanced">
+                  <strong>⚖️ Equilibrada</strong>
+                  <span>Ritmo estável, bom controle de posse e desgaste moderado.</span>
+                </button>
+                <button type="button" class="choice-card" data-tactic="defensive">
+                  <strong>🛡️ Defensiva</strong>
+                  <span>+Solidez defensiva, poupa energia, ideal fora de casa contra rivais fortes.</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="strategy-section">
+              <label class="section-label">Foco de Treinamento Semanal</label>
+              <div class="tactic-options" id="training-options">
+                <button type="button" class="choice-card active" data-training="balanced">
+                  <strong>📋 Técnico</strong>
+                  <span>Evolução equilibrada de todos os jogadores.</span>
+                </button>
+                <button type="button" class="choice-card" data-training="recovery">
+                  <strong>🧊 Recuperação</strong>
+                  <span>+12% de energia extra para o elenco antes do jogo.</span>
+                </button>
+                <button type="button" class="choice-card" data-training="intensive">
+                  <strong>💪 Intensivo</strong>
+                  <span>Dobro de chance de evolução (+OVR), mas gasta mais energia.</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="squad-summary-box" id="squad-summary-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Elenco do Clube</h2>
+                <small class="muted">Selecione exatamente <strong>11 titulares</strong> (mín. 1 GOL, 3 DEF, 3 MEI, 1 ATA).</small>
+              </div>
+              <button id="btn-auto-lineup" class="btn btn-secondary btn-sm">⚡ Auto-escalar Melhores</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="squad-table">
+                <thead>
+                  <tr>
+                    <th>Titular</th>
+                    <th>Pos</th>
+                    <th>Jogador</th>
+                    <th>Idade</th>
+                    <th>OVR</th>
+                    <th>Energia</th>
+                    <th>Salário/Rod.</th>
+                    <th>Valor</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 3: MERCADO & BASE -->
+      <div class="tab-pane" id="tab-market">
+        <div class="grid-2-1">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Mercado de Transferências</h2>
+                <small class="muted">O mercado se renova a cada rodada. Atenção ao impacto na folha salarial fixa!</small>
+              </div>
+              <div class="filter-pills" id="market-filters">
+                <button class="pill active" data-pos="ALL">Todos</button>
+                <button class="pill" data-pos="GOL">GOL</button>
+                <button class="pill" data-pos="DEF">DEF</button>
+                <button class="pill" data-pos="MEI">MEI</button>
+                <button class="pill" data-pos="ATA">ATA</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="market-table">
+                <thead>
+                  <tr>
+                    <th>Pos</th>
+                    <th>Jogador</th>
+                    <th>Idade</th>
+                    <th>OVR</th>
+                    <th>Potencial</th>
+                    <th>Salário/Rod.</th>
+                    <th>Passe</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>🌱 Categoria de Base</h2>
+              <span class="badge badge-success" id="youth-level-badge">Nível 1</span>
+            </div>
+            <p class="muted">
+              Formar atletas na base gera alto retorno (ROI): salários baixos, rápida evolução e ótimo valor de revenda.
+            </p>
+            <div id="youth-panel" class="youth-panel"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 4: FINANÇAS & PATROCÍNIO -->
+      <div class="tab-pane" id="tab-finances">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>🤝 Patrocínios</h2>
+              <span class="badge badge-info" id="sponsor-status-badge">Sem contrato</span>
+            </div>
+            <p class="muted">
+              Escolha um patrocinador master. Compare <strong>receita fixa garantida</strong> vs. <strong>bônus por desempenho</strong>.
+            </p>
+            <div id="sponsors-list" class="sponsors-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>🏦 Crédito &amp; Empréstimos</h2>
+              <span class="badge badge-warning" id="debt-badge">Dívida: R$ 0</span>
+            </div>
+            <p class="muted">
+              Empréstimos dão liquidez imediata, mas cobram <strong>8% de juros sobre o saldo devedor a cada rodada</strong> e reduzem seu score financeiro se não forem quitados até o fim da temporada.
+            </p>
+            <div id="loan-panel" class="loan-panel"></div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <h2>📑 Histórico de DRE (Demonstrativo de Resultado por Rodada)</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="dre-history-table">
+              <thead>
+                <tr>
+                  <th>Rod.</th>
+                  <th>Bilheteria</th>
+                  <th>Sócio-Torcedor</th>
+                  <th>Patrocínio/Prêmios</th>
+                  <th>Transferências</th>
+                  <th>Folha + Custos</th>
+                  <th>Juros</th>
+                  <th>Resultado Líquido</th>
+                  <th>Caixa Final</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 5: ESTÁDIO & MARKETING -->
+      <div class="tab-pane" id="tab-infra">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>🎟️ Bilheteria &amp; Sócio-Torcedor</h2>
+            </div>
+            <div class="pricing-box">
+              <div class="pricing-header">
+                <label for="ticket-slider"><strong>Preço do Ingresso (Jogos em Casa)</strong></label>
+                <span class="price-display" id="ticket-price-display">R$ 50</span>
+              </div>
+              <input type="range" id="ticket-slider" min="20" max="150" step="5" value="50" />
+              <div class="range-labels">
+                <span>R$ 20 (Popular)</span>
+                <span>R$ 85 (Médio)</span>
+                <span>R$ 150 (Premium)</span>
+              </div>
+              <div id="ticket-simulation" class="ticket-sim-box"></div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="marketing-box">
+              <div class="marketing-header">
+                <div>
+                  <h3>📣 Campanha de Marketing &amp; Sócios</h3>
+                  <p class="muted">Aumenta a base de sócios-torcedores (receita recorrente por rodada) e melhora a moral da torcida.</p>
+                </div>
+              </div>
+              <div id="marketing-panel"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>🏗️ Infraestrutura do Clube</h2>
+            </div>
+            <p class="muted">
+              Investimentos patrimoniais aumentam o valor do clube e trazem vantagens estruturais, mas elevam o custo fixo de manutenção por rodada.
+            </p>
+            <div id="infra-list" class="infra-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 6: TABELA & JOGOS -->
+      <div class="tab-pane" id="tab-league">
+        <div class="grid-2-1">
+          <div class="card">
+            <div class="card-header">
+              <h2>🏆 Classificação — Série A Regional</h2>
+              <span class="badge badge-neutral">14 Rodadas</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="standings-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Clube</th>
+                    <th>P</th>
+                    <th>J</th>
+                    <th>V</th>
+                    <th>E</th>
+                    <th>D</th>
+                    <th>GP</th>
+                    <th>GC</th>
+                    <th>SG</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>📅 Calendário do Seu Clube</h2>
+            </div>
+            <div id="schedule-list" class="schedule-list"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- MODAL: DIA DE JOGO -->
+  <div id="match-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 id="match-modal-title">Dia de Jogo — Rodada 1</h2>
+        <span class="badge badge-info" id="match-clock">00'</span>
+      </div>
+      <div class="modal-body">
+        <div class="scoreboard" id="match-scoreboard"></div>
+        <div class="match-progress-bar">
+          <div class="match-progress-fill" id="match-progress-fill"></div>
+        </div>
+        <div class="match-events" id="match-events"></div>
+        <div id="match-dre-summary" class="match-dre-summary hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-skip-match" class="btn btn-secondary">Pular Simulação ⏭</button>
+        <button id="btn-close-match" class="btn btn-primary hidden">Continuar Gestão ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DILEMA DE GESTÃO -->
+  <div id="event-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span class="badge badge-warning">⚡ Decisão da Diretoria</span>
+        <h2 id="event-modal-title">Dilema Empreendedor</h2>
+      </div>
+      <div class="modal-body">
+        <p id="event-modal-desc" class="event-desc"></p>
+        <div id="event-modal-choices" class="event-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RELATÓRIO FINAL DA TEMPORADA -->
+  <div id="end-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-success">🏁 Temporada Encerrada</span>
+          <h2 id="end-title">Relatório Final de Gestão</h2>
+        </div>
+        <div class="final-score-pill">
+          <span>Score Empreendedor</span>
+          <strong id="end-total-score">0 / 1000</strong>
+        </div>
+      </div>
+      <div class="modal-body" id="end-modal-body"></div>
+      <div class="modal-footer">
+        <button id="btn-copy-report" class="btn btn-secondary">📋 Copiar Resumo para o Professor</button>
+        <button id="btn-new-season" class="btn btn-primary">🔄 Novo Desafio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="game-data.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

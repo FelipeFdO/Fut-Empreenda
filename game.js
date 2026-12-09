@@ -1,0 +1,1792 @@
+// Motor principal do Clube Gestor FC
+
+const STORAGE_KEY = "clube_gestor_fc_v1";
+
+let state = null;
+let marketFilter = "ALL";
+let matchTimer = null;
+
+// ===================== UTILITÁRIOS =====================
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function formatMoney(value) {
+  const neg = value < 0;
+  const abs = Math.round(Math.abs(value));
+  const str = abs.toLocaleString("pt-BR");
+  return `${neg ? "- " : ""}R$ ${str}`;
+}
+
+function hashSeed(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function createRng(seedNum) {
+  let a = seedNum >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function nextRand() {
+  state.rngState = (state.rngState + 0x6d2b79f5) | 0;
+  let t = Math.imul(state.rngState ^ (state.rngState >>> 15), 1 | state.rngState);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function randInt(min, max) {
+  return Math.floor(nextRand() * (max - min + 1)) + min;
+}
+
+function showToast(msg) {
+  const toast = document.getElementById("toast");
+  toast.textContent = msg;
+  toast.classList.remove("hidden");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => toast.classList.add("hidden"), 3200);
+}
+
+function getInitials(name) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "CG";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+// ===================== GERAÇÃO DE CALENDÁRIO (ROUND ROBIN) =====================
+function generateSchedule(clubIds) {
+  // Algoritmo do círculo para 8 times -> 7 rodadas ida + 7 volta = 14 rodadas
+  const teams = [...clubIds];
+  const n = teams.length;
+  const firstHalf = [];
+
+  for (let round = 0; round < n - 1; round++) {
+    const matches = [];
+    for (let i = 0; i < n / 2; i++) {
+      const t1 = teams[i];
+      const t2 = teams[n - 1 - i];
+      const flip = (round + i) % 2 === 1;
+      matches.push({
+        home: flip ? t2 : t1,
+        away: flip ? t1 : t2,
+        played: false,
+        homeGoals: null,
+        awayGoals: null
+      });
+    }
+    firstHalf.push(matches);
+    const last = teams.pop();
+    teams.splice(1, 0, last);
+  }
+
+  const secondHalf = firstHalf.map(roundMatches =>
+    roundMatches.map(m => ({
+      home: m.away,
+      away: m.home,
+      played: false,
+      homeGoals: null,
+      awayGoals: null
+    }))
+  );
+
+  return [...firstHalf, ...secondHalf];
+}
+
+// ===================== CRIAÇÃO DO ESTADO INICIAL =====================
+function createNewGame({ managerName, clubName, clubColor, clubCrest, seed }) {
+  const seedNorm = seed.trim().toUpperCase() || "TURMA-2026";
+  const rngInit = hashSeed(seedNorm);
+  const opponentCrestRng = createRng(hashSeed(seedNorm + "_CRESTS"));
+
+  const finalCrest = clubCrest || {
+    shape: "classic",
+    pattern: "vstripes",
+    icon: "initials",
+    primary: clubColor || "#10b981",
+    secondary: "#ffffff"
+  };
+
+  const playerClub = {
+    id: "player",
+    name: clubName.trim(),
+    short: getInitials(clubName),
+    color: finalCrest.primary,
+    crest: { ...finalCrest },
+    isPlayer: true,
+    pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0
+  };
+
+  const clubs = [
+    playerClub,
+    ...AI_CLUBS_TEMPLATE.map(c => ({
+      ...c,
+      crest: generateRandomCrest(opponentCrestRng, c.color),
+      isPlayer: false,
+      pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0
+    }))
+  ];
+
+  const squad = INITIAL_SQUAD_TEMPLATE.map((p, idx) => ({
+    ...p,
+    id: `p_init_${idx + 1}`,
+    energy: 95,
+    fromYouth: false
+  }));
+
+  const newState = {
+    version: 1,
+    seed: seedNorm,
+    rngState: rngInit,
+    managerName: managerName.trim(),
+    clubName: clubName.trim(),
+    clubColor: finalCrest.primary,
+    clubCrest: { ...finalCrest },
+    round: 1,
+    finished: false,
+    cash: GAME_CONFIG.INITIAL_CASH,
+    debt: 0,
+    members: GAME_CONFIG.INITIAL_MEMBERS,
+    morale: GAME_CONFIG.INITIAL_MORALE,
+    ticketPrice: GAME_CONFIG.INITIAL_TICKET_PRICE,
+    tactic: "balanced",
+    training: "balanced",
+    infra: { stadium: 1, training: 1, medical: 1, youth: 1 },
+    sponsor: null, // { id, name, fixedPerRound, winBonus, roundsLeft }
+    marketingUsedThisRound: false,
+    youthCooldown: 0,
+    youthCandidate: null,
+    transferNetRound: 0,
+    nextPlayerId: 100,
+    clubs,
+    schedule: generateSchedule(clubs.map(c => c.id)),
+    squad,
+    market: [],
+    dreHistory: [],
+    news: [
+      `Bem-vindo, ${managerName.trim()}! Você assumiu o ${clubName.trim()} no Modo Desafio (${seedNorm}).`,
+      "Dica: feche um patrocínio na aba Finanças e ajuste o preço do ingresso antes da 1ª rodada!"
+    ],
+    triggeredDilemmas: []
+  };
+
+  state = newState;
+  refreshMarket();
+  saveState();
+  return state;
+}
+
+function saveState() {
+  if (!state) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    // ignora erro de quota
+  }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.version === 1) {
+      // Migração suave para saves antigos sem escudo SVG
+      const fallbackRng = createRng(hashSeed((parsed.seed || "TURMA-2026") + "_CRESTS"));
+      if (!parsed.clubCrest) {
+        parsed.clubCrest = {
+          shape: "classic",
+          pattern: "solid",
+          icon: "initials",
+          primary: parsed.clubColor || "#10b981",
+          secondary: "#ffffff"
+        };
+      }
+      if (Array.isArray(parsed.clubs)) {
+        parsed.clubs.forEach(c => {
+          if (!c.crest) {
+            c.crest = c.isPlayer ? { ...parsed.clubCrest } : generateRandomCrest(fallbackRng, c.color);
+          }
+        });
+      }
+      return parsed;
+    }
+  } catch (e) {
+    return null;
+  }
+  return null;
+}
+
+// ===================== GERAÇÃO DE JOGADORES (MERCADO & BASE) =====================
+function makePlayer(pos, minOvr, maxOvr, minAge, maxAge, isYouth = false) {
+  const first = FIRST_NAMES[randInt(0, FIRST_NAMES.length - 1)];
+  const last = LAST_NAMES[randInt(0, LAST_NAMES.length - 1)];
+  const ovr = randInt(minOvr, maxOvr);
+  const age = randInt(minAge, maxAge);
+  const potBonus = age <= 21 ? randInt(7, 14) : age <= 25 ? randInt(3, 8) : randInt(0, 3);
+  const pot = clamp(ovr + potBonus, ovr, 88);
+
+  const ovrFactor = Math.max(1, ovr - 55);
+  const baseValue = Math.round((80000 + Math.pow(ovrFactor, 1.85) * 3200) / 10000) * 10000;
+  const ageMult = age <= 21 ? 1.25 : age >= 29 ? 0.72 : 1.0;
+  const value = Math.max(90000, Math.round((baseValue * ageMult) / 10000) * 10000);
+
+  const salary = isYouth
+    ? Math.max(5500, Math.round((value * 0.032) / 500) * 500)
+    : Math.max(8000, Math.round((value * 0.062) / 500) * 500);
+
+  return {
+    id: `p_${state.nextPlayerId++}`,
+    name: `${first} ${last}`,
+    pos,
+    age,
+    ovr,
+    pot,
+    salary,
+    value,
+    energy: 95,
+    starter: false,
+    fromYouth: isYouth
+  };
+}
+
+function refreshMarket() {
+  const positions = ["GOL", "DEF", "DEF", "MEI", "MEI", "MEI", "ATA", "ATA"];
+  state.market = positions.map(pos => {
+    const tier = nextRand();
+    if (tier > 0.8) return makePlayer(pos, 72, 78, 22, 29, false);
+    if (tier > 0.35) return makePlayer(pos, 65, 72, 20, 29, false);
+    return makePlayer(pos, 60, 66, 18, 23, false);
+  });
+}
+
+// ===================== CÁLCULOS DO CLUBE =====================
+function getSquadSalaryTotal() {
+  return state.squad.reduce((sum, p) => sum + p.salary, 0);
+}
+
+function getInfraUpkeepTotal() {
+  return Object.keys(INFRA_CATALOG).reduce((sum, key) => {
+    const lvl = state.infra[key];
+    return sum + INFRA_CATALOG[key].levels[lvl - 1].upkeep;
+  }, 0);
+}
+
+function getInfraAssetValue() {
+  return Object.keys(INFRA_CATALOG).reduce((sum, key) => {
+    const lvl = state.infra[key];
+    let spent = 0;
+    for (let i = 0; i < lvl; i++) spent += INFRA_CATALOG[key].levels[i].cost;
+    return sum + spent;
+  }, 0);
+}
+
+function getSquadAssetValue() {
+  return state.squad.reduce((sum, p) => sum + p.value, 0);
+}
+
+function getStarters() {
+  return state.squad.filter(p => p.starter);
+}
+
+function validateLineup() {
+  const starters = getStarters();
+  if (starters.length !== 11) {
+    return { ok: false, msg: `Você precisa escalar exatamente 11 titulares (atual: ${starters.length}).` };
+  }
+  const counts = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
+  starters.forEach(p => { counts[p.pos]++; });
+  if (counts.GOL < 1 || counts.DEF < 3 || counts.MEI < 3 || counts.ATA < 1) {
+    return { ok: false, msg: "Formação mínima exigida: 1 GOL, 3 DEF, 3 MEI e 1 ATA." };
+  }
+  return { ok: true, counts };
+}
+
+function autoSelectLineup(targetState = state) {
+  targetState.squad.forEach(p => { p.starter = false; });
+  const score = p => p.ovr * 0.75 + p.energy * 0.25;
+
+  const pickBest = (pos, count) => {
+    const candidates = targetState.squad
+      .filter(p => !p.starter && p.pos === pos)
+      .sort((a, b) => score(b) - score(a));
+    for (let i = 0; i < Math.min(count, candidates.length); i++) {
+      candidates[i].starter = true;
+    }
+  };
+
+  pickBest("GOL", 1);
+  pickBest("DEF", 4);
+  pickBest("MEI", 4);
+  pickBest("ATA", 2);
+
+  // Completa até 11 caso falte alguma posição específica
+  let remaining = 11 - targetState.squad.filter(p => p.starter).length;
+  if (remaining > 0) {
+    const rest = targetState.squad
+      .filter(p => !p.starter && p.pos !== "GOL")
+      .sort((a, b) => score(b) - score(a));
+    for (let i = 0; i < Math.min(remaining, rest.length); i++) {
+      rest[i].starter = true;
+    }
+  }
+}
+
+function getTeamEffectiveOvr() {
+  const starters = getStarters();
+  if (starters.length === 0) return 50;
+  const avg = starters.reduce((sum, p) => {
+    const fatigueFactor = 0.72 + (p.energy / 100) * 0.28;
+    return sum + p.ovr * fatigueFactor;
+  }, 0) / starters.length;
+
+  const ctBonus = INFRA_CATALOG.training.levels[state.infra.training - 1].bonusOvr;
+  const moraleBonus = (state.morale - 65) * 0.06;
+  return Math.round((avg + ctBonus + moraleBonus) * 10) / 10;
+}
+
+function getStandings() {
+  return [...state.clubs].sort((a, b) => {
+    if (b.pts !== a.pts) return b.pts - a.pts;
+    if (b.w !== a.w) return b.w - a.w;
+    const sgA = a.gf - a.ga;
+    const sgB = b.gf - b.ga;
+    if (sgB !== sgA) return sgB - sgA;
+    return b.gf - a.gf;
+  });
+}
+
+function getPlayerPosition() {
+  return getStandings().findIndex(c => c.id === "player") + 1;
+}
+
+function getNextPlayerMatch() {
+  if (state.round > GAME_CONFIG.TOTAL_ROUNDS) return null;
+  const roundMatches = state.schedule[state.round - 1];
+  return roundMatches.find(m => m.home === "player" || m.away === "player");
+}
+
+function getClubById(id) {
+  return state.clubs.find(c => c.id === id);
+}
+
+// Curva de demanda realista para bilheteria
+function estimateTicketDemand(price, opponent) {
+  const stadium = INFRA_CATALOG.stadium.levels[state.infra.stadium - 1];
+  const oppPrestige = opponent ? opponent.prestige : 70;
+  // Preço de referência ideal cresce com moral e prestígio do adversário
+  const fairPrice = 38 + (state.morale * 0.32) + ((oppPrestige - 60) * 0.45);
+  const ratio = price / fairPrice;
+
+  // Ocupação cai fortemente se passar muito do preço justo
+  let occupancy = 1.08 - Math.pow(Math.max(0, ratio - 0.55), 1.65) * 0.62;
+  occupancy = clamp(occupancy, 0.12, 0.98);
+
+  const attendance = Math.round(stadium.capacity * occupancy);
+  const revenue = attendance * price;
+  const moraleDelta = price > fairPrice * 1.25 ? -3 : price < fairPrice * 0.78 ? 2 : 0;
+
+  return {
+    capacity: stadium.capacity,
+    attendance,
+    occupancyPct: Math.round(occupancy * 100),
+    revenue,
+    moraleDelta
+  };
+}
+
+// ===================== AÇÕES DO JOGADOR =====================
+function toggleStarter(playerId) {
+  const p = state.squad.find(x => x.id === playerId);
+  if (!p) return;
+  if (!p.starter && getStarters().length >= 11) {
+    showToast("Já existem 11 titulares escalados. Desmarque um jogador primeiro.");
+    return;
+  }
+  p.starter = !p.starter;
+  saveState();
+  renderAll();
+}
+
+function buyPlayer(marketId) {
+  const idx = state.market.findIndex(p => p.id === marketId);
+  if (idx === -1) return;
+  const p = state.market[idx];
+  if (state.cash < p.value) {
+    showToast("Caixa insuficiente para contratar este jogador!");
+    return;
+  }
+  state.cash -= p.value;
+  state.transferNetRound -= p.value;
+  state.market.splice(idx, 1);
+  state.squad.push({ ...p, starter: false });
+  addNews(`Reforço anunciado! ${p.name} (${p.pos}, OVR ${p.ovr}) chegou por ${formatMoney(p.value)}.`);
+  showToast(`${p.name} contratado!`);
+  saveState();
+  renderAll();
+}
+
+function sellPlayer(playerId) {
+  if (state.squad.length <= GAME_CONFIG.MIN_SQUAD_SIZE) {
+    showToast(`Você precisa manter pelo menos ${GAME_CONFIG.MIN_SQUAD_SIZE} jogadores no elenco.`);
+    return;
+  }
+  const idx = state.squad.findIndex(p => p.id === playerId);
+  if (idx === -1) return;
+  const p = state.squad[idx];
+
+  // Garante pelo menos 1 goleiro no elenco
+  if (p.pos === "GOL" && state.squad.filter(x => x.pos === "GOL").length <= 1) {
+    showToast("Você não pode vender seu único goleiro!");
+    return;
+  }
+
+  const salePrice = Math.round(p.value * 0.9); // 10% taxa de intermediação/mercado
+  state.cash += salePrice;
+  state.transferNetRound += salePrice;
+  state.squad.splice(idx, 1);
+  if (p.starter) autoSelectLineup();
+
+  addNews(`Venda concluída: ${p.name} negociado por ${formatMoney(salePrice)}.`);
+  showToast(`${p.name} vendido por ${formatMoney(salePrice)}!`);
+  saveState();
+  renderAll();
+}
+
+function scoutYouth() {
+  if (state.youthCooldown > 0) {
+    showToast(`Aguarde ${state.youthCooldown} rodada(s) para uma nova peneira.`);
+    return;
+  }
+  const cost = 45000;
+  if (state.cash < cost) {
+    showToast("Caixa insuficiente para realizar peneira na base (R$ 45.000).");
+    return;
+  }
+  state.cash -= cost;
+  state.transferNetRound -= cost;
+  const lvl = INFRA_CATALOG.youth.levels[state.infra.youth - 1];
+  const positions = ["GOL", "DEF", "MEI", "ATA"];
+  const pos = positions[randInt(0, positions.length - 1)];
+  state.youthCandidate = makePlayer(pos, lvl.minOvr, lvl.maxOvr, 17, 19, true);
+  state.youthCooldown = 2;
+  showToast(`Jovem promessa revelada: ${state.youthCandidate.name}!`);
+  saveState();
+  renderAll();
+}
+
+function promoteYouth() {
+  if (!state.youthCandidate) return;
+  const y = state.youthCandidate;
+  state.squad.push(y);
+  state.youthCandidate = null;
+  addNews(`Base em ação! ${y.name} (${y.pos}, ${y.age} anos, OVR ${y.ovr}) subiu para o profissional.`);
+  showToast(`${y.name} integrado ao elenco!`);
+  saveState();
+  renderAll();
+}
+
+function sellYouthImmediate() {
+  if (!state.youthCandidate) return;
+  const y = state.youthCandidate;
+  const price = Math.round(y.value * 0.85);
+  state.cash += price;
+  state.transferNetRound += price;
+  state.youthCandidate = null;
+  addNews(`Negócio da base: ${y.name} vendido jovem por ${formatMoney(price)}.`);
+  showToast(`Promessa vendida por ${formatMoney(price)}!`);
+  saveState();
+  renderAll();
+}
+
+function signSponsor(sponsorId) {
+  if (state.sponsor && state.sponsor.roundsLeft > 0) {
+    showToast("Aguarde o término do contrato de patrocínio atual.");
+    return;
+  }
+  const offer = SPONSORS_CATALOG.find(s => s.id === sponsorId);
+  if (!offer) return;
+  if (state.morale < offer.minMorale) {
+    showToast(`Este patrocinador exige Moral da Torcida ≥ ${offer.minMorale}%.`);
+    return;
+  }
+  state.sponsor = {
+    id: offer.id,
+    name: offer.name,
+    fixedPerRound: offer.fixedPerRound,
+    winBonus: offer.winBonus,
+    roundsLeft: offer.duration
+  };
+  addNews(`Novo patrocínio master fechado com ${offer.name} por ${offer.duration} rodadas.`);
+  showToast(`Contrato assinado com ${offer.name}!`);
+  saveState();
+  renderAll();
+}
+
+function takeLoan(amount) {
+  if (state.debt + amount > GAME_CONFIG.MAX_LOAN_LIMIT) {
+    showToast(`Limite máximo de crédito atingido (${formatMoney(GAME_CONFIG.MAX_LOAN_LIMIT)}).`);
+    return;
+  }
+  state.cash += amount;
+  state.debt += amount;
+  addNews(`Empréstimo bancário contratado: ${formatMoney(amount)} (juros de 8%/rodada).`);
+  showToast(`Empréstimo de ${formatMoney(amount)} creditado.`);
+  saveState();
+  renderAll();
+}
+
+function payLoan(amount) {
+  if (state.debt <= 0) return;
+  const pay = Math.min(amount, state.debt);
+  if (state.cash < pay) {
+    showToast("Caixa insuficiente para amortizar esse valor.");
+    return;
+  }
+  state.cash -= pay;
+  state.debt -= pay;
+  showToast(`Dívida amortizada em ${formatMoney(pay)}!`);
+  saveState();
+  renderAll();
+}
+
+function runMarketing(campaignId) {
+  if (state.marketingUsedThisRound) {
+    showToast("Você já realizou uma campanha de marketing nesta rodada.");
+    return;
+  }
+  const camp = MARKETING_CAMPAIGNS.find(c => c.id === campaignId);
+  if (!camp) return;
+  if (state.cash < camp.cost) {
+    showToast("Caixa insuficiente para esta campanha de marketing.");
+    return;
+  }
+  state.cash -= camp.cost;
+  state.transferNetRound -= camp.cost;
+  state.members += camp.membersGain;
+  state.morale = clamp(state.morale + camp.moraleGain, 15, 100);
+  state.marketingUsedThisRound = true;
+  addNews(`Marketing: "${camp.name}" trouxe +${camp.membersGain} sócios-torcedores!`);
+  showToast(`+${camp.membersGain} sócios e +${camp.moraleGain}% de moral!`);
+  saveState();
+  renderAll();
+}
+
+function upgradeInfra(key) {
+  const currentLvl = state.infra[key];
+  const catalog = INFRA_CATALOG[key];
+  if (currentLvl >= catalog.levels.length) return;
+  const nextLvl = catalog.levels[currentLvl];
+  if (state.cash < nextLvl.cost) {
+    showToast("Caixa insuficiente para este investimento.");
+    return;
+  }
+  state.cash -= nextLvl.cost;
+  state.transferNetRound -= nextLvl.cost;
+  state.infra[key] = currentLvl + 1;
+  addNews(`Infraestrutura ampliada: ${catalog.name} evoluiu para ${nextLvl.label}!`);
+  showToast(`${catalog.name} atualizado para o Nível ${currentLvl + 1}!`);
+  saveState();
+  renderAll();
+}
+
+function addNews(text) {
+  state.news.unshift(`R${state.round}: ${text}`);
+  if (state.news.length > 25) state.news.pop();
+}
+
+// ===================== SIMULAÇÃO DE PARTIDAS =====================
+function simulateMatchResult(homeOvr, awayOvr, homeTactic, awayTactic) {
+  const tacticMod = {
+    offensive: { atk: 2.2, def: -1.8 },
+    balanced: { atk: 0, def: 0 },
+    defensive: { atk: -1.8, def: 2.2 }
+  };
+
+  const hMod = tacticMod[homeTactic] || tacticMod.balanced;
+  const aMod = tacticMod[awayTactic] || tacticMod.balanced;
+
+  // Fator casa (+2.2 OVR)
+  const homeAttack = homeOvr + 2.2 + hMod.atk;
+  const homeDef = homeOvr + 1.5 + hMod.def;
+  const awayAttack = awayOvr + aMod.atk;
+  const awayDef = awayOvr + aMod.def;
+
+  const diffHome = (homeAttack - awayDef) / 14;
+  const diffAway = (awayAttack - homeDef) / 14;
+
+  const expectedHome = clamp(1.35 + diffHome * 0.9, 0.25, 3.8);
+  const expectedAway = clamp(1.10 + diffAway * 0.9, 0.2, 3.5);
+
+  function sampleGoals(lambda) {
+    let g = 0;
+    for (let i = 0; i < 6; i++) {
+      if (nextRand() < lambda / 6) g++;
+    }
+    return g;
+  }
+
+  return {
+    homeGoals: sampleGoals(expectedHome),
+    awayGoals: sampleGoals(expectedAway)
+  };
+}
+
+function pickScorerName(isPlayerTeam) {
+  if (!isPlayerTeam) {
+    return `${FIRST_NAMES[randInt(0, FIRST_NAMES.length - 1)]} ${LAST_NAMES[randInt(0, LAST_NAMES.length - 1)]}`;
+  }
+  const starters = getStarters();
+  const weighted = [];
+  starters.forEach(p => {
+    const w = p.pos === "ATA" ? 5 : p.pos === "MEI" ? 3 : p.pos === "DEF" ? 1 : 0;
+    for (let i = 0; i < w; i++) weighted.push(p);
+  });
+  if (weighted.length === 0) return starters[0]?.name || "Atacante";
+  return weighted[randInt(0, weighted.length - 1)].name;
+}
+
+function playCurrentRound() {
+  if (state.finished) return;
+
+  const check = validateLineup();
+  if (!check.ok) {
+    showToast(check.msg);
+    switchTab("squad");
+    return;
+  }
+
+  const roundIdx = state.round - 1;
+  const roundMatches = state.schedule[roundIdx];
+  const playerMatch = roundMatches.find(m => m.home === "player" || m.away === "player");
+  const isHome = playerMatch.home === "player";
+  const opponent = getClubById(isHome ? playerMatch.away : playerMatch.home);
+
+  // Calcula força do jogador
+  const playerOvr = getTeamEffectiveOvr();
+
+  // Simula o jogo do jogador
+  const pResult = isHome
+    ? simulateMatchResult(playerOvr, opponent.ovr, state.tactic, opponent.style)
+    : simulateMatchResult(opponent.ovr, playerOvr, opponent.style, state.tactic);
+
+  playerMatch.homeGoals = pResult.homeGoals;
+  playerMatch.awayGoals = pResult.awayGoals;
+  playerMatch.played = true;
+
+  // Simula os outros jogos da rodada
+  roundMatches.forEach(m => {
+    if (m === playerMatch) return;
+    const hc = getClubById(m.home);
+    const ac = getClubById(m.away);
+    const res = simulateMatchResult(hc.ovr, ac.ovr, hc.style, ac.style);
+    m.homeGoals = res.homeGoals;
+    m.awayGoals = res.awayGoals;
+    m.played = true;
+    applyMatchToStandings(hc, ac, res.homeGoals, res.awayGoals);
+  });
+
+  const homeClub = getClubById(playerMatch.home);
+  const awayClub = getClubById(playerMatch.away);
+  applyMatchToStandings(homeClub, awayClub, pResult.homeGoals, pResult.awayGoals);
+
+  const playerGoals = isHome ? pResult.homeGoals : pResult.awayGoals;
+  const oppGoals = isHome ? pResult.awayGoals : pResult.homeGoals;
+  const outcome = playerGoals > oppGoals ? "W" : playerGoals === oppGoals ? "D" : "L";
+
+  // ===================== FINANCEIRO & DRE DA RODADA =====================
+  let ticketRevenue = 0;
+  let attendance = 0;
+  let ticketMoraleDelta = 0;
+
+  if (isHome) {
+    const ticketEst = estimateTicketDemand(state.ticketPrice, opponent);
+    ticketRevenue = ticketEst.revenue;
+    attendance = ticketEst.attendance;
+    ticketMoraleDelta = ticketEst.moraleDelta;
+  }
+
+  const memberRevenue = state.members * GAME_CONFIG.MEMBER_REVENUE_PER_ROUND;
+
+  let sponsorRevenue = 0;
+  if (state.sponsor && state.sponsor.roundsLeft > 0) {
+    sponsorRevenue = state.sponsor.fixedPerRound + (outcome === "W" ? state.sponsor.winBonus : 0);
+    state.sponsor.roundsLeft--;
+    if (state.sponsor.roundsLeft === 0) {
+      addNews(`O contrato com ${state.sponsor.name} chegou ao fim. Negocie um novo patrocínio!`);
+      state.sponsor = null;
+    }
+  }
+
+  // Prêmio de TV/desempenho básico por ponto conquistado
+  const tvBonus = outcome === "W" ? 45000 : outcome === "D" ? 20000 : 10000;
+  const sponsorAndPrizes = sponsorRevenue + tvBonus;
+
+  const salaryExpense = getSquadSalaryTotal();
+  const upkeepExpense = getInfraUpkeepTotal();
+  const fixedCosts = salaryExpense + upkeepExpense;
+  const interestExpense = Math.round(state.debt * GAME_CONFIG.LOAN_INTEREST_RATE);
+
+  const operationalNet = ticketRevenue + memberRevenue + sponsorAndPrizes - fixedCosts - interestExpense;
+  state.cash += operationalNet;
+
+  const dreEntry = {
+    round: state.round,
+    ticketRevenue,
+    attendance,
+    memberRevenue,
+    sponsorAndPrizes,
+    transferNet: state.transferNetRound,
+    fixedCosts,
+    interestExpense,
+    netResult: operationalNet + state.transferNetRound,
+    operationalNet,
+    endingCash: state.cash
+  };
+  state.dreHistory.push(dreEntry);
+  state.transferNetRound = 0;
+
+  // ===================== MORAL, SÓCIOS, ENERGIA & EVOLUÇÃO =====================
+  const outcomeMorale = outcome === "W" ? 6 : outcome === "D" ? 0 : -6;
+  state.morale = clamp(state.morale + outcomeMorale + ticketMoraleDelta, 15, 100);
+
+  if (outcome === "W") {
+    state.members += randInt(40, 110);
+  } else if (outcome === "L") {
+    state.members = Math.max(300, state.members - randInt(25, 70));
+  }
+
+  // Desgaste & recuperação do elenco
+  const medBonus = INFRA_CATALOG.medical.levels[state.infra.medical - 1].recoveryBonus;
+  const ctGrowth = INFRA_CATALOG.training.levels[state.infra.training - 1].growthBonus;
+  const tacticDrain = state.tactic === "offensive" ? 19 : state.tactic === "defensive" ? 11 : 15;
+  const trainRecovery = state.training === "recovery" ? 12 : state.training === "intensive" ? -5 : 0;
+  const trainGrowthMult = state.training === "intensive" ? 2.0 : state.training === "recovery" ? 0.4 : 1.0;
+
+  state.squad.forEach(p => {
+    if (p.starter) {
+      p.energy = clamp(p.energy - tacticDrain + medBonus + trainRecovery, 35, 100);
+    } else {
+      p.energy = clamp(p.energy + 18 + medBonus + trainRecovery, 45, 100);
+    }
+
+    // Evolução de jovens / queda leve de veteranos
+    if (p.ovr < p.pot && p.age <= 25) {
+      const chance = (0.18 + ctGrowth) * trainGrowthMult * (p.age <= 20 ? 1.4 : 1.0);
+      if (nextRand() < chance) {
+        p.ovr++;
+        p.value = Math.round((p.value * 1.12) / 10000) * 10000;
+        addNews(`Evolução! ${p.name} subiu para OVR ${p.ovr} (valor: ${formatMoney(p.value)}).`);
+      }
+    }
+  });
+
+  // Penalidade se caixa ficar muito negativo (Crise / Fair Play)
+  if (state.cash < -300000) {
+    state.morale = clamp(state.morale - 6, 15, 100);
+    addNews("ALERTA FINANCEIRO: Caixa no vermelho gera atraso de salários e queda de moral!");
+  }
+
+  const resText = outcome === "W" ? "Vitória" : outcome === "D" ? "Empate" : "Derrota";
+  addNews(`${resText}: ${homeClub.name} ${pResult.homeGoals} x ${pResult.awayGoals} ${awayClub.name}.`);
+
+  // Prepara próxima rodada
+  state.marketingUsedThisRound = false;
+  if (state.youthCooldown > 0) state.youthCooldown--;
+  state.round++;
+  if (state.round <= GAME_CONFIG.TOTAL_ROUNDS) {
+    refreshMarket();
+  } else {
+    state.finished = true;
+  }
+
+  saveState();
+  openMatchModal({
+    roundNum: roundIdx + 1,
+    homeClub,
+    awayClub,
+    homeGoals: pResult.homeGoals,
+    awayGoals: pResult.awayGoals,
+    isHome,
+    dreEntry
+  });
+}
+
+function applyMatchToStandings(home, away, hg, ag) {
+  home.p++; away.p++;
+  home.gf += hg; home.ga += ag;
+  away.gf += ag; away.ga += hg;
+  if (hg > ag) {
+    home.w++; home.pts += 3; away.l++;
+  } else if (hg < ag) {
+    away.w++; away.pts += 3; home.l++;
+  } else {
+    home.d++; away.d++; home.pts += 1; away.pts += 1;
+  }
+}
+
+// ===================== MODAL DE DIA DE JOGO (ANIMAÇÃO RÁPIDA) =====================
+function openMatchModal({ roundNum, homeClub, awayClub, homeGoals, awayGoals, isHome, dreEntry }) {
+  const modal = document.getElementById("match-modal");
+  const title = document.getElementById("match-modal-title");
+  const clock = document.getElementById("match-clock");
+  const scoreboard = document.getElementById("match-scoreboard");
+  const fill = document.getElementById("match-progress-fill");
+  const eventsBox = document.getElementById("match-events");
+  const dreSummary = document.getElementById("match-dre-summary");
+  const btnSkip = document.getElementById("btn-skip-match");
+  const btnClose = document.getElementById("btn-close-match");
+
+  title.textContent = `Dia de Jogo — Rodada ${roundNum}`;
+  clock.textContent = "00'";
+  fill.style.width = "0%";
+  eventsBox.innerHTML = "";
+  dreSummary.classList.add("hidden");
+  btnSkip.classList.remove("hidden");
+  btnClose.classList.add("hidden");
+
+  // Gera timeline de lances
+  const timeline = [];
+  for (let i = 0; i < homeGoals; i++) {
+    timeline.push({
+      min: randInt(4, 88),
+      team: "home",
+      goal: true,
+      text: `⚽ GOL! ${pickScorerName(homeClub.isPlayer)} marca para o ${homeClub.name}!`
+    });
+  }
+  for (let i = 0; i < awayGoals; i++) {
+    timeline.push({
+      min: randInt(4, 88),
+      team: "away",
+      goal: true,
+      text: `⚽ GOL! ${pickScorerName(awayClub.isPlayer)} marca para o ${awayClub.name}!`
+    });
+  }
+  timeline.push({ min: 15, goal: false, text: "📢 Partida movimentada! As duas equipes estudam o adversário." });
+  timeline.push({ min: 45, goal: false, text: "⏱️ Fim do 1º tempo! Equipes descem para o vestiário." });
+  timeline.push({ min: 72, goal: false, text: "🔥 Reta final de jogo! A torcida empurra das arquibancadas." });
+  timeline.sort((a, b) => a.min - b.min);
+
+  let liveH = 0;
+  let liveA = 0;
+  let minute = 0;
+  let eventIdx = 0;
+
+  function renderScoreboard(h, a) {
+    scoreboard.innerHTML = `
+      <div class="team-side">
+        <div class="team-avatar">${renderCrestSVG(homeClub.crest, homeClub.short, 60)}</div>
+        <strong>${homeClub.name}</strong>
+        <span>Mandante</span>
+      </div>
+      <div class="score-numbers">${h} - ${a}</div>
+      <div class="team-side">
+        <div class="team-avatar">${renderCrestSVG(awayClub.crest, awayClub.short, 60)}</div>
+        <strong>${awayClub.name}</strong>
+        <span>Visitante</span>
+      </div>
+    `;
+  }
+
+  function finishSimulation() {
+    clearInterval(matchTimer);
+    while (eventIdx < timeline.length) {
+      const ev = timeline[eventIdx++];
+      if (ev.goal) {
+        if (ev.team === "home") liveH++; else liveA++;
+      }
+      const line = document.createElement("div");
+      line.className = `match-event-line ${ev.goal ? "goal" : ""}`;
+      line.textContent = `${ev.min}' — ${ev.text}`;
+      eventsBox.appendChild(line);
+    }
+    clock.textContent = "90' FIM";
+    fill.style.width = "100%";
+    renderScoreboard(homeGoals, awayGoals);
+    eventsBox.scrollTop = eventsBox.scrollHeight;
+
+    const opClass = dreEntry.operationalNet >= 0 ? "pos-val" : "neg-val";
+    dreSummary.innerHTML = `
+      <h3 style="margin-bottom:8px;">📑 Resumo Financeiro da Rodada ${roundNum}</h3>
+      ${isHome ? `<div class="line-item"><span>🎟️ Bilheteria (${dreEntry.attendance.toLocaleString("pt-BR")} torcedores)</span><span class="pos-val">+ ${formatMoney(dreEntry.ticketRevenue)}</span></div>` : `<div class="line-item"><span>✈️ Jogo Fora de Casa (sem bilheteria)</span><span class="muted">R$ 0</span></div>`}
+      <div class="line-item"><span>👥 Sócio-Torcedor (${state.members.toLocaleString("pt-BR")} sócios)</span><span class="pos-val">+ ${formatMoney(dreEntry.memberRevenue)}</span></div>
+      <div class="line-item"><span>🤝 Patrocínio + Cota de TV</span><span class="pos-val">+ ${formatMoney(dreEntry.sponsorAndPrizes)}</span></div>
+      <div class="line-item"><span>💸 Folha Salarial + Manutenção</span><span class="neg-val">- ${formatMoney(dreEntry.fixedCosts)}</span></div>
+      ${dreEntry.interestExpense > 0 ? `<div class="line-item"><span>🏦 Juros de Empréstimo (8%)</span><span class="neg-val">- ${formatMoney(dreEntry.interestExpense)}</span></div>` : ""}
+      <div class="line-item total"><span>Resultado Operacional da Rodada</span><span class="${opClass}">${dreEntry.operationalNet >= 0 ? "+" : ""}${formatMoney(dreEntry.operationalNet)}</span></div>
+    `;
+    dreSummary.classList.remove("hidden");
+    btnSkip.classList.add("hidden");
+    btnClose.classList.remove("hidden");
+  }
+
+  renderScoreboard(0, 0);
+  modal.classList.remove("hidden");
+
+  btnSkip.onclick = finishSimulation;
+  btnClose.onclick = () => {
+    modal.classList.add("hidden");
+    renderAll();
+    checkPostRoundEvents();
+  };
+
+  clearInterval(matchTimer);
+  matchTimer = setInterval(() => {
+    minute += 6;
+    if (minute >= 90) {
+      finishSimulation();
+      return;
+    }
+    clock.textContent = `${minute}'`;
+    fill.style.width = `${Math.round((minute / 90) * 100)}%`;
+
+    while (eventIdx < timeline.length && timeline[eventIdx].min <= minute) {
+      const ev = timeline[eventIdx++];
+      if (ev.goal) {
+        if (ev.team === "home") liveH++; else liveA++;
+        renderScoreboard(liveH, liveA);
+      }
+      const line = document.createElement("div");
+      line.className = `match-event-line ${ev.goal ? "goal" : ""}`;
+      line.textContent = `${ev.min}' — ${ev.text}`;
+      eventsBox.appendChild(line);
+      eventsBox.scrollTop = eventsBox.scrollHeight;
+    }
+  }, 180);
+}
+
+// ===================== DILEMAS & FIM DE TEMPORADA =====================
+function checkPostRoundEvents() {
+  if (state.finished) {
+    openEndSeasonModal();
+    return;
+  }
+
+  const dilemma = MANAGEMENT_DILEMMAS.find(
+    d => d.round === state.round && !state.triggeredDilemmas.includes(d.id)
+  );
+  if (!dilemma) return;
+
+  state.triggeredDilemmas.push(dilemma.id);
+  saveState();
+
+  const modal = document.getElementById("event-modal");
+  document.getElementById("event-modal-title").textContent = dilemma.title;
+  document.getElementById("event-modal-desc").textContent = dilemma.desc;
+  const choicesEl = document.getElementById("event-modal-choices");
+  choicesEl.innerHTML = "";
+
+  dilemma.choices.forEach(ch => {
+    const btn = document.createElement("button");
+    btn.className = "event-choice-btn";
+    btn.innerHTML = `<strong>${ch.label}</strong><small>${ch.sub}</small>`;
+    btn.onclick = () => {
+      const msg = ch.effect(state);
+      addNews(msg);
+      showToast(msg);
+      saveState();
+      modal.classList.add("hidden");
+      renderAll();
+    };
+    choicesEl.appendChild(btn);
+  });
+
+  modal.classList.remove("hidden");
+}
+
+function calculateFinalScore() {
+  const pos = getPlayerPosition();
+  // 1. Esportivo (0 - 300)
+  const posTable = [300, 255, 215, 175, 140, 105, 70, 40];
+  const sportScore = posTable[pos - 1] || 40;
+
+  // 2. Saúde Financeira (0 - 300): Caixa líquido (caixa - dívida)
+  const netCash = state.cash - state.debt;
+  let financeScore = 0;
+  if (netCash >= 2500000) financeScore = 300;
+  else if (netCash <= -500000) financeScore = 0;
+  else financeScore = Math.round(((netCash + 500000) / 3000000) * 300);
+  if (state.debt > 0) financeScore = Math.max(0, financeScore - 35);
+
+  // 3. Patrimônio (0 - 200): Elenco + Infraestrutura
+  const totalAssets = getSquadAssetValue() + getInfraAssetValue();
+  const assetScore = clamp(Math.round(((totalAssets - 3000000) / 3500000) * 200), 20, 200);
+
+  // 4. Torcida & Marca (0 - 200): Sócios + Moral
+  const memberPart = clamp(Math.round((state.members / 4000) * 120), 10, 120);
+  const moralePart = clamp(Math.round((state.morale / 100) * 80), 10, 80);
+  const brandScore = memberPart + moralePart;
+
+  const total = sportScore + financeScore + assetScore + brandScore;
+
+  let profile = "Gestor em Formação";
+  let profileDesc = "Concluiu a temporada com aprendizados importantes sobre equilíbrio entre risco e caixa.";
+  if (total >= 820 && pos <= 2) {
+    profile = "🏆 Magnata Campeão";
+    profileDesc = "Domínio completo: resultados em campo, caixa saudável, patrimônio alto e torcida fiel!";
+  } else if (financeScore >= 230 && assetScore >= 140) {
+    profile = "💼 CEO Sustentável";
+    profileDesc = "Excelente disciplina financeira e construção de patrimônio de longo prazo.";
+  } else if (pos <= 2 && financeScore < 140) {
+    profile = "🔥 All-in Esportivo";
+    profileDesc = "Brilhou dentro de campo, mas assumiu alto risco financeiro para chegar lá.";
+  } else if (brandScore >= 160) {
+    profile = "📣 Mestre do Marketing";
+    profileDesc = "Transformou a torcida e os sócios no grande motor de receita recorrente do clube.";
+  }
+
+  return {
+    pos,
+    netCash,
+    totalAssets,
+    sportScore,
+    financeScore,
+    assetScore,
+    brandScore,
+    total,
+    profile,
+    profileDesc
+  };
+}
+
+function openEndSeasonModal() {
+  const modal = document.getElementById("end-modal");
+  const score = calculateFinalScore();
+  const playerClub = getClubById("player");
+
+  document.getElementById("end-title").textContent = `${state.clubName} — Fim da Temporada`;
+  document.getElementById("end-total-score").textContent = `${score.total} / 1000`;
+
+  const body = document.getElementById("end-modal-body");
+  body.innerHTML = `
+    <div class="profile-banner">
+      <div style="font-size:1.15rem;font-weight:800;margin-bottom:4px;">Perfil de Gestão: ${score.profile}</div>
+      <div class="muted" style="color:#e2e8f0;">${score.profileDesc}</div>
+    </div>
+
+    <div class="score-breakdown">
+      <div class="score-card"><span>⚽ Esportivo (${score.pos}º lugar)</span><strong>${score.sportScore} / 300</strong></div>
+      <div class="score-card"><span>💰 Saúde Financeira</span><strong>${score.financeScore} / 300</strong></div>
+      <div class="score-card"><span>🏗️ Patrimônio</span><strong>${score.assetScore} / 200</strong></div>
+      <div class="score-card"><span>📣 Torcida &amp; Marca</span><strong>${score.brandScore} / 200</strong></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="background:var(--surface-2);">
+        <h3 style="margin-bottom:10px;">Resumo da Campanha</h3>
+        <div class="line-item"><span>Gestor / Dupla</span><strong>${state.managerName}</strong></div>
+        <div class="line-item"><span>Código da Turma</span><strong>${state.seed}</strong></div>
+        <div class="line-item"><span>Campanha</span><strong>${playerClub.pts} pts (${playerClub.w}V ${playerClub.d}E ${playerClub.l}D)</strong></div>
+        <div class="line-item"><span>Gols (GP / GC)</span><strong>${playerClub.gf} / ${playerClub.ga} (SG ${playerClub.gf - playerClub.ga})</strong></div>
+      </div>
+
+      <div class="card" style="background:var(--surface-2);">
+        <h3 style="margin-bottom:10px;">Balanço Patrimonial Final</h3>
+        <div class="line-item"><span>Caixa Final</span><strong>${formatMoney(state.cash)}</strong></div>
+        <div class="line-item"><span>Dívidas Pendentes</span><strong class="${state.debt > 0 ? "neg-val" : "pos-val"}">${formatMoney(state.debt)}</strong></div>
+        <div class="line-item"><span>Patrimônio (Elenco + Infra)</span><strong>${formatMoney(score.totalAssets)}</strong></div>
+        <div class="line-item"><span>Sócios-Torcedores / Moral</span><strong>${state.members.toLocaleString("pt-BR")} | ${state.morale}%</strong></div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("btn-copy-report").onclick = () => {
+    const text = [
+      `=== CLUBE GESTOR FC — RELATÓRIO FINAL ===`,
+      `Turma/Código: ${state.seed}`,
+      `Gestor(es): ${state.managerName}`,
+      `Clube: ${state.clubName}`,
+      `Score Empreendedor: ${score.total}/1000 (${score.profile})`,
+      `- Esportivo: ${score.sportScore}/300 (${score.pos}º lugar, ${playerClub.pts} pts)`,
+      `- Saúde Financeira: ${score.financeScore}/300 (Caixa: ${formatMoney(state.cash)} | Dívida: ${formatMoney(state.debt)})`,
+      `- Patrimônio: ${score.assetScore}/200 (${formatMoney(score.totalAssets)})`,
+      `- Torcida & Marca: ${score.brandScore}/200 (${state.members} sócios | Moral ${state.morale}%)`
+    ].join("\n");
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast("Resumo copiado! Cole para o professor."));
+    } else {
+      prompt("Copie o resumo abaixo:", text);
+    }
+  };
+
+  document.getElementById("btn-new-season").onclick = () => {
+    modal.classList.add("hidden");
+    resetToSetup();
+  };
+
+  modal.classList.remove("hidden");
+}
+
+// ===================== RENDERIZAÇÃO DA UI =====================
+function renderAll() {
+  if (!state) return;
+  document.documentElement.style.setProperty("--club-color", state.clubColor);
+
+  renderTopbar();
+  renderAlerts();
+  renderDashboard();
+  renderSquad();
+  renderMarketAndYouth();
+  renderFinances();
+  renderInfraAndMarketing();
+  renderLeague();
+}
+
+function renderTopbar() {
+  document.getElementById("club-crest").innerHTML = renderCrestSVG(state.clubCrest, getInitials(state.clubName), 50);
+  document.getElementById("hud-club-name").textContent = state.clubName;
+  document.getElementById("hud-seed").textContent = state.seed;
+  document.getElementById("hud-manager").textContent = state.managerName;
+  document.getElementById("hud-round").textContent = Math.min(state.round, GAME_CONFIG.TOTAL_ROUNDS);
+  document.getElementById("hud-total-rounds").textContent = GAME_CONFIG.TOTAL_ROUNDS;
+
+  const cashEl = document.getElementById("hud-cash");
+  const cashBox = document.getElementById("kpi-cash-box");
+  cashEl.textContent = formatMoney(state.cash);
+  cashBox.classList.toggle("danger", state.cash < 0);
+
+  document.getElementById("hud-position").textContent = `${getPlayerPosition()}º`;
+  document.getElementById("hud-ovr").textContent = getTeamEffectiveOvr().toFixed(1);
+  document.getElementById("hud-morale").textContent = `${state.morale}%`;
+
+  const btnPlay = document.getElementById("btn-play-round");
+  if (state.finished) {
+    btnPlay.textContent = "Ver Relatório Final 🏆";
+    btnPlay.onclick = openEndSeasonModal;
+  } else {
+    btnPlay.textContent = `Jogar Rodada ${state.round} ▶`;
+    btnPlay.onclick = playCurrentRound;
+  }
+}
+
+function renderAlerts() {
+  const banner = document.getElementById("alert-banner");
+  const msgs = [];
+  let isDanger = false;
+
+  if (state.cash < 0) {
+    msgs.push("⚠️ Caixa negativo! Considere vender um jogador, reduzir custos ou usar crédito temporário.");
+    isDanger = true;
+  }
+  if (!state.sponsor && !state.finished) {
+    msgs.push("🤝 Você está sem patrocinador master! Acesse a aba Finanças para fechar um contrato.");
+  }
+  const lineupCheck = validateLineup();
+  if (!lineupCheck.ok) {
+    msgs.push(`⚽ Escalação inválida: ${lineupCheck.msg}`);
+    isDanger = true;
+  }
+
+  if (msgs.length === 0) {
+    banner.classList.add("hidden");
+  } else {
+    banner.innerHTML = msgs.join(" &nbsp;|&nbsp; ");
+    banner.classList.toggle("danger", isDanger);
+    banner.classList.remove("hidden");
+  }
+}
+
+function renderDashboard() {
+  const nextMatch = getNextPlayerMatch();
+  const preview = document.getElementById("next-match-preview");
+  const venueBadge = document.getElementById("next-match-venue");
+
+  if (!nextMatch) {
+    venueBadge.textContent = "Encerrado";
+    preview.innerHTML = `<div style="grid-column:1/-1;text-align:center;">Temporada finalizada! Clique em <strong>Ver Relatório Final</strong>.</div>`;
+  } else {
+    const home = getClubById(nextMatch.home);
+    const away = getClubById(nextMatch.away);
+    const isHome = nextMatch.home === "player";
+    venueBadge.textContent = isHome ? "🏟️ Em Casa (com bilheteria)" : "✈️ Fora de Casa";
+    venueBadge.className = `badge ${isHome ? "badge-success" : "badge-neutral"}`;
+
+    preview.innerHTML = `
+      <div class="team-side">
+        <div class="team-avatar">${renderCrestSVG(home.crest, home.short, 58)}</div>
+        <strong>${home.name}</strong>
+        <span>OVR ${home.isPlayer ? getTeamEffectiveOvr().toFixed(1) : home.ovr}</span>
+      </div>
+      <div class="vs-pill">VS</div>
+      <div class="team-side">
+        <div class="team-avatar">${renderCrestSVG(away.crest, away.short, 58)}</div>
+        <strong>${away.name}</strong>
+        <span>OVR ${away.isPlayer ? getTeamEffectiveOvr().toFixed(1) : away.ovr}</span>
+      </div>
+    `;
+  }
+
+  const tacticNames = { offensive: "🔥 Ofensiva", balanced: "⚖️ Equilibrada", defensive: "🛡️ Defensiva" };
+  document.getElementById("dash-tactic-label").textContent = tacticNames[state.tactic];
+  document.getElementById("dash-ticket-price").textContent = formatMoney(state.ticketPrice);
+
+  // Previsão Financeira
+  const isHome = nextMatch && nextMatch.home === "player";
+  const opp = nextMatch ? getClubById(isHome ? nextMatch.away : nextMatch.home) : null;
+  const ticketEst = isHome ? estimateTicketDemand(state.ticketPrice, opp).revenue : 0;
+  const memberRev = state.members * GAME_CONFIG.MEMBER_REVENUE_PER_ROUND;
+  const sponsorFix = state.sponsor ? state.sponsor.fixedPerRound : 0;
+  const fixedCosts = getSquadSalaryTotal() + getInfraUpkeepTotal();
+  const interest = Math.round(state.debt * GAME_CONFIG.LOAN_INTEREST_RATE);
+  const estNet = ticketEst + memberRev + sponsorFix - fixedCosts - interest;
+
+  document.getElementById("dash-forecast").innerHTML = `
+    <div class="line-item"><span>🎟️ Bilheteria Estimada</span><span class="pos-val">+ ${formatMoney(ticketEst)}</span></div>
+    <div class="line-item"><span>👥 Sócio-Torcedor (${state.members.toLocaleString("pt-BR")})</span><span class="pos-val">+ ${formatMoney(memberRev)}</span></div>
+    <div class="line-item"><span>🤝 Patrocínio Fixo</span><span class="pos-val">+ ${formatMoney(sponsorFix)}</span></div>
+    <div class="line-item"><span>💸 Folha + Manutenção</span><span class="neg-val">- ${formatMoney(fixedCosts)}</span></div>
+    ${interest > 0 ? `<div class="line-item"><span>🏦 Juros da Dívida</span><span class="neg-val">- ${formatMoney(interest)}</span></div>` : ""}
+    <div class="line-item total"><span>Saldo Operacional Previsto</span><span class="${estNet >= 0 ? "pos-val" : "neg-val"}">${estNet >= 0 ? "+" : ""}${formatMoney(estNet)}</span></div>
+  `;
+
+  // Saúde do Clube
+  const avgEnergy = Math.round(getStarters().reduce((s, p) => s + p.energy, 0) / Math.max(1, getStarters().length));
+  const memberPct = clamp(Math.round((state.members / 4000) * 100), 5, 100);
+  document.getElementById("dash-health").innerHTML = `
+    <div class="stat-bar-row">
+      <label><span>Energia dos Titulares</span><strong>${avgEnergy}%</strong></label>
+      <div class="bar-track"><div class="bar-fill" style="width:${avgEnergy}%;background:${avgEnergy < 65 ? "var(--danger)" : "var(--primary)"}"></div></div>
+    </div>
+    <div class="stat-bar-row">
+      <label><span>Moral da Torcida</span><strong>${state.morale}%</strong></label>
+      <div class="bar-track"><div class="bar-fill" style="width:${state.morale}%;background:var(--info)"></div></div>
+    </div>
+    <div class="stat-bar-row">
+      <label><span>Base de Sócios (${state.members.toLocaleString("pt-BR")})</span><strong>Meta 4.000</strong></label>
+      <div class="bar-track"><div class="bar-fill" style="width:${memberPct}%;background:var(--warning)"></div></div>
+    </div>
+  `;
+
+  // Último DRE
+  const lastDre = state.dreHistory[state.dreHistory.length - 1];
+  const lastDreEl = document.getElementById("dash-last-dre");
+  if (!lastDre) {
+    lastDreEl.innerHTML = `<p class="muted">Jogue a 1ª rodada para ver o Demonstrativo de Resultado.</p>`;
+  } else {
+    lastDreEl.innerHTML = `
+      <div class="line-item"><span>Rodada ${lastDre.round} — Receitas</span><span class="pos-val">+ ${formatMoney(lastDre.ticketRevenue + lastDre.memberRevenue + lastDre.sponsorAndPrizes)}</span></div>
+      <div class="line-item"><span>Despesas Fixas + Juros</span><span class="neg-val">- ${formatMoney(lastDre.fixedCosts + lastDre.interestExpense)}</span></div>
+      <div class="line-item"><span>Transferências/Invest.</span><span class="${lastDre.transferNet >= 0 ? "pos-val" : "neg-val"}">${lastDre.transferNet >= 0 ? "+" : ""}${formatMoney(lastDre.transferNet)}</span></div>
+      <div class="line-item total"><span>Resultado Líquido</span><span class="${lastDre.netResult >= 0 ? "pos-val" : "neg-val"}">${lastDre.netResult >= 0 ? "+" : ""}${formatMoney(lastDre.netResult)}</span></div>
+    `;
+  }
+
+  // Notícias
+  document.getElementById("dash-news").innerHTML = state.news
+    .slice(0, 6)
+    .map(n => `<li>${n}</li>`)
+    .join("");
+}
+
+function renderSquad() {
+  document.querySelectorAll("#tactic-options .choice-card").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.tactic === state.tactic);
+  });
+  document.querySelectorAll("#training-options .choice-card").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.training === state.training);
+  });
+
+  const starters = getStarters();
+  const counts = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
+  starters.forEach(p => counts[p.pos]++);
+  document.getElementById("squad-summary-box").innerHTML = `
+    <div class="line-item"><span>Titulares Escalados</span><strong>${starters.length} / 11 (${counts.GOL}-${counts.DEF}-${counts.MEI}-${counts.ATA})</strong></div>
+    <div class="line-item"><span>Força Efetiva do Time</span><strong>${getTeamEffectiveOvr().toFixed(1)} OVR</strong></div>
+    <div class="line-item"><span>Folha Salarial / Rodada</span><strong class="neg-val">${formatMoney(getSquadSalaryTotal())}</strong></div>
+    <div class="line-item"><span>Valor Total do Elenco</span><strong class="pos-val">${formatMoney(getSquadAssetValue())}</strong></div>
+  `;
+
+  const posOrder = { GOL: 1, DEF: 2, MEI: 3, ATA: 4 };
+  const sorted = [...state.squad].sort((a, b) => {
+    if (a.starter !== b.starter) return a.starter ? -1 : 1;
+    if (posOrder[a.pos] !== posOrder[b.pos]) return posOrder[a.pos] - posOrder[b.pos];
+    return b.ovr - a.ovr;
+  });
+
+  const tbody = document.querySelector("#squad-table tbody");
+  tbody.innerHTML = sorted.map(p => {
+    const energyClass = p.energy >= 80 ? "energy-high" : p.energy >= 60 ? "energy-mid" : "energy-low";
+    const sellVal = Math.round(p.value * 0.9);
+    return `
+      <tr>
+        <td>
+          <input type="checkbox" ${p.starter ? "checked" : ""} onchange="toggleStarter('${p.id}')" />
+        </td>
+        <td><span class="pos-tag pos-${p.pos}">${p.pos}</span></td>
+        <td><strong>${p.name}</strong> ${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}</td>
+        <td>${p.age}</td>
+        <td><span class="ovr-pill">${p.ovr}</span></td>
+        <td><span class="energy-pill ${energyClass}">${p.energy}%</span></td>
+        <td>${formatMoney(p.salary)}</td>
+        <td>${formatMoney(p.value)}</td>
+        <td>
+          <button class="btn btn-danger btn-sm" onclick="sellPlayer('${p.id}')" title="Vender por ${formatMoney(sellVal)}">
+            Vender (${formatMoney(sellVal)})
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderMarketAndYouth() {
+  const tbody = document.querySelector("#market-table tbody");
+  const filtered = state.market.filter(p => marketFilter === "ALL" || p.pos === marketFilter);
+
+  tbody.innerHTML = filtered.length === 0
+    ? `<tr><td colspan="8" class="muted">Nenhum jogador disponível neste filtro nesta rodada.</td></tr>`
+    : filtered.map(p => `
+      <tr>
+        <td><span class="pos-tag pos-${p.pos}">${p.pos}</span></td>
+        <td><strong>${p.name}</strong></td>
+        <td>${p.age}</td>
+        <td><span class="ovr-pill">${p.ovr}</span></td>
+        <td><span class="badge badge-info">${p.pot}</span></td>
+        <td>${formatMoney(p.salary)}</td>
+        <td><strong>${formatMoney(p.value)}</strong></td>
+        <td>
+          <button class="btn btn-primary btn-sm" onclick="buyPlayer('${p.id}')" ${state.cash < p.value ? "disabled" : ""}>
+            Contratar
+          </button>
+        </td>
+      </tr>
+    `).join("");
+
+  // Painel da Base
+  document.getElementById("youth-level-badge").textContent = `Nível ${state.infra.youth}`;
+  const youthPanel = document.getElementById("youth-panel");
+  const yLvl = INFRA_CATALOG.youth.levels[state.infra.youth - 1];
+
+  if (state.youthCandidate) {
+    const y = state.youthCandidate;
+    const sellImmediate = Math.round(y.value * 0.85);
+    youthPanel.innerHTML = `
+      <div class="youth-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong>${y.name}</strong>
+          <span class="pos-tag pos-${y.pos}">${y.pos}</span>
+        </div>
+        <div class="line-item"><span>Idade</span><strong>${y.age} anos</strong></div>
+        <div class="line-item"><span>Força / Potencial</span><strong>OVR ${y.ovr} / POT ${y.pot}</strong></div>
+        <div class="line-item"><span>Salário Profissional</span><strong>${formatMoney(y.salary)}/rod.</strong></div>
+        <div class="line-item"><span>Valor de Mercado</span><strong class="pos-val">${formatMoney(y.value)}</strong></div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button class="btn btn-primary btn-sm" style="flex:1" onclick="promoteYouth()">Promover ao Elenco</button>
+          <button class="btn btn-secondary btn-sm" style="flex:1" onclick="sellYouthImmediate()">Vender (${formatMoney(sellImmediate)})</button>
+        </div>
+      </div>
+    `;
+  } else {
+    youthPanel.innerHTML = `
+      <div class="youth-card">
+        <p class="muted" style="margin-bottom:10px;">
+          Nível atual: <strong>${yLvl.label}</strong> (revela atletas entre OVR ${yLvl.minOvr} e ${yLvl.maxOvr}).
+        </p>
+        <button class="btn btn-primary btn-lg" onclick="scoutYouth()" ${state.youthCooldown > 0 || state.cash < 45000 ? "disabled" : ""}>
+          ${state.youthCooldown > 0 ? `Nova peneira em ${state.youthCooldown} rodada(s)` : "🔍 Fazer Peneira na Base (R$ 45.000)"}
+        </button>
+      </div>
+    `;
+  }
+}
+
+function renderFinances() {
+  // Patrocínios
+  const statusBadge = document.getElementById("sponsor-status-badge");
+  statusBadge.textContent = state.sponsor
+    ? `Ativo (${state.sponsor.roundsLeft} rod. restantes)`
+    : "Sem contrato";
+  statusBadge.className = `badge ${state.sponsor ? "badge-success" : "badge-warning"}`;
+
+  const sponsorsEl = document.getElementById("sponsors-list");
+  sponsorsEl.innerHTML = SPONSORS_CATALOG.map(s => {
+    const isActive = state.sponsor && state.sponsor.id === s.id;
+    const locked = state.morale < s.minMorale;
+    const disabled = Boolean(state.sponsor) || locked;
+    return `
+      <div class="offer-card ${isActive ? "active" : ""}">
+        <div>
+          <h4>${s.name} ${isActive ? '<span class="badge badge-success">Atual</span>' : ""}</h4>
+          <p>${s.desc}</p>
+          <p style="margin-top:4px;color:#e2e8f0;">
+            Fixo: <strong>${formatMoney(s.fixedPerRound)}/rod.</strong> &bull;
+            Bônus vitória: <strong>${formatMoney(s.winBonus)}</strong> &bull;
+            Duração: <strong>${s.duration} rod.</strong>
+            ${s.minMorale > 0 ? ` &bull; Moral mín: ${s.minMorale}%` : ""}
+          </p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="signSponsor('${s.id}')" ${disabled ? "disabled" : ""}>
+          ${isActive ? "Vigente" : locked ? `Moral < ${s.minMorale}%` : "Assinar"}
+        </button>
+      </div>
+    `;
+  }).join("");
+
+  // Empréstimos
+  document.getElementById("debt-badge").textContent = `Dívida: ${formatMoney(state.debt)}`;
+  const interest = Math.round(state.debt * GAME_CONFIG.LOAN_INTEREST_RATE);
+  document.getElementById("loan-panel").innerHTML = `
+    <div class="offer-card">
+      <div>
+        <h4>Saldo Devedor Atual</h4>
+        <p>Juros por rodada (8%): <strong class="neg-val">${formatMoney(interest)}</strong> &bull; Limite: ${formatMoney(GAME_CONFIG.MAX_LOAN_LIMIT)}</p>
+      </div>
+      <strong style="font-size:1.15rem;" class="${state.debt > 0 ? "neg-val" : "pos-val"}">${formatMoney(state.debt)}</strong>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-secondary btn-sm" onclick="takeLoan(300000)" ${state.debt + 300000 > GAME_CONFIG.MAX_LOAN_LIMIT ? "disabled" : ""}>+ Pegar R$ 300.000</button>
+      <button class="btn btn-secondary btn-sm" onclick="takeLoan(600000)" ${state.debt + 600000 > GAME_CONFIG.MAX_LOAN_LIMIT ? "disabled" : ""}>+ Pegar R$ 600.000</button>
+      <button class="btn btn-primary btn-sm" onclick="payLoan(300000)" ${state.debt <= 0 || state.cash < Math.min(300000, state.debt) ? "disabled" : ""}>Quitar R$ 300.000</button>
+      <button class="btn btn-primary btn-sm" onclick="payLoan(state.debt)" ${state.debt <= 0 || state.cash < state.debt ? "disabled" : ""}>Quitar Tudo</button>
+    </div>
+  `;
+
+  // Histórico de DRE
+  const tbody = document.querySelector("#dre-history-table tbody");
+  if (state.dreHistory.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="muted">Nenhuma rodada concluída ainda.</td></tr>`;
+  } else {
+    tbody.innerHTML = [...state.dreHistory].reverse().map(d => `
+      <tr>
+        <td><strong>R${d.round}</strong></td>
+        <td class="pos-val">${formatMoney(d.ticketRevenue)}</td>
+        <td class="pos-val">${formatMoney(d.memberRevenue)}</td>
+        <td class="pos-val">${formatMoney(d.sponsorAndPrizes)}</td>
+        <td class="${d.transferNet >= 0 ? "pos-val" : "neg-val"}">${formatMoney(d.transferNet)}</td>
+        <td class="neg-val">- ${formatMoney(d.fixedCosts)}</td>
+        <td class="neg-val">- ${formatMoney(d.interestExpense)}</td>
+        <td class="${d.netResult >= 0 ? "pos-val" : "neg-val"}"><strong>${formatMoney(d.netResult)}</strong></td>
+        <td><strong>${formatMoney(d.endingCash)}</strong></td>
+      </tr>
+    `).join("");
+  }
+}
+
+function renderInfraAndMarketing() {
+  const slider = document.getElementById("ticket-slider");
+  slider.value = state.ticketPrice;
+  document.getElementById("ticket-price-display").textContent = formatMoney(state.ticketPrice);
+
+  const nextMatch = getNextPlayerMatch();
+  const opp = nextMatch ? getClubById(nextMatch.home === "player" ? nextMatch.away : nextMatch.home) : null;
+  const sim = estimateTicketDemand(state.ticketPrice, opp);
+  const moraleHint = sim.moraleDelta < 0
+    ? `<span class="neg-val">Ingresso caro! Torcida reclama (-${Math.abs(sim.moraleDelta)}% moral em casa).</span>`
+    : sim.moraleDelta > 0
+      ? `<span class="pos-val">Preço popular! Torcida lota e apoia (+${sim.moraleDelta}% moral em casa).</span>`
+      : `<span class="muted">Preço equilibrado para o momento do clube.</span>`;
+
+  document.getElementById("ticket-simulation").innerHTML = `
+    <div class="line-item"><span>Público Estimado (em casa)</span><strong>${sim.attendance.toLocaleString("pt-BR")} / ${sim.capacity.toLocaleString("pt-BR")} (${sim.occupancyPct}%)</strong></div>
+    <div class="line-item"><span>Receita Estimada de Bilheteria</span><strong class="pos-val">${formatMoney(sim.revenue)}</strong></div>
+    <div style="margin-top:6px;">${moraleHint}</div>
+  `;
+
+  // Marketing
+  const mktEl = document.getElementById("marketing-panel");
+  mktEl.innerHTML = `
+    <div class="line-item" style="margin-bottom:10px;">
+      <span>Sócios Atuais: <strong>${state.members.toLocaleString("pt-BR")}</strong></span>
+      <span class="pos-val">Receita recorrente: <strong>${formatMoney(state.members * GAME_CONFIG.MEMBER_REVENUE_PER_ROUND)}/rod.</strong></span>
+    </div>
+    <div class="sponsors-list">
+      ${MARKETING_CAMPAIGNS.map(c => `
+        <div class="offer-card">
+          <div>
+            <h4>${c.name}</h4>
+            <p>${c.desc}</p>
+            <p style="margin-top:4px;color:#e2e8f0;">
+              Ganho: <strong class="pos-val">+${c.membersGain} sócios</strong> &bull; <strong>+${c.moraleGain}% moral</strong>
+            </p>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="runMarketing('${c.id}')" ${state.marketingUsedThisRound || state.cash < c.cost ? "disabled" : ""}>
+            ${formatMoney(c.cost)}
+          </button>
+        </div>
+      `).join("")}
+    </div>
+  `;
+
+  // Infraestrutura
+  const infraEl = document.getElementById("infra-list");
+  infraEl.innerHTML = Object.keys(INFRA_CATALOG).map(key => {
+    const cat = INFRA_CATALOG[key];
+    const lvl = state.infra[key];
+    const curr = cat.levels[lvl - 1];
+    const next = cat.levels[lvl];
+    return `
+      <div class="infra-card">
+        <div>
+          <h4>${cat.name} <span class="badge badge-info">Nível ${lvl}/3</span></h4>
+          <p>${cat.desc}</p>
+          <p style="margin-top:4px;color:#e2e8f0;">
+            Atual: <strong>${curr.label}</strong> &bull; Manutenção: <span class="neg-val">${formatMoney(curr.upkeep)}/rod.</span>
+          </p>
+          ${next ? `<p style="margin-top:2px;color:#6ee7b7;">Próximo: ${next.label} (Manutenção: ${formatMoney(next.upkeep)}/rod.)</p>` : `<p style="margin-top:2px;color:#fbbf24;">Nível máximo atingido!</p>`}
+        </div>
+        ${next
+          ? `<button class="btn btn-primary btn-sm" onclick="upgradeInfra('${key}')" ${state.cash < next.cost ? "disabled" : ""}>Investir ${formatMoney(next.cost)}</button>`
+          : `<span class="badge badge-success">MAX</span>`
+        }
+      </div>
+    `;
+  }).join("");
+}
+
+function renderLeague() {
+  const standings = getStandings();
+  const tbody = document.querySelector("#standings-table tbody");
+  tbody.innerHTML = standings.map((c, idx) => `
+    <tr class="${c.isPlayer ? "is-player-row" : ""}">
+      <td><strong>${idx + 1}º</strong></td>
+      <td>
+        <span class="club-cell">
+          ${renderCrestSVG(c.crest, c.short, 24)}
+          <span>${c.name} ${c.isPlayer ? "⭐" : ""}</span>
+        </span>
+      </td>
+      <td><strong>${c.pts}</strong></td>
+      <td>${c.p}</td>
+      <td>${c.w}</td>
+      <td>${c.d}</td>
+      <td>${c.l}</td>
+      <td>${c.gf}</td>
+      <td>${c.ga}</td>
+      <td>${c.gf - c.ga}</td>
+    </tr>
+  `).join("");
+
+  const schedEl = document.getElementById("schedule-list");
+  schedEl.innerHTML = state.schedule.map((roundMatches, idx) => {
+    const m = roundMatches.find(x => x.home === "player" || x.away === "player");
+    const isHome = m.home === "player";
+    const opp = getClubById(isHome ? m.away : m.home);
+    const rNum = idx + 1;
+    let rightHtml = `<span class="muted">${isHome ? "Casa" : "Fora"}</span>`;
+    if (m.played) {
+      const pg = isHome ? m.homeGoals : m.awayGoals;
+      const og = isHome ? m.awayGoals : m.homeGoals;
+      const cls = pg > og ? "result-win" : pg === og ? "result-draw" : "result-loss";
+      rightHtml = `<span class="${cls}">${pg} x ${og}</span>`;
+    }
+    return `
+      <div class="schedule-item ${rNum === state.round ? "current" : ""}">
+        <span class="schedule-club">
+          <strong>R${rNum}</strong> &bull; ${isHome ? "🏟️" : "✈️"}
+          ${renderCrestSVG(opp.crest, opp.short, 22)}
+          <span>${opp.name}</span>
+        </span>
+        ${rightHtml}
+      </div>
+    `;
+  }).join("");
+}
+
+// ===================== NAVEGAÇÃO E EVENTOS INICIAIS =====================
+function switchTab(tabName) {
+  document.querySelectorAll(".nav-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tabName));
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === `tab-${tabName}`));
+}
+
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+function resetToSetup() {
+  localStorage.removeItem(STORAGE_KEY);
+  state = null;
+  document.getElementById("btn-continue-saved").classList.add("hidden");
+  showScreen("setup-screen");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  // Criador de Escudo interativo na tela inicial
+  const builderCrest = {
+    shape: "classic",
+    pattern: "vstripes",
+    icon: "initials",
+    primary: "#10b981",
+    secondary: "#ffffff"
+  };
+
+  const clubNameInput = document.getElementById("club-name");
+  const crestPreviewEl = document.getElementById("crest-preview");
+  const shapePickerEl = document.getElementById("crest-shape-picker");
+  const patternPickerEl = document.getElementById("crest-pattern-picker");
+  const iconPickerEl = document.getElementById("crest-icon-picker");
+  const primaryPickerEl = document.getElementById("color-picker");
+  const secondaryPickerEl = document.getElementById("secondary-color-picker");
+
+  function renderCrestBuilderUI() {
+    const initials = getInitials(clubNameInput.value || "CG");
+    crestPreviewEl.innerHTML = renderCrestSVG(builderCrest, initials, 84);
+
+    shapePickerEl.innerHTML = CREST_OPTIONS.shapes.map(s => `
+      <button type="button" class="mini-pill ${builderCrest.shape === s.id ? "active" : ""}" data-shape="${s.id}">${s.label}</button>
+    `).join("");
+
+    patternPickerEl.innerHTML = CREST_OPTIONS.patterns.map(p => `
+      <button type="button" class="mini-pill ${builderCrest.pattern === p.id ? "active" : ""}" data-pattern="${p.id}">${p.label}</button>
+    `).join("");
+
+    iconPickerEl.innerHTML = CREST_OPTIONS.icons.map(ic => `
+      <button type="button" class="mini-pill ${builderCrest.icon === ic.id ? "active" : ""}" data-icon="${ic.id}">${ic.label}</button>
+    `).join("");
+
+    primaryPickerEl.innerHTML = CREST_OPTIONS.primaryColors.map(c => `
+      <button type="button" class="color-swatch ${builderCrest.primary === c ? "selected" : ""}" data-color="${c}" style="--swatch:${c}" title="${c}"></button>
+    `).join("");
+
+    secondaryPickerEl.innerHTML = CREST_OPTIONS.secondaryColors.map(c => `
+      <button type="button" class="color-swatch ${builderCrest.secondary === c ? "selected" : ""}" data-color="${c}" style="--swatch:${c}" title="${c}"></button>
+    `).join("");
+  }
+
+  shapePickerEl.addEventListener("click", e => {
+    const btn = e.target.closest("[data-shape]");
+    if (!btn) return;
+    builderCrest.shape = btn.dataset.shape;
+    renderCrestBuilderUI();
+  });
+
+  patternPickerEl.addEventListener("click", e => {
+    const btn = e.target.closest("[data-pattern]");
+    if (!btn) return;
+    builderCrest.pattern = btn.dataset.pattern;
+    renderCrestBuilderUI();
+  });
+
+  iconPickerEl.addEventListener("click", e => {
+    const btn = e.target.closest("[data-icon]");
+    if (!btn) return;
+    builderCrest.icon = btn.dataset.icon;
+    renderCrestBuilderUI();
+  });
+
+  primaryPickerEl.addEventListener("click", e => {
+    const btn = e.target.closest("[data-color]");
+    if (!btn) return;
+    builderCrest.primary = btn.dataset.color;
+    renderCrestBuilderUI();
+  });
+
+  secondaryPickerEl.addEventListener("click", e => {
+    const btn = e.target.closest("[data-color]");
+    if (!btn) return;
+    builderCrest.secondary = btn.dataset.color;
+    renderCrestBuilderUI();
+  });
+
+  clubNameInput.addEventListener("input", () => {
+    crestPreviewEl.innerHTML = renderCrestSVG(builderCrest, getInitials(clubNameInput.value || "CG"), 84);
+  });
+
+  document.getElementById("btn-random-crest").addEventListener("click", () => {
+    const rnd = generateRandomCrest(Math.random);
+    Object.assign(builderCrest, rnd);
+    renderCrestBuilderUI();
+  });
+
+  renderCrestBuilderUI();
+
+  // Verifica se existe jogo salvo
+  const saved = loadState();
+  const btnContinue = document.getElementById("btn-continue-saved");
+  if (saved) {
+    btnContinue.classList.remove("hidden");
+    btnContinue.textContent = `Continuar: ${saved.clubName} (Rodada ${Math.min(saved.round, GAME_CONFIG.TOTAL_ROUNDS)}/${GAME_CONFIG.TOTAL_ROUNDS})`;
+    btnContinue.addEventListener("click", () => {
+      state = saved;
+      showScreen("game-screen");
+      renderAll();
+    });
+  }
+
+  // Form de início
+  document.getElementById("setup-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const managerName = document.getElementById("manager-name").value;
+    const clubName = document.getElementById("club-name").value;
+    const seed = document.getElementById("class-seed").value;
+    createNewGame({
+      managerName,
+      clubName,
+      clubColor: builderCrest.primary,
+      clubCrest: { ...builderCrest },
+      seed
+    });
+    showScreen("game-screen");
+    switchTab("dashboard");
+    renderAll();
+  });
+
+  // Abas
+  document.querySelectorAll(".nav-tab").forEach(btn => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+  document.querySelectorAll("[data-goto-tab]").forEach(btn => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab));
+  });
+
+  // Botão reiniciar
+  document.getElementById("btn-reset-game").addEventListener("click", () => {
+    if (confirm("Deseja reiniciar a temporada e voltar à tela inicial?")) {
+      resetToSetup();
+    }
+  });
+
+  // Tática e treino
+  document.querySelectorAll("#tactic-options .choice-card").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.tactic = btn.dataset.tactic;
+      saveState();
+      renderAll();
+    });
+  });
+  document.querySelectorAll("#training-options .choice-card").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.training = btn.dataset.training;
+      saveState();
+      renderAll();
+    });
+  });
+
+  // Auto-escalar
+  document.getElementById("btn-auto-lineup").addEventListener("click", () => {
+    autoSelectLineup();
+    showToast("11 melhores jogadores escalados automaticamente!");
+    saveState();
+    renderAll();
+  });
+
+  // Filtro mercado
+  document.querySelectorAll("#market-filters .pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#market-filters .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      marketFilter = btn.dataset.pos;
+      renderMarketAndYouth();
+    });
+  });
+
+  // Slider ingresso
+  document.getElementById("ticket-slider").addEventListener("input", e => {
+    state.ticketPrice = Number(e.target.value);
+    saveState();
+    renderInfraAndMarketing();
+    renderDashboard();
+  });
+});

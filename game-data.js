@@ -1,0 +1,479 @@
+// Dados padronizados do simulador Clube Gestor FC (Modo Desafio em Turma)
+
+const GAME_CONFIG = {
+  TOTAL_ROUNDS: 14,
+  INITIAL_CASH: 1200000,
+  INITIAL_MEMBERS: 1200,
+  INITIAL_MORALE: 70,
+  INITIAL_TICKET_PRICE: 50,
+  MEMBER_REVENUE_PER_ROUND: 45, // Receita recorrente por sócio por rodada
+  LOAN_INTEREST_RATE: 0.08,     // 8% por rodada sobre saldo devedor
+  MAX_LOAN_LIMIT: 1500000,
+  MIN_SQUAD_SIZE: 13
+};
+
+// ===================== CRIADOR DE ESCUDOS (SVG) =====================
+const CREST_OPTIONS = {
+  shapes: [
+    { id: "classic", label: "Clássico" },
+    { id: "modern", label: "Moderno" },
+    { id: "circle", label: "Circular" },
+    { id: "hex", label: "Hexágono" },
+    { id: "diamond", label: "Losango" }
+  ],
+  patterns: [
+    { id: "solid", label: "Sólido" },
+    { id: "vstripes", label: "Listras Vert." },
+    { id: "hstripes", label: "Listras Horiz." },
+    { id: "half", label: "Bipartido" },
+    { id: "diagonal", label: "Faixa Diag." },
+    { id: "checkered", label: "Xadrez" },
+    { id: "cross", label: "Cruz" }
+  ],
+  icons: [
+    { id: "initials", label: "Iniciais" },
+    { id: "ball", label: "Bola" },
+    { id: "star", label: "Estrela" },
+    { id: "crown", label: "Coroa" },
+    { id: "bolt", label: "Raio" },
+    { id: "flame", label: "Chama" },
+    { id: "trophy", label: "Troféu" }
+  ],
+  primaryColors: [
+    "#10b981", "#2563eb", "#dc2626", "#d97706",
+    "#7c3aed", "#0f172a", "#0891b2", "#db2777"
+  ],
+  secondaryColors: [
+    "#ffffff", "#facc15", "#0f172a", "#38bdf8",
+    "#f87171", "#34d399", "#e2e8f0", "#fb923c"
+  ]
+};
+
+let _crestUidCounter = 0;
+
+function getCrestShapePath(shape) {
+  switch (shape) {
+    case "modern":
+      return "M14,12 Q50,6 86,12 L86,54 C86,74 68,88 50,94 C32,88 14,74 14,54 Z";
+    case "circle":
+      return "M50,8 A42,42 0 1,0 50,92 A42,42 0 1,0 50,8 Z";
+    case "hex":
+      return "M50,6 L88,28 L88,72 L50,94 L12,72 L12,28 Z";
+    case "diamond":
+      return "M50,6 L92,50 L50,94 L8,50 Z";
+    case "classic":
+    default:
+      return "M14,10 L86,10 L86,52 C86,74 66,87 50,94 C34,87 14,74 14,52 Z";
+  }
+}
+
+function getCrestPatternSVG(pattern, secondary) {
+  switch (pattern) {
+    case "vstripes":
+      return `
+        <rect x="20" y="0" width="14" height="100" fill="${secondary}" opacity="0.92"/>
+        <rect x="46" y="0" width="14" height="100" fill="${secondary}" opacity="0.92"/>
+        <rect x="72" y="0" width="14" height="100" fill="${secondary}" opacity="0.92"/>
+      `;
+    case "hstripes":
+      return `
+        <rect x="0" y="22" width="100" height="13" fill="${secondary}" opacity="0.92"/>
+        <rect x="0" y="47" width="100" height="13" fill="${secondary}" opacity="0.92"/>
+        <rect x="0" y="72" width="100" height="13" fill="${secondary}" opacity="0.92"/>
+      `;
+    case "half":
+      return `<rect x="50" y="0" width="50" height="100" fill="${secondary}" opacity="0.92"/>`;
+    case "diagonal":
+      return `<polygon points="-10,75 75,-10 102,12 12,102" fill="${secondary}" opacity="0.92"/>`;
+    case "checkered":
+      return `
+        <rect x="0" y="0" width="25" height="25" fill="${secondary}" opacity="0.88"/>
+        <rect x="50" y="0" width="25" height="25" fill="${secondary}" opacity="0.88"/>
+        <rect x="25" y="25" width="25" height="25" fill="${secondary}" opacity="0.88"/>
+        <rect x="75" y="25" width="25" height="25" fill="${secondary}" opacity="0.88"/>
+        <rect x="0" y="50" width="25" height="25" fill="${secondary}" opacity="0.88"/>
+        <rect x="50" y="50" width="25" height="25" fill="${secondary}" opacity="0.88"/>
+        <rect x="25" y="75" width="25" height="25" fill="${secondary}" opacity="0.88"/>
+        <rect x="75" y="75" width="25" height="25" fill="${secondary}" opacity="0.88"/>
+      `;
+    case "cross":
+      return `
+        <rect x="41" y="0" width="18" height="100" fill="${secondary}" opacity="0.92"/>
+        <rect x="0" y="39" width="100" height="18" fill="${secondary}" opacity="0.92"/>
+      `;
+    case "solid":
+    default:
+      return `<path d="M50,6 L95,6 L95,95 L50,95 Z" fill="#000000" opacity="0.12"/>`;
+  }
+}
+
+function getCrestIconSVG(icon, initials, accentColor) {
+  const badgeBg = "rgba(15, 23, 42, 0.72)";
+  switch (icon) {
+    case "ball":
+      return `
+        <circle cx="50" cy="50" r="19" fill="#ffffff" stroke="#0f172a" stroke-width="2.8"/>
+        <polygon points="50,38 58,44 55,54 45,54 42,44" fill="#0f172a"/>
+        <line x1="50" y1="38" x2="50" y2="31" stroke="#0f172a" stroke-width="2.2"/>
+        <line x1="58" y1="44" x2="67" y2="42" stroke="#0f172a" stroke-width="2.2"/>
+        <line x1="55" y1="54" x2="62" y2="63" stroke="#0f172a" stroke-width="2.2"/>
+        <line x1="45" y1="54" x2="38" y2="63" stroke="#0f172a" stroke-width="2.2"/>
+        <line x1="42" y1="44" x2="33" y2="42" stroke="#0f172a" stroke-width="2.2"/>
+      `;
+    case "star":
+      return `
+        <circle cx="50" cy="50" r="21" fill="${badgeBg}"/>
+        <polygon points="50,31 55.5,43 68.5,44.5 58.8,53.2 61.5,66 50,59.5 38.5,66 41.2,53.2 31.5,44.5 44.5,43"
+          fill="${accentColor}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+      `;
+    case "crown":
+      return `
+        <circle cx="50" cy="50" r="21" fill="${badgeBg}"/>
+        <path d="M33,60 L35,41 L44,49 L50,36 L56,49 L65,41 L67,60 Z"
+          fill="${accentColor}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+        <rect x="33" y="61" width="34" height="4" rx="1.5" fill="${accentColor}"/>
+      `;
+    case "bolt":
+      return `
+        <circle cx="50" cy="50" r="21" fill="${badgeBg}"/>
+        <polygon points="53,29 36,53 49,53 45,71 64,46 51,46"
+          fill="${accentColor}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+      `;
+    case "flame":
+      return `
+        <circle cx="50" cy="50" r="21" fill="${badgeBg}"/>
+        <path d="M51,30 C59,39 64,46 62,56 C60,64 55,68 49,68 C41,68 36,61 38,52 C39,46 43,43 44,39 C46,43 47,45 49,45 C48,39 49,34 51,30 Z"
+          fill="${accentColor}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+      `;
+    case "trophy":
+      return `
+        <circle cx="50" cy="50" r="21" fill="${badgeBg}"/>
+        <path d="M38,35 L62,35 L60,49 C59,55 55,58 50,58 C45,58 41,55 40,49 Z"
+          fill="${accentColor}" stroke="#0f172a" stroke-width="2"/>
+        <path d="M38,38 L33,38 C33,46 36,49 40,49 M62,38 L67,38 C67,46 64,49 60,49"
+          fill="none" stroke="${accentColor}" stroke-width="2.5"/>
+        <rect x="47" y="57" width="6" height="7" fill="${accentColor}"/>
+        <rect x="41" y="63" width="18" height="4" rx="1.5" fill="${accentColor}"/>
+      `;
+    case "initials":
+    default:
+      return `
+        <circle cx="50" cy="50" r="20" fill="${badgeBg}" stroke="rgba(255,255,255,0.45)" stroke-width="1.8"/>
+        <text x="50" y="57" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif"
+          font-size="21" font-weight="900" fill="#ffffff" letter-spacing="0.5">${initials}</text>
+      `;
+  }
+}
+
+function renderCrestSVG(crest, initials = "CG", size = 48) {
+  const cfg = crest || {
+    shape: "classic",
+    pattern: "solid",
+    icon: "initials",
+    primary: "#10b981",
+    secondary: "#ffffff"
+  };
+  const clipId = `crest_clip_${++_crestUidCounter}`;
+  const shapePath = getCrestShapePath(cfg.shape);
+  const patternSvg = getCrestPatternSVG(cfg.pattern, cfg.secondary);
+  const iconAccent = cfg.secondary === "#0f172a" ? "#facc15" : cfg.secondary;
+  const iconSvg = getCrestIconSVG(cfg.icon, (initials || "CG").slice(0, 3), iconAccent);
+
+  return `
+    <svg viewBox="0 0 100 100" width="${size}" height="${size}" class="crest-svg" aria-hidden="true">
+      <defs>
+        <clipPath id="${clipId}">
+          <path d="${shapePath}"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#${clipId})">
+        <rect x="0" y="0" width="100" height="100" fill="${cfg.primary}"/>
+        ${patternSvg}
+      </g>
+      <path d="${shapePath}" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4.2" stroke-linejoin="round"/>
+      <path d="${shapePath}" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="1.4" stroke-linejoin="round"/>
+      ${iconSvg}
+    </svg>
+  `;
+}
+
+function generateRandomCrest(rngFn, forcedPrimary = null) {
+  const pick = arr => arr[Math.floor(rngFn() * arr.length)];
+  const primary = forcedPrimary || pick(CREST_OPTIONS.primaryColors);
+  const secPool = CREST_OPTIONS.secondaryColors.filter(c => c.toLowerCase() !== primary.toLowerCase());
+  return {
+    shape: pick(CREST_OPTIONS.shapes).id,
+    pattern: pick(CREST_OPTIONS.patterns).id,
+    icon: pick(CREST_OPTIONS.icons).id,
+    primary,
+    secondary: pick(secPool)
+  };
+}
+
+const AI_CLUBS_TEMPLATE = [
+  { id: "ai_1", name: "Imperial FC", short: "IMP", color: "#dc2626", ovr: 74, style: "offensive", prestige: 88 },
+  { id: "ai_2", name: "Atlético Metropolitano", short: "ATM", color: "#2563eb", ovr: 72, style: "balanced", prestige: 82 },
+  { id: "ai_3", name: "Real Serra", short: "RSE", color: "#7c3aed", ovr: 70, style: "balanced", prestige: 76 },
+  { id: "ai_4", name: "União Litoral", short: "UNL", color: "#0891b2", ovr: 68, style: "offensive", prestige: 72 },
+  { id: "ai_5", name: "Ferroviária Sul", short: "FES", color: "#d97706", ovr: 66, style: "defensive", prestige: 68 },
+  { id: "ai_6", name: "Juventude Verde", short: "JUV", color: "#15803d", ovr: 64, style: "balanced", prestige: 62 },
+  { id: "ai_7", name: "Comercial Esporte", short: "COM", color: "#475569", ovr: 62, style: "defensive", prestige: 58 }
+];
+
+// Elenco inicial padronizado (16 jogadores, média ~66 OVR)
+const INITIAL_SQUAD_TEMPLATE = [
+  { name: "Rafael Mendes", pos: "GOL", age: 27, ovr: 68, pot: 70, salary: 18000, value: 260000, starter: true },
+  { name: "Tiago Costa", pos: "GOL", age: 21, ovr: 61, pot: 70, salary: 9000, value: 130000, starter: false },
+
+  { name: "Bruno Rocha", pos: "DEF", age: 28, ovr: 68, pot: 69, salary: 19000, value: 250000, starter: true },
+  { name: "Lucas Ferreira", pos: "DEF", age: 24, ovr: 67, pot: 73, salary: 17000, value: 280000, starter: true },
+  { name: "Diego Martins", pos: "DEF", age: 26, ovr: 66, pot: 69, salary: 16000, value: 230000, starter: true },
+  { name: "Caio Nogueira", pos: "DEF", age: 22, ovr: 64, pot: 72, salary: 12000, value: 210000, starter: true },
+  { name: "Renan Alves", pos: "DEF", age: 29, ovr: 63, pot: 64, salary: 11000, value: 140000, starter: false },
+
+  { name: "Matheus Lima", pos: "MEI", age: 25, ovr: 69, pot: 74, salary: 22000, value: 340000, starter: true },
+  { name: "Gabriel Souza", pos: "MEI", age: 23, ovr: 67, pot: 75, salary: 18000, value: 310000, starter: true },
+  { name: "Igor Teixeira", pos: "MEI", age: 27, ovr: 66, pot: 68, salary: 16000, value: 240000, starter: true },
+  { name: "Henrique Dias", pos: "MEI", age: 20, ovr: 62, pot: 74, salary: 10000, value: 190000, starter: true },
+  { name: "Pedro Castro", pos: "MEI", age: 26, ovr: 62, pot: 65, salary: 11000, value: 150000, starter: false },
+
+  { name: "Felipe Moura", pos: "ATA", age: 24, ovr: 69, pot: 75, salary: 24000, value: 380000, starter: true },
+  { name: "Vitor Hugo", pos: "ATA", age: 22, ovr: 66, pot: 74, salary: 17000, value: 290000, starter: true },
+  { name: "André Sales", pos: "ATA", age: 28, ovr: 64, pot: 65, salary: 14000, value: 180000, starter: false },
+  { name: "Cauã Ribeiro", pos: "ATA", age: 19, ovr: 60, pot: 75, salary: 8500, value: 170000, starter: false }
+];
+
+const FIRST_NAMES = [
+  "Arthur", "Bernardo", "Cauã", "Davi", "Enzo", "Fábio", "Gustavo", "Heitor",
+  "Ian", "João", "Kaique", "Leonardo", "Murilo", "Nathan", "Otávio", "Paulo",
+  "Rodrigo", "Samuel", "Thiago", "Vinícius", "Wesley", "Yuri", "Danilo", "Luan"
+];
+
+const LAST_NAMES = [
+  "Silva", "Santos", "Oliveira", "Pereira", "Barbosa", "Cardoso", "Correia",
+  "Duarte", "Freitas", "Gomes", "Lopes", "Machado", "Monteiro", "Moreira",
+  "Nunes", "Pinto", "Ramos", "Rezende", "Santana", "Tavares", "Vieira", "Azevedo"
+];
+
+const SPONSORS_CATALOG = [
+  {
+    id: "banco_seguro",
+    name: "Banco Horizonte (Conservador)",
+    desc: "Receita fixa previsível toda rodada, sem depender do placar.",
+    duration: 5,
+    fixedPerRound: 115000,
+    winBonus: 15000,
+    minMorale: 0
+  },
+  {
+    id: "tech_pulse",
+    name: "PulseTech Telecom (Equilibrado)",
+    desc: "Bom valor fixo + bônus relevante por cada vitória conquistada.",
+    duration: 5,
+    fixedPerRound: 85000,
+    winBonus: 65000,
+    minMorale: 45
+  },
+  {
+    id: "bet_turbo",
+    name: "Energético TurboX (Agressivo)",
+    desc: "Fixo baixo, mas paga bônus alto por vitória! Ideal se o time estiver vencendo.",
+    duration: 4,
+    fixedPerRound: 50000,
+    winBonus: 135000,
+    minMorale: 55
+  },
+  {
+    id: "global_air",
+    name: "VooGlobal Airlines (Premium)",
+    desc: "Exige torcida engajada (Moral ≥ 75%). Paga alto fixo e ótimo bônus.",
+    duration: 6,
+    fixedPerRound: 140000,
+    winBonus: 60000,
+    minMorale: 75
+  }
+];
+
+const INFRA_CATALOG = {
+  stadium: {
+    name: "🏟️ Estádio",
+    desc: "Aumenta a capacidade máxima de público e o teto de bilheteria em casa.",
+    levels: [
+      { level: 1, label: "Arena Municipal (8.000 lugares)", capacity: 8000, upkeep: 25000, cost: 0 },
+      { level: 2, label: "Estádio Renovado (13.000 lugares)", capacity: 13000, upkeep: 42000, cost: 450000 },
+      { level: 3, label: "Arena Moderna (20.000 lugares)", capacity: 20000, upkeep: 68000, cost: 850000 }
+    ]
+  },
+  training: {
+    name: "🏋️ Centro de Treinamento (CT)",
+    desc: "Acelera a evolução (OVR) do elenco e concede bônus de desempenho em campo.",
+    levels: [
+      { level: 1, label: "Campo Simples", bonusOvr: 0, growthBonus: 0, upkeep: 15000, cost: 0 },
+      { level: 2, label: "CT Profissional", bonusOvr: 1.5, growthBonus: 0.25, upkeep: 30000, cost: 350000 },
+      { level: 3, label: "CT de Alta Performance", bonusOvr: 3.0, growthBonus: 0.5, upkeep: 52000, cost: 700000 }
+    ]
+  },
+  medical: {
+    name: "🩺 Departamento Médico",
+    desc: "Aumenta a recuperação de energia entre rodadas e reduz desgaste físico.",
+    levels: [
+      { level: 1, label: "Enfermaria Básica", recoveryBonus: 0, upkeep: 10000, cost: 0 },
+      { level: 2, label: "Clínica de Fisioterapia", recoveryBonus: 7, upkeep: 22000, cost: 280000 },
+      { level: 3, label: "Lab. Biomecânico", recoveryBonus: 14, upkeep: 38000, cost: 560000 }
+    ]
+  },
+  youth: {
+    name: "🌱 Academia de Base",
+    desc: "Revela jovens com maior OVR e potencial para usar no time ou vender com lucro.",
+    levels: [
+      { level: 1, label: "Peneira Local", minOvr: 59, maxOvr: 64, upkeep: 10000, cost: 0 },
+      { level: 2, label: "Centro de Formação", minOvr: 63, maxOvr: 69, upkeep: 24000, cost: 320000 },
+      { level: 3, label: "Fábrica de Craques", minOvr: 67, maxOvr: 74, upkeep: 42000, cost: 650000 }
+    ]
+  }
+};
+
+const MARKETING_CAMPAIGNS = [
+  {
+    id: "social_ads",
+    name: "Campanha Digital Local",
+    desc: "Atrai novos sócios-torcedores com investimento acessível.",
+    cost: 120000,
+    membersGain: 380,
+    moraleGain: 5
+  },
+  {
+    id: "retro_jersey",
+    name: "Lançamento de Camisa Retrô",
+    desc: "Forte apelo emocional com a torcida e salto na base de sócios.",
+    cost: 240000,
+    membersGain: 820,
+    moraleGain: 10
+  },
+  {
+    id: "fan_fest",
+    name: "Festival da Torcida & Sócio VIP",
+    desc: "Grande ação de branding: eleva muito a receita recorrente.",
+    cost: 420000,
+    membersGain: 1550,
+    moraleGain: 14
+  }
+];
+
+// Dilemas Empreendedores (disparados em rodadas específicas para todos na mesma turma)
+const MANAGEMENT_DILEMMAS = [
+  {
+    id: "dilemma_r3",
+    round: 3,
+    title: "Proposta de Patrocínio Polêmico",
+    desc: "Uma marca de reputação duvidosa oferece R$ 320.000 à vista por uma ação pontual na camisa. Porém, parte da torcida ameaça boicotar o estádio se o clube aceitar.",
+    choices: [
+      {
+        label: "Aceitar o dinheiro (+R$ 320.000 agora)",
+        sub: "Fortalece o caixa imediatamente, mas reduz Moral em -12% e perde 180 sócios.",
+        effect: (state) => {
+          state.cash += 320000;
+          state.morale = clamp(state.morale - 12, 15, 100);
+          state.members = Math.max(300, state.members - 180);
+          return "Você aceitou o acordo: +R$ 320.000 no caixa, mas a torcida protestou (-12% moral).";
+        }
+      },
+      {
+        label: "Recusar em defesa da marca do clube",
+        sub: "Não entra dinheiro, mas a torcida elogia a ética (+8% moral e +150 sócios).",
+        effect: (state) => {
+          state.morale = clamp(state.morale + 8, 15, 100);
+          state.members += 150;
+          return "Decisão elogiada na imprensa! +8% de moral e +150 novos sócios-torcedores.";
+        }
+      }
+    ]
+  },
+  {
+    id: "dilemma_r6",
+    round: 6,
+    title: "Proposta Internacional pelo Artilheiro",
+    desc: "Um clube estrangeiro observou seu melhor atacante/jogador de maior valor e enviou uma proposta com ágio de 35% acima do valor de mercado!",
+    choices: [
+      {
+        label: "Vender o jogador com ágio de +35%",
+        sub: "Excelente lucro financeiro para reinvestir, mas perde força técnica imediata.",
+        effect: (state) => {
+          const sorted = [...state.squad].filter(p => p.pos !== "GOL").sort((a, b) => b.value - a.value);
+          const target = sorted[0];
+          if (!target || state.squad.length <= GAME_CONFIG.MIN_SQUAD_SIZE) {
+            return "Elenco curto demais para vender agora. A diretoria segurou o atleta.";
+          }
+          const salePrice = Math.round(target.value * 1.35);
+          state.cash += salePrice;
+          state.transferNetRound += salePrice;
+          state.squad = state.squad.filter(p => p.id !== target.id);
+          state.morale = clamp(state.morale - 6, 15, 100);
+          autoSelectLineup(state);
+          return `${target.name} foi vendido por ${formatMoney(salePrice)}! Caixa reforçado.`;
+        }
+      },
+      {
+        label: "Recusar e valorizar o projeto esportivo",
+        sub: "Mantém o elenco forte e eleva a moral do grupo (+6% moral).",
+        effect: (state) => {
+          state.morale = clamp(state.morale + 6, 15, 100);
+          return "Você segurou o destaque do time! A torcida e o vestiário aprovaram (+6% moral).";
+        }
+      }
+    ]
+  },
+  {
+    id: "dilemma_r9",
+    round: 9,
+    title: "Crise no Gramado do Estádio",
+    desc: "Fortes chuvas danificaram o gramado. Você pode fazer uma reforma completa de drenagem ou apenas um reparo provisório.",
+    choices: [
+      {
+        label: "Reforma completa (R$ 180.000)",
+        sub: "Custo imediato, mas protege a energia do elenco (+8 energia) e agrada a torcida (+5% moral).",
+        effect: (state) => {
+          state.cash -= 180000;
+          state.squad.forEach(p => { p.energy = clamp(p.energy + 8, 30, 100); });
+          state.morale = clamp(state.morale + 5, 15, 100);
+          return "Gramado impecável! Investimento de R$ 180.000 valorizou o espetáculo.";
+        }
+      },
+      {
+        label: "Reparo emergencial barato (R$ 40.000)",
+        sub: "Poupa caixa, mas aumenta o desgaste físico dos jogadores (-10 energia).",
+        effect: (state) => {
+          state.cash -= 40000;
+          state.squad.forEach(p => { p.energy = clamp(p.energy - 10, 30, 100); });
+          return "Você economizou caixa, mas o gramado pesado desgastou o elenco (-10 energia).";
+        }
+      }
+    ]
+  },
+  {
+    id: "dilemma_r12",
+    round: 12,
+    title: "Reta Final: Bicho (Premiação Extra) para o Elenco",
+    desc: "Faltam apenas 3 rodadas decisivas! O capitão sugere uma premiação coletiva de R$ 160.000 para inflamar o elenco na reta final.",
+    choices: [
+      {
+        label: "Pagar premiação de incentivo (R$ 160.000)",
+        sub: "Recupera +15 de energia do elenco e dá +10% de moral para o sprint final.",
+        effect: (state) => {
+          state.cash -= 160000;
+          state.squad.forEach(p => { p.energy = clamp(p.energy + 15, 30, 100); });
+          state.morale = clamp(state.morale + 10, 15, 100);
+          return "Vestiário pegando fogo! Elenco recuperado e motivado para a reta final.";
+        }
+      },
+      {
+        label: "Manter disciplina orçamentária (R$ 0)",
+        sub: "Preserva o caixa final e o resultado financeiro, sem bônus extra no vestiário.",
+        effect: (state) => {
+          state.morale = clamp(state.morale - 3, 15, 100);
+          return "Disciplina financeira mantida. O caixa segue protegido para o fechamento.";
+        }
+      }
+    ]
+  }
+];
