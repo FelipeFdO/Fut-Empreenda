@@ -372,13 +372,13 @@ const DIVISIONS_CATALOG = [
     promoteSlots: 2,
     relegateSlots: 0,
     clubs: [
-      { id: "ai_1", name: "Esporte Sertão", short: "SER", color: "#d97706", ovr: 64, style: "offensive", prestige: 56 },
-      { id: "ai_2", name: "Operário Vale", short: "OPV", color: "#2563eb", ovr: 63, style: "balanced", prestige: 54 },
-      { id: "ai_3", name: "Grêmio Planalto", short: "GPL", color: "#15803d", ovr: 61, style: "balanced", prestige: 52 },
-      { id: "ai_4", name: "Atlético Interior", short: "ATI", color: "#dc2626", ovr: 60, style: "offensive", prestige: 50 },
-      { id: "ai_5", name: "Bandeirante FC", short: "BAN", color: "#7c3aed", ovr: 59, style: "defensive", prestige: 48 },
-      { id: "ai_6", name: "Vila Nova Sul", short: "VNS", color: "#0891b2", ovr: 58, style: "balanced", prestige: 46 },
-      { id: "ai_7", name: "Real Varzeano", short: "RVA", color: "#475569", ovr: 56, style: "defensive", prestige: 44 }
+      { id: "ai_1", name: "Santa Cruz", short: "STA", color: "#dc2626", ovr: 64, style: "offensive", prestige: 58 },
+      { id: "ai_2", name: "Remo", short: "REM", color: "#1e3a8a", ovr: 63, style: "balanced", prestige: 56 },
+      { id: "ai_3", name: "Paysandu", short: "PAY", color: "#0284c7", ovr: 62, style: "balanced", prestige: 55 },
+      { id: "ai_4", name: "Figueirense", short: "FIG", color: "#0f172a", ovr: 61, style: "offensive", prestige: 52 },
+      { id: "ai_5", name: "Náutico", short: "NAU", color: "#b91c1c", ovr: 60, style: "defensive", prestige: 51 },
+      { id: "ai_6", name: "Ponte Preta", short: "PON", color: "#334155", ovr: 59, style: "balanced", prestige: 49 },
+      { id: "ai_7", name: "América-MG", short: "AMG", color: "#15803d", ovr: 58, style: "defensive", prestige: 48 }
     ]
   },
   {
@@ -393,13 +393,13 @@ const DIVISIONS_CATALOG = [
     promoteSlots: 2,
     relegateSlots: 2,
     clubs: [
-      { id: "ai_1", name: "Nacional Cerrado", short: "NAC", color: "#15803d", ovr: 69, style: "balanced", prestige: 66 },
-      { id: "ai_2", name: "Portuguesa Forte", short: "POR", color: "#dc2626", ovr: 67, style: "offensive", prestige: 64 },
-      { id: "ai_3", name: "Guarani do Norte", short: "GUA", color: "#0891b2", ovr: 66, style: "balanced", prestige: 62 },
-      { id: "ai_4", name: "Desportiva Leste", short: "DES", color: "#d97706", ovr: 65, style: "defensive", prestige: 60 },
-      { id: "ai_5", name: "Caxias Metrópole", short: "CAX", color: "#7c3aed", ovr: 64, style: "balanced", prestige: 58 },
-      { id: "ai_6", name: "Tupi Esporte", short: "TUP", color: "#2563eb", ovr: 62, style: "offensive", prestige: 56 },
-      { id: "ai_7", name: "Ponte Verde", short: "PVE", color: "#475569", ovr: 61, style: "defensive", prestige: 54 }
+      { id: "ai_1", name: "Fortaleza", short: "FOR", color: "#1d4ed8", ovr: 69, style: "offensive", prestige: 69 },
+      { id: "ai_2", name: "Sport Recife", short: "SPT", color: "#dc2626", ovr: 67, style: "offensive", prestige: 65 },
+      { id: "ai_3", name: "Ceará", short: "CEA", color: "#0f172a", ovr: 66, style: "balanced", prestige: 63 },
+      { id: "ai_4", name: "Coritiba", short: "CFC", color: "#15803d", ovr: 65, style: "defensive", prestige: 62 },
+      { id: "ai_5", name: "Goiás", short: "GOI", color: "#166534", ovr: 64, style: "balanced", prestige: 60 },
+      { id: "ai_6", name: "Vitória", short: "VIT", color: "#b91c1c", ovr: 63, style: "offensive", prestige: 59 },
+      { id: "ai_7", name: "Juventude", short: "JUV", color: "#15803d", ovr: 62, style: "defensive", prestige: 57 }
     ]
   },
   {
@@ -414,13 +414,13 @@ const DIVISIONS_CATALOG = [
     promoteSlots: 2,
     relegateSlots: 2,
     clubs: [
-      { id: "ai_1", name: "Imperial FC", short: "IMP", color: "#dc2626", ovr: 74, style: "offensive", prestige: 82 },
-      { id: "ai_2", name: "Atlético Metropolitano", short: "ATM", color: "#2563eb", ovr: 72, style: "balanced", prestige: 78 },
-      { id: "ai_3", name: "Real Serra", short: "RSE", color: "#7c3aed", ovr: 70, style: "balanced", prestige: 74 },
-      { id: "ai_4", name: "União Litoral", short: "UNL", color: "#0891b2", ovr: 68, style: "offensive", prestige: 70 },
-      { id: "ai_5", name: "Ferroviária Sul", short: "FES", color: "#d97706", ovr: 66, style: "defensive", prestige: 66 },
-      { id: "ai_6", name: "Juventude Verde", short: "JUV", color: "#15803d", ovr: 65, style: "balanced", prestige: 62 },
-      { id: "ai_7", name: "Comercial Esporte", short: "COM", color: "#475569", ovr: 63, style: "defensive", prestige: 58 }
+      { id: "ai_1", name: "Botafogo", short: "BOT", color: "#0f172a", ovr: 74, style: "offensive", prestige: 84 },
+      { id: "ai_2", name: "Santos", short: "SAN", color: "#334155", ovr: 72, style: "offensive", prestige: 82 },
+      { id: "ai_3", name: "Cruzeiro", short: "CRU", color: "#1d4ed8", ovr: 71, style: "balanced", prestige: 80 },
+      { id: "ai_4", name: "Fluminense", short: "FLU", color: "#991b1b", ovr: 70, style: "balanced", prestige: 78 },
+      { id: "ai_5", name: "Vasco da Gama", short: "VAS", color: "#1e293b", ovr: 68, style: "defensive", prestige: 76 },
+      { id: "ai_6", name: "Bahia", short: "BAH", color: "#2563eb", ovr: 67, style: "offensive", prestige: 74 },
+      { id: "ai_7", name: "Athletico-PR", short: "CAP", color: "#dc2626", ovr: 66, style: "defensive", prestige: 72 }
     ]
   },
   {
@@ -435,25 +435,25 @@ const DIVISIONS_CATALOG = [
     promoteSlots: 0,
     relegateSlots: 2,
     clubs: [
-      { id: "ai_1", name: "Flamengo Imperial", short: "FLI", color: "#dc2626", ovr: 79, style: "offensive", prestige: 94 },
-      { id: "ai_2", name: "Palmeiral Paulista", short: "PAL", color: "#15803d", ovr: 78, style: "balanced", prestige: 92 },
-      { id: "ai_3", name: "Cruzeiro Celeste", short: "CRU", color: "#2563eb", ovr: 76, style: "balanced", prestige: 88 },
-      { id: "ai_4", name: "Atlético Mineiro Sul", short: "AMS", color: "#0f172a", ovr: 75, style: "offensive", prestige: 86 },
-      { id: "ai_5", name: "Tricolor Gaúcho", short: "TRG", color: "#0891b2", ovr: 73, style: "balanced", prestige: 84 },
-      { id: "ai_6", name: "Botafogo Estrela", short: "BOT", color: "#475569", ovr: 72, style: "offensive", prestige: 80 },
-      { id: "ai_7", name: "Bahia Tricolor", short: "BAH", color: "#7c3aed", ovr: 70, style: "defensive", prestige: 76 }
+      { id: "ai_1", name: "Flamengo", short: "FLA", color: "#dc2626", ovr: 79, style: "offensive", prestige: 96 },
+      { id: "ai_2", name: "Palmeiras", short: "PAL", color: "#15803d", ovr: 79, style: "balanced", prestige: 95 },
+      { id: "ai_3", name: "Atlético-MG", short: "CAM", color: "#0f172a", ovr: 76, style: "offensive", prestige: 90 },
+      { id: "ai_4", name: "São Paulo", short: "SAO", color: "#b91c1c", ovr: 76, style: "balanced", prestige: 90 },
+      { id: "ai_5", name: "Corinthians", short: "COR", color: "#1e293b", ovr: 75, style: "offensive", prestige: 92 },
+      { id: "ai_6", name: "Internacional", short: "INT", color: "#dc2626", ovr: 74, style: "balanced", prestige: 88 },
+      { id: "ai_7", name: "Grêmio", short: "GRE", color: "#0284c7", ovr: 73, style: "defensive", prestige: 88 }
     ]
   }
 ];
 
 const LIBERTADORES_CLUBS = [
-  { id: "lib_1", name: "Boca del Plata (ARG)", short: "BDP", color: "#1d4ed8", ovr: 81, style: "offensive", prestige: 96 },
-  { id: "lib_2", name: "River Andino (ARG)", short: "RVA", color: "#dc2626", ovr: 82, style: "offensive", prestige: 97 },
-  { id: "lib_3", name: "Peñarol Celeste (URU)", short: "PEN", color: "#d97706", ovr: 78, style: "defensive", prestige: 90 },
-  { id: "lib_4", name: "Nacional do Sul (URU)", short: "NAC", color: "#2563eb", ovr: 77, style: "balanced", prestige: 88 },
-  { id: "lib_5", name: "Atlético Bogotá (COL)", short: "ATB", color: "#15803d", ovr: 76, style: "offensive", prestige: 86 },
-  { id: "lib_6", name: "Colo Cordilheira (CHI)", short: "COL", color: "#0f172a", ovr: 75, style: "balanced", prestige: 84 },
-  { id: "lib_7", name: "Olimpia Guaraní (PAR)", short: "OLI", color: "#475569", ovr: 76, style: "defensive", prestige: 85 }
+  { id: "lib_1", name: "Boca Juniors (ARG)", short: "BOC", color: "#1d4ed8", ovr: 81, style: "offensive", prestige: 96 },
+  { id: "lib_2", name: "River Plate (ARG)", short: "RIV", color: "#dc2626", ovr: 82, style: "offensive", prestige: 97 },
+  { id: "lib_3", name: "Peñarol (URU)", short: "PEN", color: "#d97706", ovr: 78, style: "defensive", prestige: 90 },
+  { id: "lib_4", name: "Nacional (URU)", short: "NAC", color: "#2563eb", ovr: 77, style: "balanced", prestige: 88 },
+  { id: "lib_5", name: "Atlético Nacional (COL)", short: "ATN", color: "#15803d", ovr: 76, style: "offensive", prestige: 86 },
+  { id: "lib_6", name: "Colo-Colo (CHI)", short: "COL", color: "#0f172a", ovr: 75, style: "balanced", prestige: 84 },
+  { id: "lib_7", name: "Olimpia (PAR)", short: "OLI", color: "#475569", ovr: 76, style: "defensive", prestige: 85 }
 ];
 
 const LIBERTADORES_SCHEDULE = [
@@ -462,15 +462,140 @@ const LIBERTADORES_SCHEDULE = [
   { stageIndex: 2, afterRound: 13, name: "Final da Libertadores", prizeWin: 1500000, prizeParticipation: 350000 }
 ];
 
+// Modo Desafio usa os 7 clubes reais tradicionais da Série B/Elite equilibrada
 const AI_CLUBS_TEMPLATE = [
-  { id: "ai_1", name: "Imperial FC", short: "IMP", color: "#dc2626", ovr: 74, style: "offensive", prestige: 88 },
-  { id: "ai_2", name: "Atlético Metropolitano", short: "ATM", color: "#2563eb", ovr: 72, style: "balanced", prestige: 82 },
-  { id: "ai_3", name: "Real Serra", short: "RSE", color: "#7c3aed", ovr: 70, style: "balanced", prestige: 76 },
-  { id: "ai_4", name: "União Litoral", short: "UNL", color: "#0891b2", ovr: 68, style: "offensive", prestige: 72 },
-  { id: "ai_5", name: "Ferroviária Sul", short: "FES", color: "#d97706", ovr: 66, style: "defensive", prestige: 68 },
-  { id: "ai_6", name: "Juventude Verde", short: "JUV", color: "#15803d", ovr: 64, style: "balanced", prestige: 62 },
-  { id: "ai_7", name: "Comercial Esporte", short: "COM", color: "#475569", ovr: 62, style: "defensive", prestige: 58 }
+  { id: "ai_1", name: "Flamengo", short: "FLA", color: "#dc2626", ovr: 74, style: "offensive", prestige: 90 },
+  { id: "ai_2", name: "Palmeiras", short: "PAL", color: "#15803d", ovr: 72, style: "balanced", prestige: 88 },
+  { id: "ai_3", name: "São Paulo", short: "SAO", color: "#b91c1c", ovr: 70, style: "balanced", prestige: 82 },
+  { id: "ai_4", name: "Corinthians", short: "COR", color: "#1e293b", ovr: 68, style: "offensive", prestige: 84 },
+  { id: "ai_5", name: "Atlético-MG", short: "CAM", color: "#0f172a", ovr: 67, style: "defensive", prestige: 78 },
+  { id: "ai_6", name: "Grêmio", short: "GRE", color: "#0284c7", ovr: 65, style: "balanced", prestige: 76 },
+  { id: "ai_7", name: "Santos", short: "SAN", color: "#334155", ovr: 64, style: "offensive", prestige: 74 }
 ];
+
+// Destaques reais por clube rival (usados na aba Estatísticas & Negociações)
+const REAL_CLUB_STARS = {
+  "Flamengo": [
+    { name: "Agustín Rossi", nat: "AR", pos: "GOL", role: "GOL", age: 29 },
+    { name: "Léo Ortiz", nat: "BR", pos: "DEF", role: "ZAG", age: 28 },
+    { name: "Gerson", nat: "BR", pos: "MEI", role: "MC", age: 27 },
+    { name: "Giorgian De Arrascaeta", nat: "UY", pos: "MEI", role: "MEI-A", age: 30 },
+    { name: "Pedro", nat: "BR", pos: "ATA", role: "CA", age: 27 },
+    { name: "Bruno Henrique", nat: "BR", pos: "ATA", role: "PON", age: 33 }
+  ],
+  "Palmeiras": [
+    { name: "Weverton", nat: "BR", pos: "GOL", role: "GOL", age: 36 },
+    { name: "Gustavo Gómez", nat: "PY", pos: "DEF", role: "ZAG", age: 31 },
+    { name: "Richard Ríos", nat: "CO", pos: "MEI", role: "VOL", age: 24 },
+    { name: "Raphael Veiga", nat: "BR", pos: "MEI", role: "MEI-A", age: 29 },
+    { name: "Estêvão", nat: "BR", pos: "ATA", role: "PON", age: 18 },
+    { name: "Flaco López", nat: "AR", pos: "ATA", role: "CA", age: 24 }
+  ],
+  "São Paulo": [
+    { name: "Rafael", nat: "BR", pos: "GOL", role: "GOL", age: 35 },
+    { name: "Robert Arboleda", nat: "CO", pos: "DEF", role: "ZAG", age: 33 },
+    { name: "Pablo Maia", nat: "BR", pos: "MEI", role: "VOL", age: 22 },
+    { name: "Lucas Moura", nat: "BR", pos: "MEI", role: "MEI-A", age: 32 },
+    { name: "Jonathan Calleri", nat: "AR", pos: "ATA", role: "CA", age: 31 },
+    { name: "Luciano", nat: "BR", pos: "ATA", role: "PON", age: 31 }
+  ],
+  "Corinthians": [
+    { name: "Hugo Souza", nat: "BR", pos: "GOL", role: "GOL", age: 25 },
+    { name: "Félix Torres", nat: "CO", pos: "DEF", role: "ZAG", age: 27 },
+    { name: "Rodrigo Garro", nat: "AR", pos: "MEI", role: "MEI-A", age: 26 },
+    { name: "André Carrillo", nat: "CL", pos: "MEI", role: "MC", age: 33 },
+    { name: "Yuri Alberto", nat: "BR", pos: "ATA", role: "CA", age: 23 },
+    { name: "Memphis Depay", nat: "FR", pos: "ATA", role: "PON", age: 30 }
+  ],
+  "Atlético-MG": [
+    { name: "Everson", nat: "BR", pos: "GOL", role: "GOL", age: 34 },
+    { name: "Guilherme Arana", nat: "BR", pos: "DEF", role: "LAT", age: 27 },
+    { name: "Alan Franco", nat: "CO", pos: "MEI", role: "VOL", age: 26 },
+    { name: "Gustavo Scarpa", nat: "BR", pos: "MEI", role: "MEI-A", age: 30 },
+    { name: "Hulk", nat: "BR", pos: "ATA", role: "CA", age: 38 },
+    { name: "Paulinho", nat: "BR", pos: "ATA", role: "PON", age: 24 }
+  ],
+  "Grêmio": [
+    { name: "Agustín Marchesín", nat: "AR", pos: "GOL", role: "GOL", age: 36 },
+    { name: "Walter Kannemann", nat: "AR", pos: "DEF", role: "ZAG", age: 33 },
+    { name: "Mathías Villasanti", nat: "PY", pos: "MEI", role: "VOL", age: 27 },
+    { name: "Franco Cristaldo", nat: "AR", pos: "MEI", role: "MEI-A", age: 28 },
+    { name: "Martin Braithwaite", nat: "ES", pos: "ATA", role: "CA", age: 33 },
+    { name: "Yeferson Soteldo", nat: "CO", pos: "ATA", role: "PON", age: 27 }
+  ],
+  "Internacional": [
+    { name: "Sergio Rochet", nat: "UY", pos: "GOL", role: "GOL", age: 31 },
+    { name: "Vitão", nat: "BR", pos: "DEF", role: "ZAG", age: 24 },
+    { name: "Thiago Maia", nat: "BR", pos: "MEI", role: "VOL", age: 27 },
+    { name: "Alan Patrick", nat: "BR", pos: "MEI", role: "MEI-A", age: 33 },
+    { name: "Rafael Borré", nat: "CO", pos: "ATA", role: "CA", age: 29 },
+    { name: "Enner Valencia", nat: "CO", pos: "ATA", role: "PON", age: 35 }
+  ],
+  "Santos": [
+    { name: "Gabriel Brazão", nat: "BR", pos: "GOL", role: "GOL", age: 24 },
+    { name: "Gil", nat: "BR", pos: "DEF", role: "ZAG", age: 37 },
+    { name: "João Schmidt", nat: "BR", pos: "MEI", role: "VOL", age: 31 },
+    { name: "Neymar Jr", nat: "BR", pos: "MEI", role: "MEI-A", age: 32 },
+    { name: "Guilherme", nat: "BR", pos: "ATA", role: "PON", age: 29 },
+    { name: "Marcos Leonardo", nat: "BR", pos: "ATA", role: "CA", age: 21 }
+  ],
+  "Botafogo": [
+    { name: "John", nat: "BR", pos: "GOL", role: "GOL", age: 28 },
+    { name: "Bastos", nat: "NG", pos: "DEF", role: "ZAG", age: 33 },
+    { name: "Marlon Freitas", nat: "BR", pos: "MEI", role: "VOL", age: 29 },
+    { name: "Thiago Almada", nat: "AR", pos: "MEI", role: "MEI-A", age: 23 },
+    { name: "Luiz Henrique", nat: "BR", pos: "ATA", role: "PON", age: 23 },
+    { name: "Igor Jesus", nat: "BR", pos: "ATA", role: "CA", age: 23 }
+  ],
+  "Cruzeiro": [
+    { name: "Cássio", nat: "BR", pos: "GOL", role: "GOL", age: 37 },
+    { name: "William", nat: "BR", pos: "DEF", role: "LAT", age: 29 },
+    { name: "Lucas Romero", nat: "AR", pos: "MEI", role: "VOL", age: 30 },
+    { name: "Matheus Pereira", nat: "BR", pos: "MEI", role: "MEI-A", age: 28 },
+    { name: "Kaio Jorge", nat: "BR", pos: "ATA", role: "CA", age: 22 },
+    { name: "Gabriel Veron", nat: "BR", pos: "ATA", role: "PON", age: 22 }
+  ],
+  "Fluminense": [
+    { name: "Fábio", nat: "BR", pos: "GOL", role: "GOL", age: 44 },
+    { name: "Thiago Silva", nat: "BR", pos: "DEF", role: "ZAG", age: 40 },
+    { name: "André", nat: "BR", pos: "MEI", role: "VOL", age: 23 },
+    { name: "PH Ganso", nat: "BR", pos: "MEI", role: "MEI-A", age: 35 },
+    { name: "Jhon Arias", nat: "CO", pos: "ATA", role: "PON", age: 27 },
+    { name: "Germán Cano", nat: "AR", pos: "ATA", role: "CA", age: 36 }
+  ],
+  "Vasco da Gama": [
+    { name: "Léo Jardim", nat: "BR", pos: "GOL", role: "GOL", age: 29 },
+    { name: "Lucas Piton", nat: "BR", pos: "DEF", role: "LAT", age: 24 },
+    { name: "Philippe Coutinho", nat: "BR", pos: "MEI", role: "MEI-A", age: 32 },
+    { name: "Dimitri Payet", nat: "FR", pos: "MEI", role: "MEI-A", age: 37 },
+    { name: "Pablo Vegetti", nat: "AR", pos: "ATA", role: "CA", age: 36 },
+    { name: "David", nat: "BR", pos: "ATA", role: "PON", age: 29 }
+  ],
+  "Bahia": [
+    { name: "Marcos Felipe", nat: "BR", pos: "GOL", role: "GOL", age: 28 },
+    { name: "Santiago Arias", nat: "CO", pos: "DEF", role: "LAT", age: 32 },
+    { name: "Caio Alexandre", nat: "BR", pos: "MEI", role: "VOL", age: 25 },
+    { name: "Everton Ribeiro", nat: "BR", pos: "MEI", role: "MEI-A", age: 35 },
+    { name: "Cauly", nat: "BR", pos: "MEI", role: "MC", age: 29 },
+    { name: "Everaldo", nat: "BR", pos: "ATA", role: "CA", age: 33 }
+  ],
+  "Athletico-PR": [
+    { name: "Bento", nat: "BR", pos: "GOL", role: "GOL", age: 25 },
+    { name: "Lucas Esquivel", nat: "AR", pos: "DEF", role: "LAT", age: 23 },
+    { name: "Erick", nat: "BR", pos: "MEI", role: "VOL", age: 27 },
+    { name: "Bruno Zapelli", nat: "AR", pos: "MEI", role: "MEI-A", age: 22 },
+    { name: "Pablo", nat: "BR", pos: "ATA", role: "CA", age: 32 },
+    { name: "Agustín Canobbio", nat: "UY", pos: "ATA", role: "PON", age: 26 }
+  ],
+  "Fortaleza": [
+    { name: "João Ricardo", nat: "BR", pos: "GOL", role: "GOL", age: 36 },
+    { name: "Tinga", nat: "BR", pos: "DEF", role: "LAT", age: 31 },
+    { name: "Hércules", nat: "BR", pos: "MEI", role: "VOL", age: 24 },
+    { name: "Tomás Pochettino", nat: "AR", pos: "MEI", role: "MEI-A", age: 28 },
+    { name: "Juan Lucero", nat: "AR", pos: "ATA", role: "CA", age: 33 },
+    { name: "Yago Pikachu", nat: "BR", pos: "ATA", role: "PON", age: 32 }
+  ]
+};
 
 // Elenco inicial padronizado (16 jogadores com funções e nacionalidades, média ~67 OVR)
 const INITIAL_SQUAD_TEMPLATE = [

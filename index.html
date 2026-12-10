@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -125,9 +125,10 @@
             <button type="submit" class="btn btn-primary btn-lg">Iniciar Temporada ⚽</button>
             <button type="button" id="btn-continue-saved" class="btn btn-secondary btn-lg hidden">Continuar Jogo Salvo</button>
             <div class="setup-secondary-row">
-              <button type="button" id="btn-import-save-setup" class="btn btn-ghost btn-sm">📂 Carregar Save</button>
+              <button type="button" id="btn-import-save-setup" class="btn btn-ghost btn-sm">📂 Save (.json)</button>
+              <button type="button" id="btn-import-code-setup" class="btn btn-ghost btn-sm">🔑 Save via Código</button>
               <button type="button" id="btn-open-qr" class="btn btn-ghost btn-sm">📱 QR Code</button>
-              <button type="button" id="btn-open-teacher" class="btn btn-ghost btn-sm">👨‍🏫 Painel Professor</button>
+              <button type="button" id="btn-open-teacher" class="btn btn-ghost btn-sm">👨‍🏫 Professor</button>
             </div>
             <input type="file" id="input-import-save" accept=".json" class="hidden" />
           </div>
@@ -190,6 +191,7 @@
       <button class="nav-tab" data-tab="finances">💰 Finanças &amp; Patrocínio</button>
       <button class="nav-tab" data-tab="infra">🏟️ Estádio &amp; CT</button>
       <button class="nav-tab" data-tab="league">🏆 Tabela &amp; Jogos</button>
+      <button class="nav-tab" data-tab="stats">📈 Estatísticas</button>
     </nav>
 
     <!-- ALERTAS DE GESTÃO -->
@@ -611,6 +613,54 @@
           <div id="lib-bracket" class="cup-bracket"></div>
         </div>
       </div>
+
+      <!-- ABA 7: ESTATÍSTICAS & COMPRA DE RIVAIS -->
+      <div class="tab-pane" id="tab-stats">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h2>📈 Artilharia &amp; Jogadores da Liga</h2>
+                <span class="badge badge-success" id="stats-window-badge">🟢 Janela ABERTA</span>
+              </div>
+              <small class="muted">Acompanhe os artilheiros do campeonato e negocie diretamente com clubes rivais durante a Janela de Transferências (+25% ágio de rivalidade).</small>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select id="stats-club-filter" class="select-input"></select>
+              <select id="stats-pos-filter" class="select-input">
+                <option value="ALL">Todas Posições</option>
+                <option value="GOL">GOL</option>
+                <option value="DEF">DEF (ZAG/LAT)</option>
+                <option value="MEI">MEI (VOL/MC/MEI-A)</option>
+                <option value="ATA">ATA (PON/CA)</option>
+              </select>
+              <select id="stats-sort-filter" class="select-input">
+                <option value="goals">Ordenar: ⚽ Gols (Artilharia)</option>
+                <option value="ovr">Ordenar: ⭐ Força (OVR)</option>
+                <option value="value">Ordenar: 💰 Valor</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="stats-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Jogador</th>
+                  <th>Clube</th>
+                  <th>Pos</th>
+                  <th>Idade</th>
+                  <th>OVR</th>
+                  <th>⚽ Gols</th>
+                  <th>Valor</th>
+                  <th>Negociação</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </main>
   </section>
 
@@ -708,6 +758,7 @@
           <button type="button" id="btn-copy-progress-text" class="btn btn-secondary">📝 Copiar Resumo em Texto</button>
           <button type="button" id="btn-send-google-form" class="btn btn-secondary">📨 Enviar no Google Forms</button>
           <button type="button" id="btn-download-save" class="btn btn-ghost">💾 Baixar Save (.json)</button>
+          <button type="button" id="btn-copy-full-save" class="btn btn-ghost" style="grid-column:1/-1;">🔑 Copiar Código de Save Completo (p/ outro PC)</button>
         </div>
 
         <div id="cloud-sync-status" class="muted" style="margin-top:10px;text-align:center;"></div>
@@ -835,7 +886,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=11"></script>
-  <script src="game.js?v=11"></script>
+  <script src="game-data.js?v=12"></script>
+  <script src="game.js?v=12"></script>
 </body>
 </html>

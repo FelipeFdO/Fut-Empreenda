@@ -348,10 +348,24 @@ body {
 
 .setup-secondary-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   justify-content: space-between;
 }
-.setup-secondary-row .btn { flex: 1; }
+.setup-secondary-row .btn { flex: 1; min-width: 110px; }
+
+.select-input {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+.select-input:focus { border-color: var(--primary); }
 
 .code-textarea {
   width: 100%;

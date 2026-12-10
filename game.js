@@ -181,6 +181,48 @@ function createLibertadoresBracket(playerClubObj, seedStr, seasonNum) {
   };
 }
 
+function buildRivalRoster(club, rngFn) {
+  const realList = REAL_CLUB_STARS[club.name];
+  const baseOvr = club.ovr || 66;
+  const slots = realList || [
+    { pos: "GOL", role: "GOL", age: 27 },
+    { pos: "DEF", role: "ZAG", age: 26 },
+    { pos: "DEF", role: "LAT", age: 24 },
+    { pos: "MEI", role: "VOL", age: 25 },
+    { pos: "MEI", role: "MEI-A", age: 24 },
+    { pos: "ATA", role: "CA", age: 25 }
+  ];
+
+  return slots.map((tpl, idx) => {
+    const nat = tpl.nat || (rngFn() < 0.25 ? "AR" : "BR");
+    const natInfo = NATIONALITIES_CATALOG[nat] || NATIONALITIES_CATALOG.BR;
+    const name = tpl.name || `${natInfo.first[Math.floor(rngFn() * natInfo.first.length)]} ${natInfo.last[Math.floor(rngFn() * natInfo.last.length)]}`;
+    const ovr = clamp(baseOvr + Math.floor(rngFn() * 6) - 2 + (idx >= 4 ? 1 : 0), 54, 86);
+    const age = tpl.age || (21 + Math.floor(rngFn() * 11));
+    const pot = clamp(ovr + (age <= 23 ? 6 : 2), ovr, 89);
+    const ovrFactor = Math.max(1, ovr - 55);
+    const value = Math.max(100000, Math.round(((85000 + Math.pow(ovrFactor, 1.85) * 3400) * (age <= 22 ? 1.2 : age >= 32 ? 0.7 : 1)) / 10000) * 10000);
+    const salary = Math.max(8500, Math.round((value * 0.06) / 500) * 500);
+    return {
+      id: `riv_${club.id}_${idx + 1}`,
+      name,
+      nat,
+      pos: tpl.pos,
+      role: tpl.role || defaultRoleForPos(tpl.pos, idx),
+      age,
+      ovr,
+      pot,
+      salary,
+      value,
+      energy: 95,
+      goals: 0,
+      injuredRounds: 0,
+      starter: false,
+      fromYouth: false
+    };
+  });
+}
+
 function buildDivisionAiClubs(divIndex, mode, seedNorm, seasonNum, classOpponents = []) {
   const baseList = mode === "career"
     ? DIVISIONS_CATALOG[divIndex].clubs
@@ -190,24 +232,23 @@ function buildDivisionAiClubs(divIndex, mode, seedNorm, seasonNum, classOpponent
   // Substitui até 7 adversários com nomes e escudos dos times criados pelos alunos da turma
   return baseList.map((c, idx) => {
     const peer = classOpponents[idx];
-    if (peer && peer.club) {
-      return {
-        ...c,
-        name: peer.club,
-        short: peer.short || getInitials(peer.club),
-        color: (peer.crest && peer.crest.primary) || c.color,
-        crest: peer.crest ? { ...peer.crest } : generateRandomCrest(crestRng, c.color),
-        fromClassPeer: peer.manager || "",
-        isPlayer: false,
-        pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0
-      };
-    }
-    return {
+    const clubObj = (peer && peer.club) ? {
+      ...c,
+      name: peer.club,
+      short: peer.short || getInitials(peer.club),
+      color: (peer.crest && peer.crest.primary) || c.color,
+      crest: peer.crest ? { ...peer.crest } : generateRandomCrest(crestRng, c.color),
+      fromClassPeer: peer.manager || "",
+      isPlayer: false,
+      pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0
+    } : {
       ...c,
       crest: generateRandomCrest(crestRng, c.color),
       isPlayer: false,
       pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0
     };
+    clubObj.roster = buildRivalRoster(clubObj, crestRng);
+    return clubObj;
   });
 }
 
@@ -372,6 +413,9 @@ function loadState() {
         parsed.clubs.forEach(c => {
           if (!c.crest) {
             c.crest = c.isPlayer ? { ...parsed.clubCrest } : generateRandomCrest(fallbackRng, c.color);
+          }
+          if (!c.isPlayer && (!Array.isArray(c.roster) || c.roster.length === 0)) {
+            c.roster = buildRivalRoster(c, fallbackRng);
           }
         });
       }
@@ -973,8 +1017,18 @@ function simulateMatchResult(homeOvr, awayOvr, homeTactic, awayTactic, homeExtra
   };
 }
 
-function pickScorerName(isPlayerTeam) {
+function pickScorerName(isPlayerTeam, clubObj = null) {
   if (!isPlayerTeam) {
+    if (clubObj && Array.isArray(clubObj.roster) && clubObj.roster.length > 0) {
+      const weighted = [];
+      clubObj.roster.forEach(p => {
+        const w = p.pos === "ATA" ? 5 : p.pos === "MEI" ? 3 : p.pos === "DEF" ? 1 : 0;
+        for (let i = 0; i < w; i++) weighted.push(p);
+      });
+      const chosen = weighted.length > 0 ? weighted[randInt(0, weighted.length - 1)] : clubObj.roster[0];
+      chosen.goals = (chosen.goals || 0) + 1;
+      return chosen.name;
+    }
     return `${FIRST_NAMES[randInt(0, FIRST_NAMES.length - 1)]} ${LAST_NAMES[randInt(0, LAST_NAMES.length - 1)]}`;
   }
   const starters = getStarters();
@@ -987,6 +1041,13 @@ function pickScorerName(isPlayerTeam) {
   if (!chosen) return "Atacante";
   chosen.goals = (chosen.goals || 0) + 1;
   return chosen.name;
+}
+
+function recordAiMatchGoals(club, goalsCount) {
+  if (!club || club.isPlayer || !Array.isArray(club.roster) || club.roster.length === 0) return;
+  for (let i = 0; i < goalsCount; i++) {
+    pickScorerName(false, club);
+  }
 }
 
 function playCurrentRound() {
@@ -1041,6 +1102,8 @@ function playCurrentRound() {
     m.awayGoals = res.awayGoals;
     m.played = true;
     applyMatchToStandings(hc, ac, res.homeGoals, res.awayGoals);
+    recordAiMatchGoals(hc, res.homeGoals);
+    recordAiMatchGoals(ac, res.awayGoals);
   });
 
   const homeClub = getClubById(playerMatch.home);
@@ -1781,7 +1844,7 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
       min: randInt(4, 88),
       team: "home",
       goal: true,
-      text: `⚽ GOL! ${pickScorerName(homeClub.isPlayer)} marca para o ${homeClub.name}!`
+      text: `⚽ GOL! ${pickScorerName(homeClub.isPlayer, homeClub)} marca para o ${homeClub.name}!`
     });
   }
   for (let i = 0; i < awayGoals; i++) {
@@ -1789,7 +1852,7 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
       min: randInt(4, 88),
       team: "away",
       goal: true,
-      text: `⚽ GOL! ${pickScorerName(awayClub.isPlayer)} marca para o ${awayClub.name}!`
+      text: `⚽ GOL! ${pickScorerName(awayClub.isPlayer, awayClub)} marca para o ${awayClub.name}!`
     });
   }
   const topBench = getBenchPlayers().sort((a, b) => b.ovr - a.ovr)[0];
@@ -2149,6 +2212,7 @@ function renderAll() {
   renderFinances();
   renderInfraAndMarketing();
   renderLeague();
+  renderStats();
 }
 
 function renderTopbar() {
@@ -3089,6 +3153,144 @@ function renderCupBracket() {
   `).join("");
 }
 
+function renderStats() {
+  const clubSel = document.getElementById("stats-club-filter");
+  const posSel = document.getElementById("stats-pos-filter");
+  const sortSel = document.getElementById("stats-sort-filter");
+  const tbody = document.querySelector("#stats-table tbody");
+  const winBadge = document.getElementById("stats-window-badge");
+  if (!clubSel || !tbody) return;
+
+  const windowOpen = isTransferWindowOpen();
+  const nextWin = getNextTransferWindowRound();
+  if (winBadge) {
+    winBadge.textContent = windowOpen
+      ? `🟢 Janela ABERTA (R${state.round})`
+      : nextWin ? `🔒 Janela FECHADA (reabre R${nextWin})` : "🔒 Janela FECHADA";
+    winBadge.className = `badge ${windowOpen ? "badge-success" : "badge-danger"}`;
+  }
+
+  const prevClubVal = clubSel.value || "ALL";
+  clubSel.innerHTML = `<option value="ALL">Todos os Clubes</option>` +
+    state.clubs.map(c => `<option value="${c.id}">${c.name}${c.isPlayer ? " (Seu Clube)" : ""}</option>`).join("");
+  if ([...clubSel.options].some(o => o.value === prevClubVal)) clubSel.value = prevClubVal;
+
+  const selectedClub = clubSel.value;
+  const selectedPos = posSel ? posSel.value : "ALL";
+  const sortBy = sortSel ? sortSel.value : "goals";
+
+  // Agrega todos os jogadores da Liga
+  const allPlayers = [];
+  const playerClub = getClubById("player");
+  state.squad.forEach(p => {
+    allPlayers.push({ player: p, club: playerClub, isMine: true });
+  });
+  state.clubs.forEach(c => {
+    if (c.isPlayer || !Array.isArray(c.roster)) return;
+    c.roster.forEach(p => {
+      allPlayers.push({ player: p, club: c, isMine: false });
+    });
+  });
+
+  const filtered = allPlayers.filter(item => {
+    if (selectedClub !== "ALL" && item.club.id !== selectedClub) return false;
+    if (selectedPos !== "ALL" && item.player.pos !== selectedPos) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (sortBy === "goals") {
+      if ((b.player.goals || 0) !== (a.player.goals || 0)) return (b.player.goals || 0) - (a.player.goals || 0);
+      return b.player.ovr - a.player.ovr;
+    }
+    if (sortBy === "value") return b.player.value - a.player.value;
+    return b.player.ovr - a.player.ovr;
+  });
+
+  const mult = state.staff && state.staff.scout ? 1.15 : 1.25;
+
+  tbody.innerHTML = filtered.map((item, idx) => {
+    const p = item.player;
+    const c = item.club;
+    const role = getPlayerRole(p);
+    const offerPrice = Math.round((p.value * mult) / 10000) * 10000;
+    const canOffer = !item.isMine && windowOpen && state.cash >= offerPrice;
+
+    let actionHtml = `<span class="badge badge-success">Seu Elenco</span>`;
+    if (!item.isMine) {
+      actionHtml = windowOpen
+        ? `<button class="btn btn-primary btn-sm" onclick="makeRivalOffer('${c.id}','${p.id}')" ${!canOffer ? "disabled" : ""} title="Proposta direta com ágio de rivalidade">💸 ${formatMoney(offerPrice)}</button>`
+        : `<button class="btn btn-ghost btn-sm" disabled>🔒 Fechada</button>`;
+    }
+
+    return `
+      <tr class="${item.isMine ? "is-player-row" : ""}">
+        <td><strong>${idx + 1}º</strong></td>
+        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<strong>${p.name}</strong></span></td>
+        <td><span class="club-cell">${renderCrestSVG(c.crest, c.short, 20)}<span>${c.name}</span></span></td>
+        <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
+        <td>${p.age}</td>
+        <td><span class="ovr-pill">${p.ovr}</span></td>
+        <td><strong>${p.goals || 0}</strong></td>
+        <td>${formatMoney(p.value)}</td>
+        <td>${actionHtml}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function makeRivalOffer(clubId, playerId) {
+  if (!isTransferWindowOpen()) {
+    showToast("🔒 Janela de transferências fechada! Aguarde a próxima janela.");
+    return;
+  }
+  const rival = getClubById(clubId);
+  if (!rival || rival.isPlayer || !Array.isArray(rival.roster)) return;
+  const idx = rival.roster.findIndex(p => p.id === playerId);
+  if (idx === -1) return;
+  const target = rival.roster[idx];
+
+  const mult = state.staff && state.staff.scout ? 1.15 : 1.25;
+  const offerPrice = Math.round((target.value * mult) / 10000) * 10000;
+  if (state.cash < offerPrice) {
+    showToast("Caixa insuficiente para essa proposta!");
+    return;
+  }
+
+  if (!confirm(`Enviar proposta de ${formatMoney(offerPrice)} ao ${rival.name} por ${target.name} (OVR ${target.ovr})?`)) {
+    return;
+  }
+
+  // Chance de o rival aceitar (craque máximo é um pouco mais difícil de liberar)
+  const maxRivalOvr = Math.max(...rival.roster.map(p => p.ovr));
+  const acceptChance = target.ovr >= maxRivalOvr ? 0.68 : 0.85;
+  if (Math.random() > acceptChance) {
+    showToast(`❌ O ${rival.name} recusou liberar ${target.name} nesta investida! Você pode tentar de novo.`);
+    addNews(`Negociação: ${rival.name} recusou proposta de ${formatMoney(offerPrice)} por ${target.name}.`);
+    saveState();
+    renderAll();
+    return;
+  }
+
+  state.cash -= offerPrice;
+  state.transferNetRound -= offerPrice;
+  rival.roster.splice(idx, 1);
+  rival.ovr = Math.max(54, Math.round((rival.ovr - 0.7) * 10) / 10);
+
+  state.squad.push({
+    ...target,
+    id: `p_${state.nextPlayerId++}`,
+    starter: false,
+    energy: 95,
+    injuredRounds: 0
+  });
+
+  addNews(`💣 CONTRATAÇÃO DE RIVAL! ${target.name} (OVR ${target.ovr}) deixou o ${rival.name} e assinou por ${formatMoney(offerPrice)}!`);
+  showToast(`🎉 ${rival.name} aceitou! ${target.name} agora é do ${state.clubName}!`);
+  saveState();
+  renderAll();
+}
+
 // ===================== NAVEGAÇÃO E EVENTOS INICIAIS =====================
 function switchTab(tabName) {
   document.querySelectorAll(".nav-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tabName));
@@ -3339,14 +3541,22 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.getElementById("btn-send-google-form").addEventListener("click", sendToGoogleForms);
   document.getElementById("btn-download-save").addEventListener("click", downloadSaveJson);
+  document.getElementById("btn-copy-full-save").addEventListener("click", copyFullSaveCode);
 
-  // Carregar save (.json) na tela inicial
+  // Carregar save (.json) ou via Código na tela inicial
   const inputImportSave = document.getElementById("input-import-save");
   document.getElementById("btn-import-save-setup").addEventListener("click", () => inputImportSave.click());
+  document.getElementById("btn-import-code-setup").addEventListener("click", importSaveFromCode);
   inputImportSave.addEventListener("change", e => {
     const file = e.target.files[0];
     if (file) importSaveJsonFile(file);
     e.target.value = "";
+  });
+
+  // Filtros da aba Estatísticas
+  ["stats-club-filter", "stats-pos-filter", "stats-sort-filter"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", renderStats);
   });
 
   // Modal QR Code (tela inicial)
@@ -3612,6 +3822,50 @@ function downloadSaveJson() {
   a.click();
   URL.revokeObjectURL(url);
   showToast("Arquivo de save (.json) baixado!");
+}
+
+function copyFullSaveCode() {
+  if (!state) return;
+  try {
+    const json = JSON.stringify(state);
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const code = "CGFCSAVE:" + btoa(bin);
+    copyTextToClipboard(code, "🔑 Código de Save Completo copiado! Cole em 'Save via Código' em outro PC.");
+  } catch (e) {
+    showToast("Erro ao gerar código de save.");
+  }
+}
+
+function importSaveFromCode() {
+  const raw = prompt("Cole aqui o Código de Save Completo (começa com CGFCSAVE:...):");
+  if (!raw || !raw.trim()) return;
+  const cleaned = raw.trim();
+  const idx = cleaned.indexOf("CGFCSAVE:");
+  if (idx === -1) {
+    showToast("Código inválido! Use o botão 'Copiar Código de Save Completo' dentro de Progresso.");
+    return;
+  }
+  try {
+    const payload = cleaned.slice(idx + 9).split(/\s+/)[0];
+    const bin = atob(payload);
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    const json = new TextDecoder().decode(bytes);
+    const parsed = JSON.parse(json);
+    if (!parsed || parsed.version !== 1 || !parsed.clubName || !Array.isArray(parsed.squad)) {
+      showToast("Código de save corrompido ou incompatível.");
+      return;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+    state = loadState();
+    showScreen("game-screen");
+    switchTab("dashboard");
+    renderAll();
+    showToast(`✅ Save de ${state.clubName} (Rodada ${Math.min(state.round, GAME_CONFIG.TOTAL_ROUNDS)}) restaurado!`);
+  } catch (e) {
+    showToast("Não foi possível decodificar o código de save. Verifique se copiou tudo.");
+  }
 }
 
 function importSaveJsonFile(file) {
