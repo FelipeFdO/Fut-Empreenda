@@ -39,6 +39,125 @@ const ROLE_LABELS = {
   CA: "Centroavante"
 };
 
+// ===================== NACIONALIDADES & BANDEIRAS SVG =====================
+const NATIONALITIES_CATALOG = {
+  BR: {
+    code: "BR", name: "Brasil",
+    first: ["Arthur", "Bernardo", "Cauã", "Davi", "Enzo", "Fábio", "Gustavo", "Heitor", "João", "Kaique", "Leonardo", "Murilo", "Nathan", "Otávio", "Paulo", "Rodrigo", "Samuel", "Thiago", "Vinícius", "Wesley", "Danilo", "Luan"],
+    last: ["Silva", "Santos", "Oliveira", "Pereira", "Barbosa", "Cardoso", "Correia", "Duarte", "Freitas", "Gomes", "Lopes", "Machado", "Monteiro", "Moreira", "Nunes", "Ramos", "Rezende", "Santana", "Tavares", "Vieira"]
+  },
+  AR: {
+    code: "AR", name: "Argentina",
+    first: ["Mateo", "Facundo", "Thiago", "Lautaro", "Franco", "Julián", "Tomás", "Nicolás", "Bautista", "Joaquín"],
+    last: ["Giménez", "Morales", "Romero", "Benítez", "Fernández", "Acosta", "Molina", "Peralta", "Sosa", "Medina"]
+  },
+  UY: {
+    code: "UY", name: "Uruguai",
+    first: ["Agustín", "Emiliano", "Rodrigo", "Matías", "Federico", "Santiago", "Ignacio", "Maximiliano"],
+    last: ["Cabrera", "Suárez", "Valverde", "Rodríguez", "Cáceres", "Olivera", "Bentancur", "Godín"]
+  },
+  CO: {
+    code: "CO", name: "Colômbia",
+    first: ["Sebastián", "Juan Pablo", "Andrés", "Camilo", "Luis", "Yerry", "Esteban", "Mateo"],
+    last: ["Ospina", "Zapata", "Quintero", "Muriel", "Arias", "Córdoba", "Castaño", "Mojica"]
+  },
+  CL: {
+    code: "CL", name: "Chile",
+    first: ["Benjamín", "Cristóbal", "Vicente", "Martín", "Diego", "Esteban"],
+    last: ["Rojas", "Muñoz", "Vidal", "Aránguiz", "Castillo", "Paredes"]
+  },
+  PY: {
+    code: "PY", name: "Paraguai",
+    first: ["Óscar", "Derlis", "Blas", "Miguel", "Ramón", "Ángel"],
+    last: ["Ayala", "Almirón", "Gómez", "Cardozo", "Riveros", "Samudio"]
+  },
+  PT: {
+    code: "PT", name: "Portugal",
+    first: ["Diogo", "Gonçalo", "Bernardo", "Rúben", "Tiago", "Nuno", "Rafael"],
+    last: ["Almeida", "Ferreira", "Costa", "Neves", "Mendes", "Teixeira", "Carvalho"]
+  },
+  ES: {
+    code: "ES", name: "Espanha",
+    first: ["Iker", "Alejandro", "Pablo", "Álvaro", "Sergio", "Hugo", "Adrián"],
+    last: ["Navarro", "Serrano", "Domínguez", "Torres", "Vázquez", "Ortega", "Delgado"]
+  },
+  FR: {
+    code: "FR", name: "França",
+    first: ["Théo", "Antoine", "Kylian", "Romain", "Hugo", "Mathis", "Jules"],
+    last: ["Moreau", "Laurent", "Mercier", "Dupont", "Lefèvre", "Girard", "Benoit"]
+  },
+  IT: {
+    code: "IT", name: "Itália",
+    first: ["Lorenzo", "Matteo", "Marco", "Alessandro", "Davide", "Federico"],
+    last: ["Conti", "Rossi", "Esposito", "Romano", "Bianchi", "Moretti"]
+  },
+  NG: {
+    code: "NG", name: "Nigéria",
+    first: ["Chinedu", "Emeka", "Tunde", "Samuel", "Victor", "Kelechi"],
+    last: ["Okafor", "Adeyemi", "Balogun", "Iwobi", "Ndidi", "Chukwu"]
+  },
+  JP: {
+    code: "JP", name: "Japão",
+    first: ["Haruto", "Ren", "Daiki", "Takumi", "Yuto", "Kaito"],
+    last: ["Tanaka", "Sato", "Nakamura", "Kobayashi", "Kubo", "Endo"]
+  },
+  MX: {
+    code: "MX", name: "México",
+    first: ["Diego", "Santiago", "Emilio", "Hirving", "Raúl", "Carlos"],
+    last: ["Hernández", "Jiménez", "Lozano", "Guardado", "Vega", "Pineda"]
+  }
+};
+
+function renderFlagSVG(code = "BR") {
+  const nat = NATIONALITIES_CATALOG[code] || NATIONALITIES_CATALOG.BR;
+  const c = nat.code;
+  let inner = "";
+  switch (c) {
+    case "BR":
+      inner = `<rect width="18" height="12" fill="#009c3b"/><polygon points="9,1.5 16.2,6 9,10.5 1.8,6" fill="#ffdf00"/><circle cx="9" cy="6" r="2.6" fill="#002776"/>`;
+      break;
+    case "AR":
+      inner = `<rect width="18" height="12" fill="#75aadb"/><rect y="4" width="18" height="4" fill="#ffffff"/><circle cx="9" cy="6" r="1.4" fill="#f6b40e"/>`;
+      break;
+    case "UY":
+      inner = `<rect width="18" height="12" fill="#ffffff"/><rect y="2" width="18" height="1.6" fill="#0038a8"/><rect y="5.2" width="18" height="1.6" fill="#0038a8"/><rect y="8.4" width="18" height="1.6" fill="#0038a8"/><rect width="7" height="6" fill="#ffffff"/><circle cx="3.5" cy="3" r="1.6" fill="#fcd116"/>`;
+      break;
+    case "CO":
+      inner = `<rect width="18" height="6" fill="#fcd116"/><rect y="6" width="18" height="3" fill="#003893"/><rect y="9" width="18" height="3" fill="#ce1126"/>`;
+      break;
+    case "CL":
+      inner = `<rect width="18" height="6" fill="#ffffff"/><rect y="6" width="18" height="6" fill="#d52b1e"/><rect width="6" height="6" fill="#0039a6"/><circle cx="3" cy="3" r="1.1" fill="#ffffff"/>`;
+      break;
+    case "PY":
+      inner = `<rect width="18" height="4" fill="#d52b1e"/><rect y="4" width="18" height="4" fill="#ffffff"/><rect y="8" width="18" height="4" fill="#0038a8"/><circle cx="9" cy="6" r="1.1" fill="#facc15"/>`;
+      break;
+    case "PT":
+      inner = `<rect width="7" height="12" fill="#006600"/><rect x="7" width="11" height="12" fill="#ff0000"/><circle cx="7" cy="6" r="2.2" fill="#ffcc00"/>`;
+      break;
+    case "ES":
+      inner = `<rect width="18" height="3" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/><rect y="9" width="18" height="3" fill="#aa151b"/>`;
+      break;
+    case "FR":
+      inner = `<rect width="6" height="12" fill="#0055a4"/><rect x="6" width="6" height="12" fill="#ffffff"/><rect x="12" width="6" height="12" fill="#ef4135"/>`;
+      break;
+    case "IT":
+      inner = `<rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#ffffff"/><rect x="12" width="6" height="12" fill="#ce2b37"/>`;
+      break;
+    case "NG":
+      inner = `<rect width="6" height="12" fill="#008751"/><rect x="6" width="6" height="12" fill="#ffffff"/><rect x="12" width="6" height="12" fill="#008751"/>`;
+      break;
+    case "JP":
+      inner = `<rect width="18" height="12" fill="#ffffff"/><circle cx="9" cy="6" r="3.2" fill="#bc002d"/>`;
+      break;
+    case "MX":
+      inner = `<rect width="6" height="12" fill="#006847"/><rect x="6" width="6" height="12" fill="#ffffff"/><rect x="12" width="6" height="12" fill="#ce1126"/><circle cx="9" cy="6" r="1.1" fill="#8b5a2b"/>`;
+      break;
+    default:
+      inner = `<rect width="18" height="12" fill="#009c3b"/>`;
+  }
+  return `<svg viewBox="0 0 18 12" width="18" height="12" class="flag-svg" title="${nat.name}" aria-label="${nat.name}"><title>${nat.name}</title>${inner}</svg>`;
+}
+
 // ===================== CRIADOR DE ESCUDOS (SVG) =====================
 const CREST_OPTIONS = {
   shapes: [
@@ -353,35 +472,35 @@ const AI_CLUBS_TEMPLATE = [
   { id: "ai_7", name: "Comercial Esporte", short: "COM", color: "#475569", ovr: 62, style: "defensive", prestige: 58 }
 ];
 
-// Elenco inicial padronizado (16 jogadores com funções específicas, média ~67 OVR)
+// Elenco inicial padronizado (16 jogadores com funções e nacionalidades, média ~67 OVR)
 const INITIAL_SQUAD_TEMPLATE = [
-  { name: "Rafael Mendes", pos: "GOL", role: "GOL", age: 27, ovr: 69, pot: 71, salary: 17000, value: 260000, starter: true },
-  { name: "Tiago Costa", pos: "GOL", role: "GOL", age: 21, ovr: 62, pot: 71, salary: 8500, value: 130000, starter: false },
+  { name: "Rafael Mendes", nat: "BR", pos: "GOL", role: "GOL", age: 27, ovr: 69, pot: 71, salary: 17000, value: 260000, starter: true },
+  { name: "Tiago Costa", nat: "BR", pos: "GOL", role: "GOL", age: 21, ovr: 62, pot: 71, salary: 8500, value: 130000, starter: false },
 
-  { name: "Bruno Rocha", pos: "DEF", role: "ZAG", age: 28, ovr: 69, pot: 70, salary: 18000, value: 250000, starter: true },
-  { name: "Lucas Ferreira", pos: "DEF", role: "ZAG", age: 24, ovr: 68, pot: 74, salary: 16000, value: 280000, starter: true },
-  { name: "Diego Martins", pos: "DEF", role: "LAT", age: 26, ovr: 67, pot: 70, salary: 15000, value: 230000, starter: true },
-  { name: "Caio Nogueira", pos: "DEF", role: "LAT", age: 22, ovr: 65, pot: 73, salary: 11500, value: 210000, starter: true },
-  { name: "Renan Alves", pos: "DEF", role: "ZAG", age: 29, ovr: 64, pot: 65, salary: 10500, value: 140000, starter: false },
+  { name: "Bruno Rocha", nat: "BR", pos: "DEF", role: "ZAG", age: 28, ovr: 69, pot: 70, salary: 18000, value: 250000, starter: true },
+  { name: "Agustín Cabrera", nat: "UY", pos: "DEF", role: "ZAG", age: 24, ovr: 68, pot: 74, salary: 16000, value: 280000, starter: true },
+  { name: "Diego Martins", nat: "BR", pos: "DEF", role: "LAT", age: 26, ovr: 67, pot: 70, salary: 15000, value: 230000, starter: true },
+  { name: "Caio Nogueira", nat: "BR", pos: "DEF", role: "LAT", age: 22, ovr: 65, pot: 73, salary: 11500, value: 210000, starter: true },
+  { name: "Renan Alves", nat: "BR", pos: "DEF", role: "ZAG", age: 29, ovr: 64, pot: 65, salary: 10500, value: 140000, starter: false },
 
-  { name: "Matheus Lima", pos: "MEI", role: "MEI-A", age: 25, ovr: 70, pot: 75, salary: 21000, value: 340000, starter: true },
-  { name: "Gabriel Souza", pos: "MEI", role: "MC", age: 23, ovr: 68, pot: 76, salary: 17000, value: 310000, starter: true },
-  { name: "Igor Teixeira", pos: "MEI", role: "VOL", age: 27, ovr: 67, pot: 69, salary: 15000, value: 240000, starter: true },
-  { name: "Henrique Dias", pos: "MEI", role: "VOL", age: 20, ovr: 63, pot: 75, salary: 9500, value: 190000, starter: true },
-  { name: "Pedro Castro", pos: "MEI", role: "MC", age: 26, ovr: 63, pot: 66, salary: 10500, value: 150000, starter: false },
+  { name: "Facundo Morales", nat: "AR", pos: "MEI", role: "MEI-A", age: 25, ovr: 70, pot: 75, salary: 21000, value: 340000, starter: true },
+  { name: "Gabriel Souza", nat: "BR", pos: "MEI", role: "MC", age: 23, ovr: 68, pot: 76, salary: 17000, value: 310000, starter: true },
+  { name: "Igor Teixeira", nat: "BR", pos: "MEI", role: "VOL", age: 27, ovr: 67, pot: 69, salary: 15000, value: 240000, starter: true },
+  { name: "Henrique Dias", nat: "BR", pos: "MEI", role: "VOL", age: 20, ovr: 63, pot: 75, salary: 9500, value: 190000, starter: true },
+  { name: "Pedro Castro", nat: "BR", pos: "MEI", role: "MC", age: 26, ovr: 63, pot: 66, salary: 10500, value: 150000, starter: false },
 
-  { name: "Felipe Moura", pos: "ATA", role: "CA", age: 24, ovr: 70, pot: 76, salary: 22500, value: 380000, starter: true },
-  { name: "Vitor Hugo", pos: "ATA", role: "PON", age: 22, ovr: 67, pot: 75, salary: 16000, value: 290000, starter: true },
-  { name: "André Sales", pos: "ATA", role: "CA", age: 28, ovr: 65, pot: 66, salary: 13000, value: 180000, starter: false },
-  { name: "Cauã Ribeiro", pos: "ATA", role: "PON", age: 19, ovr: 61, pot: 76, salary: 8000, value: 170000, starter: false }
+  { name: "Felipe Moura", nat: "BR", pos: "ATA", role: "CA", age: 24, ovr: 70, pot: 76, salary: 22500, value: 380000, starter: true },
+  { name: "Sebastián Zapata", nat: "CO", pos: "ATA", role: "PON", age: 22, ovr: 67, pot: 75, salary: 16000, value: 290000, starter: true },
+  { name: "André Sales", nat: "BR", pos: "ATA", role: "CA", age: 28, ovr: 65, pot: 66, salary: 13000, value: 180000, starter: false },
+  { name: "Cauã Ribeiro", nat: "BR", pos: "ATA", role: "PON", age: 19, ovr: 61, pot: 76, salary: 8000, value: 170000, starter: false }
 ];
 
 // 4 jogadores extras para o Modo Carreira começar com elenco mais fundo (20 jogadores)
 const CAREER_EXTRA_SQUAD_TEMPLATE = [
-  { name: "Mateus Braga", pos: "DEF", role: "LAT", age: 21, ovr: 63, pot: 73, salary: 9500, value: 160000, starter: false },
-  { name: "Daniel Pires", pos: "DEF", role: "ZAG", age: 23, ovr: 62, pot: 70, salary: 9000, value: 150000, starter: false },
-  { name: "Guilherme Prado", pos: "MEI", role: "MEI-A", age: 20, ovr: 63, pot: 75, salary: 9500, value: 175000, starter: false },
-  { name: "Lukas Peixoto", pos: "ATA", role: "PON", age: 21, ovr: 62, pot: 74, salary: 9000, value: 165000, starter: false }
+  { name: "Mateus Braga", nat: "BR", pos: "DEF", role: "LAT", age: 21, ovr: 63, pot: 73, salary: 9500, value: 160000, starter: false },
+  { name: "Óscar Ayala", nat: "PY", pos: "DEF", role: "ZAG", age: 23, ovr: 62, pot: 70, salary: 9000, value: 150000, starter: false },
+  { name: "Guilherme Prado", nat: "BR", pos: "MEI", role: "MEI-A", age: 20, ovr: 63, pot: 75, salary: 9500, value: 175000, starter: false },
+  { name: "Diogo Almeida", nat: "PT", pos: "ATA", role: "PON", age: 21, ovr: 62, pot: 74, salary: 9000, value: 165000, starter: false }
 ];
 
 const FIRST_NAMES = [

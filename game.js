@@ -378,6 +378,7 @@ function loadState() {
       if (Array.isArray(parsed.squad)) {
         parsed.squad.forEach((p, i) => {
           if (!p.role) p.role = defaultRoleForPos(p.pos, i);
+          if (!p.nat) p.nat = "BR";
           if (typeof p.goals !== "number") p.goals = 0;
           if (typeof p.injuredRounds !== "number") p.injuredRounds = 0;
         });
@@ -393,6 +394,7 @@ function loadState() {
       if (Array.isArray(parsed.market)) {
         parsed.market.forEach((p, i) => {
           if (!p.role) p.role = defaultRoleForPos(p.pos, i);
+          if (!p.nat) p.nat = "BR";
         });
       }
       return parsed;
@@ -413,9 +415,20 @@ function getPlayerRole(p) {
 }
 
 // ===================== GERAÇÃO DE JOGADORES (MERCADO & BASE) =====================
+function pickPlayerNationality(isYouth) {
+  const foreignMarket = ["AR", "AR", "UY", "UY", "CO", "CO", "CL", "PY", "PT", "ES", "FR", "IT", "NG", "JP", "MX"];
+  const southAmYouth = ["AR", "UY", "CO", "PY"];
+  if (isYouth) {
+    return nextRand() < 0.22 ? southAmYouth[randInt(0, southAmYouth.length - 1)] : "BR";
+  }
+  return nextRand() < 0.52 ? foreignMarket[randInt(0, foreignMarket.length - 1)] : "BR";
+}
+
 function makePlayer(pos, minOvr, maxOvr, minAge, maxAge, isYouth = false) {
-  const first = FIRST_NAMES[randInt(0, FIRST_NAMES.length - 1)];
-  const last = LAST_NAMES[randInt(0, LAST_NAMES.length - 1)];
+  const nat = pickPlayerNationality(isYouth);
+  const natInfo = NATIONALITIES_CATALOG[nat] || NATIONALITIES_CATALOG.BR;
+  const first = natInfo.first[randInt(0, natInfo.first.length - 1)];
+  const last = natInfo.last[randInt(0, natInfo.last.length - 1)];
   const roleList = ROLE_OPTIONS_BY_POS[pos] || [pos];
   const role = roleList[randInt(0, roleList.length - 1)];
   const ovr = randInt(minOvr, maxOvr);
@@ -435,6 +448,7 @@ function makePlayer(pos, minOvr, maxOvr, minAge, maxAge, isYouth = false) {
   return {
     id: `p_${state.nextPlayerId++}`,
     name: `${first} ${last}`,
+    nat,
     pos,
     role,
     age,
@@ -2463,7 +2477,7 @@ function renderDashboard() {
   const topScorer = getTopScorer();
   const scorerEl = document.getElementById("dash-top-scorer");
   if (topScorer) {
-    scorerEl.textContent = `🥇 Artilheiro do Clube: ${topScorer.name} — ${topScorer.goals} gol(s)`;
+    scorerEl.innerHTML = `🥇 Artilheiro: ${renderFlagSVG(topScorer.nat)} <strong>${topScorer.name}</strong> — ${topScorer.goals} gol(s)`;
     scorerEl.classList.remove("hidden");
   } else {
     scorerEl.classList.add("hidden");
@@ -2546,7 +2560,7 @@ function renderSquad() {
             <strong>OVR ${p.ovr}</strong>
             <span class="energy-pill ${injured ? "energy-low" : eClass}">${injured ? "🏥 DM" : `${p.energy}%`}</span>
           </div>
-          <div class="bench-chip-name">${p.name}</div>
+          <div class="bench-chip-name"><span class="player-name-cell">${renderFlagSVG(p.nat)}<span>${p.name}</span></span></div>
         </div>
       `;
     }).join("");
@@ -2590,7 +2604,7 @@ function renderSquad() {
           <input type="checkbox" ${p.starter ? "checked" : ""} ${disableCheck ? `disabled title="${injured ? "Jogador lesionado (1 rod.)" : "Limite de 11 titulares atingido. Desmarque um titular primeiro."}"` : ""} onchange="toggleStarter('${p.id}')" />
         </td>
         <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
-        <td><strong>${p.name}</strong> ${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""} ${injured ? '<span class="badge badge-danger">🏥 DM</span>' : ""}</td>
+        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<strong>${p.name}</strong>${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}${injured ? '<span class="badge badge-danger">🏥 DM</span>' : ""}</span></td>
         <td>${p.age}</td>
         <td><span class="ovr-pill">${p.ovr}</span></td>
         <td><span class="energy-pill ${energyClass}">${p.energy}%</span></td>
@@ -2682,7 +2696,7 @@ function renderMarketAndYouth() {
       return `
       <tr>
         <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
-        <td><strong>${p.name}</strong></td>
+        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<strong>${p.name}</strong></span></td>
         <td>${p.age}</td>
         <td><span class="ovr-pill">${p.ovr}</span></td>
         <td><span class="badge badge-info">${p.pot}</span></td>
@@ -2708,8 +2722,8 @@ function renderMarketAndYouth() {
     youthPanel.innerHTML = `
       <div class="youth-card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <strong>${y.name}</strong>
-          <span class="pos-tag pos-${y.pos}">${y.pos}</span>
+          <span class="player-name-cell">${renderFlagSVG(y.nat)}<strong>${y.name}</strong></span>
+          <span class="pos-tag pos-${y.pos}">${getPlayerRole(y)}</span>
         </div>
         <div class="line-item"><span>Idade</span><strong>${y.age} anos</strong></div>
         <div class="line-item"><span>Força / Potencial</span><strong>OVR ${y.ovr} / POT ${y.pot}</strong></div>
