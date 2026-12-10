@@ -287,6 +287,40 @@ body {
 
 .challenge-info-box li { margin-bottom: 4px; }
 
+.mode-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.checkbox-toggle {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  margin-bottom: 2px !important;
+  color: #f1f5f9 !important;
+}
+
+.checkbox-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.btn-play.lib-mode {
+  background: linear-gradient(135deg, #2563eb, #38bdf8);
+  color: #ffffff;
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
+}
+.btn-play.lib-mode:hover:not(:disabled) {
+  background: linear-gradient(135deg, #3b82f6, #7dd3fc);
+}
+
+.data-table tr.zone-promote td:first-child { border-left: 4px solid #10b981; }
+.data-table tr.zone-relegate td:first-child { border-left: 4px solid #ef4444; }
+
 .setup-actions {
   display: flex;
   flex-direction: column;

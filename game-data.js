@@ -236,6 +236,109 @@ function generateRandomCrest(rngFn, forcedPrimary = null) {
   };
 }
 
+const DIVISIONS_CATALOG = [
+  {
+    id: "D",
+    name: "Série D",
+    badge: "4ª Divisão",
+    initialCash: 750000,
+    initialMembers: 700,
+    ovrOffset: -7,
+    tvScale: 0.65,
+    promotionPrize: 350000,
+    promoteSlots: 2,
+    relegateSlots: 0,
+    clubs: [
+      { id: "ai_1", name: "Esporte Sertão", short: "SER", color: "#d97706", ovr: 64, style: "offensive", prestige: 56 },
+      { id: "ai_2", name: "Operário Vale", short: "OPV", color: "#2563eb", ovr: 63, style: "balanced", prestige: 54 },
+      { id: "ai_3", name: "Grêmio Planalto", short: "GPL", color: "#15803d", ovr: 61, style: "balanced", prestige: 52 },
+      { id: "ai_4", name: "Atlético Interior", short: "ATI", color: "#dc2626", ovr: 60, style: "offensive", prestige: 50 },
+      { id: "ai_5", name: "Bandeirante FC", short: "BAN", color: "#7c3aed", ovr: 59, style: "defensive", prestige: 48 },
+      { id: "ai_6", name: "Vila Nova Sul", short: "VNS", color: "#0891b2", ovr: 58, style: "balanced", prestige: 46 },
+      { id: "ai_7", name: "Real Varzeano", short: "RVA", color: "#475569", ovr: 56, style: "defensive", prestige: 44 }
+    ]
+  },
+  {
+    id: "C",
+    name: "Série C",
+    badge: "3ª Divisão",
+    initialCash: 950000,
+    initialMembers: 1000,
+    ovrOffset: -3,
+    tvScale: 0.82,
+    promotionPrize: 550000,
+    promoteSlots: 2,
+    relegateSlots: 2,
+    clubs: [
+      { id: "ai_1", name: "Nacional Cerrado", short: "NAC", color: "#15803d", ovr: 69, style: "balanced", prestige: 66 },
+      { id: "ai_2", name: "Portuguesa Forte", short: "POR", color: "#dc2626", ovr: 67, style: "offensive", prestige: 64 },
+      { id: "ai_3", name: "Guarani do Norte", short: "GUA", color: "#0891b2", ovr: 66, style: "balanced", prestige: 62 },
+      { id: "ai_4", name: "Desportiva Leste", short: "DES", color: "#d97706", ovr: 65, style: "defensive", prestige: 60 },
+      { id: "ai_5", name: "Caxias Metrópole", short: "CAX", color: "#7c3aed", ovr: 64, style: "balanced", prestige: 58 },
+      { id: "ai_6", name: "Tupi Esporte", short: "TUP", color: "#2563eb", ovr: 62, style: "offensive", prestige: 56 },
+      { id: "ai_7", name: "Ponte Verde", short: "PVE", color: "#475569", ovr: 61, style: "defensive", prestige: 54 }
+    ]
+  },
+  {
+    id: "B",
+    name: "Série B",
+    badge: "2ª Divisão",
+    initialCash: 1100000,
+    initialMembers: 1300,
+    ovrOffset: 0,
+    tvScale: 1.0,
+    promotionPrize: 850000,
+    promoteSlots: 2,
+    relegateSlots: 2,
+    clubs: [
+      { id: "ai_1", name: "Imperial FC", short: "IMP", color: "#dc2626", ovr: 74, style: "offensive", prestige: 82 },
+      { id: "ai_2", name: "Atlético Metropolitano", short: "ATM", color: "#2563eb", ovr: 72, style: "balanced", prestige: 78 },
+      { id: "ai_3", name: "Real Serra", short: "RSE", color: "#7c3aed", ovr: 70, style: "balanced", prestige: 74 },
+      { id: "ai_4", name: "União Litoral", short: "UNL", color: "#0891b2", ovr: 68, style: "offensive", prestige: 70 },
+      { id: "ai_5", name: "Ferroviária Sul", short: "FES", color: "#d97706", ovr: 66, style: "defensive", prestige: 66 },
+      { id: "ai_6", name: "Juventude Verde", short: "JUV", color: "#15803d", ovr: 65, style: "balanced", prestige: 62 },
+      { id: "ai_7", name: "Comercial Esporte", short: "COM", color: "#475569", ovr: 63, style: "defensive", prestige: 58 }
+    ]
+  },
+  {
+    id: "A",
+    name: "Série A",
+    badge: "Elite Nacional",
+    initialCash: 1400000,
+    initialMembers: 1800,
+    ovrOffset: 3,
+    tvScale: 1.35,
+    promotionPrize: 1200000,
+    promoteSlots: 0,
+    relegateSlots: 2,
+    clubs: [
+      { id: "ai_1", name: "Flamengo Imperial", short: "FLI", color: "#dc2626", ovr: 79, style: "offensive", prestige: 94 },
+      { id: "ai_2", name: "Palmeiral Paulista", short: "PAL", color: "#15803d", ovr: 78, style: "balanced", prestige: 92 },
+      { id: "ai_3", name: "Cruzeiro Celeste", short: "CRU", color: "#2563eb", ovr: 76, style: "balanced", prestige: 88 },
+      { id: "ai_4", name: "Atlético Mineiro Sul", short: "AMS", color: "#0f172a", ovr: 75, style: "offensive", prestige: 86 },
+      { id: "ai_5", name: "Tricolor Gaúcho", short: "TRG", color: "#0891b2", ovr: 73, style: "balanced", prestige: 84 },
+      { id: "ai_6", name: "Botafogo Estrela", short: "BOT", color: "#475569", ovr: 72, style: "offensive", prestige: 80 },
+      { id: "ai_7", name: "Bahia Tricolor", short: "BAH", color: "#7c3aed", ovr: 70, style: "defensive", prestige: 76 }
+    ]
+  }
+];
+
+const LIBERTADORES_CLUBS = [
+  { id: "lib_1", name: "Boca del Plata (ARG)", short: "BDP", color: "#1d4ed8", ovr: 81, style: "offensive", prestige: 96 },
+  { id: "lib_2", name: "River Andino (ARG)", short: "RVA", color: "#dc2626", ovr: 82, style: "offensive", prestige: 97 },
+  { id: "lib_3", name: "Peñarol Celeste (URU)", short: "PEN", color: "#d97706", ovr: 78, style: "defensive", prestige: 90 },
+  { id: "lib_4", name: "Nacional do Sul (URU)", short: "NAC", color: "#2563eb", ovr: 77, style: "balanced", prestige: 88 },
+  { id: "lib_5", name: "Atlético Bogotá (COL)", short: "ATB", color: "#15803d", ovr: 76, style: "offensive", prestige: 86 },
+  { id: "lib_6", name: "Colo Cordilheira (CHI)", short: "COL", color: "#0f172a", ovr: 75, style: "balanced", prestige: 84 },
+  { id: "lib_7", name: "Olimpia Guaraní (PAR)", short: "OLI", color: "#475569", ovr: 76, style: "defensive", prestige: 85 }
+];
+
+const LIBERTADORES_SCHEDULE = [
+  { stageIndex: 0, afterRound: 5, name: "Quartas da Libertadores", prizeWin: 450000, prizeParticipation: 120000 },
+  { stageIndex: 1, afterRound: 9, name: "Semifinal da Libertadores", prizeWin: 750000, prizeParticipation: 200000 },
+  { stageIndex: 2, afterRound: 13, name: "Final da Libertadores", prizeWin: 1500000, prizeParticipation: 350000 }
+];
+
 const AI_CLUBS_TEMPLATE = [
   { id: "ai_1", name: "Imperial FC", short: "IMP", color: "#dc2626", ovr: 74, style: "offensive", prestige: 88 },
   { id: "ai_2", name: "Atlético Metropolitano", short: "ATM", color: "#2563eb", ovr: 72, style: "balanced", prestige: 82 },

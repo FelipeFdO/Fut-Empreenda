@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -82,9 +82,31 @@
           </div>
 
           <div class="form-group">
-            <label for="class-seed">Código da Turma (Mesmo Cenário)</label>
-            <input type="text" id="class-seed" value="TURMA-2026" maxlength="20" required />
-            <small class="hint">Todos com o mesmo código recebem o mesmo elenco, mercado e adversários.</small>
+            <label>Modo de Jogo</label>
+            <div class="mode-picker" id="game-mode-picker">
+              <button type="button" class="choice-card active" data-mode="challenge">
+                <strong>🏆 Modo Desafio em Turma</strong>
+                <span>1 temporada (14 rodadas) padronizada para competir pelo maior Score da aula.</span>
+              </button>
+              <button type="button" class="choice-card" data-mode="career">
+                <strong>🚀 Modo Carreira (Série D → A)</strong>
+                <span>Comece na Série D, conquiste acessos até a Série A e dispute a 🌎 Libertadores!</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="class-seed">Código da Turma (Mesmo Cenário)</label>
+              <input type="text" id="class-seed" value="TURMA-2026" maxlength="20" required />
+            </div>
+            <div class="form-group" style="display:flex;flex-direction:column;justify-content:center;">
+              <label class="checkbox-toggle">
+                <input type="checkbox" id="use-class-opponents" />
+                <span>🤝 Enfrentar times criados pela turma</span>
+              </label>
+              <small class="hint">Usa os clubes e escudos desenhados pelos colegas na planilha do professor!</small>
+            </div>
           </div>
 
           <div class="challenge-info-box">
@@ -119,6 +141,7 @@
         <div>
           <div class="club-title-row">
             <h1 id="hud-club-name">Clube Gestor FC</h1>
+            <span class="seed-pill" id="hud-division">Série A</span>
             <span class="seed-pill" id="hud-seed">TURMA-2026</span>
           </div>
           <div class="club-meta">
@@ -524,8 +547,11 @@
         <div class="grid-2-1">
           <div class="card">
             <div class="card-header">
-              <h2>🏆 Classificação — Série A Regional</h2>
-              <span class="badge badge-neutral">14 Rodadas</span>
+              <div>
+                <h2 id="league-division-title">🏆 Classificação — Série A Regional</h2>
+                <small class="muted" id="league-zone-hint">14 rodadas (turno e returno)</small>
+              </div>
+              <span class="badge badge-neutral" id="league-season-badge">14 Rodadas</span>
             </div>
             <div class="table-wrap">
               <table class="data-table" id="standings-table">
@@ -565,6 +591,17 @@
             <span class="badge badge-warning" id="cup-status-badge">Aguardando Quartas (após R4)</span>
           </div>
           <div id="cup-bracket" class="cup-bracket"></div>
+        </div>
+
+        <div class="card mt-16 hidden" id="libertadores-card">
+          <div class="card-header">
+            <div>
+              <h2>🌎 Copa Libertadores — Torneio Internacional</h2>
+              <small class="muted">Confrontos internacionais contra gigantes sul-americanos! Disputada após as rodadas 5 (Quartas), 9 (Semifinal) e 13 (Final).</small>
+            </div>
+            <span class="badge badge-info" id="lib-status-badge">Classificado</span>
+          </div>
+          <div id="lib-bracket" class="cup-bracket"></div>
         </div>
       </div>
     </main>
@@ -633,7 +670,8 @@
       <div class="modal-body" id="end-modal-body"></div>
       <div class="modal-footer">
         <button id="btn-copy-report" class="btn btn-secondary">📋 Copiar Resumo para o Professor</button>
-        <button id="btn-new-season" class="btn btn-primary">🔄 Novo Desafio</button>
+        <button id="btn-next-season" class="btn btn-primary hidden">🚀 Próxima Temporada ➔</button>
+        <button id="btn-new-season" class="btn btn-ghost">🔄 Novo Desafio</button>
       </div>
     </div>
   </div>
@@ -790,7 +828,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=8"></script>
-  <script src="game.js?v=8"></script>
+  <script src="game-data.js?v=9"></script>
+  <script src="game.js?v=9"></script>
 </body>
 </html>
