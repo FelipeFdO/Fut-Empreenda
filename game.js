@@ -3007,7 +3007,40 @@ function renderLeague() {
   }).join("");
 
   const schedEl = document.getElementById("schedule-list");
-  schedEl.innerHTML = state.schedule.map((roundMatches, idx) => {
+  const pendingCup = getPendingCupInfo();
+  const pendingLib = getPendingLibInfo();
+  const timelineHtml = [];
+
+  function renderKnockoutScheduleRow(tournament, stageMeta, roundMatches, isPending, cssCls, emoji) {
+    if (!roundMatches) return "";
+    const km = roundMatches.find(x => x.home === "player" || x.away === "player");
+    if (!km) return "";
+    const isHome = km.home === "player";
+    const oppId = isHome ? km.away : km.home;
+    const opp = oppId ? getClubById(oppId) : null;
+    let rightHtml = `<span class="muted">${isHome ? "Casa" : "Fora"}</span>`;
+    if (km.played) {
+      const pg = isHome ? km.homeGoals : km.awayGoals;
+      const og = isHome ? km.awayGoals : km.homeGoals;
+      const won = km.winner === "player";
+      const cls = won ? "result-win" : "result-loss";
+      const penTxt = km.penalties
+        ? ` (${isHome ? km.penalties.home : km.penalties.away}x${isHome ? km.penalties.away : km.penalties.home} pên.)`
+        : "";
+      rightHtml = `<span class="${cls}">${pg} x ${og}${penTxt}</span>`;
+    }
+    return `
+      <div class="schedule-item ${cssCls} ${isPending ? "current" : ""}">
+        <span class="schedule-club">
+          <strong>${emoji} ${stageMeta.name}</strong> &bull; ${isHome ? "🏟️" : "✈️"}
+          ${opp ? `${renderCrestSVG(opp.crest, opp.short, 22)}<span>${opp.name}</span>` : `<span class="muted">A definir</span>`}
+        </span>
+        ${rightHtml}
+      </div>
+    `;
+  }
+
+  state.schedule.forEach((roundMatches, idx) => {
     const m = roundMatches.find(x => x.home === "player" || x.away === "player");
     const isHome = m.home === "player";
     const opp = getClubById(isHome ? m.away : m.home);
@@ -3019,8 +3052,9 @@ function renderLeague() {
       const cls = pg > og ? "result-win" : pg === og ? "result-draw" : "result-loss";
       rightHtml = `<span class="${cls}">${pg} x ${og}</span>`;
     }
-    return `
-      <div class="schedule-item ${rNum === state.round ? "current" : ""}">
+    const isCurrentLeague = rNum === state.round && !pendingCup && !pendingLib;
+    timelineHtml.push(`
+      <div class="schedule-item ${isCurrentLeague ? "current" : ""}">
         <span class="schedule-club">
           <strong>R${rNum}</strong> &bull; ${isHome ? "🏟️" : "✈️"}
           ${renderCrestSVG(opp.crest, opp.short, 22)}
@@ -3028,8 +3062,44 @@ function renderLeague() {
         </span>
         ${rightHtml}
       </div>
-    `;
-  }).join("");
+    `);
+
+    // Intercala Copa do Brasil (após R4, R8, R12)
+    if (state.cup) {
+      const cupMeta = GAME_CONFIG.CUP_SCHEDULE.find(s => s.afterRound === rNum);
+      if (cupMeta) {
+        const isPendingThis = pendingCup && pendingCup.stageIdx === cupMeta.stageIndex;
+        const row = renderKnockoutScheduleRow(
+          "cup",
+          cupMeta,
+          state.cup.rounds[cupMeta.stageIndex],
+          isPendingThis,
+          "cup-item",
+          "🇧🇷"
+        );
+        if (row) timelineHtml.push(row);
+      }
+    }
+
+    // Intercala Libertadores (após R5, R9, R13)
+    if (state.libertadores) {
+      const libMeta = LIBERTADORES_SCHEDULE.find(s => s.afterRound === rNum);
+      if (libMeta) {
+        const isPendingThis = pendingLib && pendingLib.stageIdx === libMeta.stageIndex;
+        const row = renderKnockoutScheduleRow(
+          "lib",
+          libMeta,
+          state.libertadores.rounds[libMeta.stageIndex],
+          isPendingThis,
+          "lib-item",
+          "🌎"
+        );
+        if (row) timelineHtml.push(row);
+      }
+    }
+  });
+
+  schedEl.innerHTML = timelineHtml.join("");
 
   renderCupBracket();
   renderLibertadoresBracket();

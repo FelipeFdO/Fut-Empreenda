@@ -1500,6 +1500,14 @@ input[type="range"] {
 }
 
 .schedule-item.current { border: 1px solid var(--primary); }
+.schedule-item.cup-item {
+  border-left: 3px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.08);
+}
+.schedule-item.lib-item {
+  border-left: 3px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.09);
+}
 .result-win { color: #34d399; font-weight: 800; }
 .result-draw { color: #fbbf24; font-weight: 800; }
 .result-loss { color: #f87171; font-weight: 800; }
