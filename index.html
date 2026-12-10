@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body>
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -620,26 +620,32 @@
           <div class="card-header">
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h2>📈 Artilharia &amp; Jogadores da Liga</h2>
+                <h2>📈 Artilharia, Clubes &amp; Craques Mundiais</h2>
                 <span class="badge badge-success" id="stats-window-badge">🟢 Janela ABERTA</span>
               </div>
-              <small class="muted">Acompanhe os artilheiros do campeonato e negocie diretamente com clubes rivais durante a Janela de Transferências (+25% ágio de rivalidade).</small>
+              <small class="muted">Alterne entre a sua Liga atual ou explore <strong>todos os clubes do jogo e estrelas mundiais</strong> (Neymar, Messi, CR7, Vini Jr, Mbappé...).</small>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <select id="stats-club-filter" class="select-input"></select>
-              <select id="stats-pos-filter" class="select-input">
-                <option value="ALL">Todas Posições</option>
-                <option value="GOL">GOL</option>
-                <option value="DEF">DEF (ZAG/LAT)</option>
-                <option value="MEI">MEI (VOL/MC/MEI-A)</option>
-                <option value="ATA">ATA (PON/CA)</option>
-              </select>
-              <select id="stats-sort-filter" class="select-input">
-                <option value="goals">Ordenar: ⚽ Gols (Artilharia)</option>
-                <option value="ovr">Ordenar: ⭐ Força (OVR)</option>
-                <option value="value">Ordenar: 💰 Valor</option>
-              </select>
+            <div class="filter-pills" id="stats-scope-pills">
+              <button type="button" class="pill active" data-scope="league">🏆 Minha Liga</button>
+              <button type="button" class="pill" data-scope="world">🌍 Todos os Clubes &amp; Mundo</button>
             </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+            <input type="text" id="stats-search-input" class="select-input" placeholder="🔍 Buscar jogador ou clube (ex: Neymar, Messi, CR7...)" style="flex:1;min-width:220px;" />
+            <select id="stats-club-filter" class="select-input"></select>
+            <select id="stats-pos-filter" class="select-input">
+              <option value="ALL">Todas Posições</option>
+              <option value="GOL">GOL</option>
+              <option value="DEF">DEF (ZAG/LAT)</option>
+              <option value="MEI">MEI (VOL/MC/MEI-A)</option>
+              <option value="ATA">ATA (PON/CA)</option>
+            </select>
+            <select id="stats-sort-filter" class="select-input">
+              <option value="goals">Ordenar: ⚽ Gols (Artilharia)</option>
+              <option value="ovr">Ordenar: ⭐ Força (OVR)</option>
+              <option value="value">Ordenar: 💰 Valor</option>
+            </select>
           </div>
           <div class="table-wrap">
             <table class="data-table" id="stats-table">
@@ -886,7 +892,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=13"></script>
-  <script src="game.js?v=13"></script>
+  <script src="game-data.js?v=14"></script>
+  <script src="game.js?v=14"></script>
 </body>
 </html>

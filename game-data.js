@@ -597,6 +597,69 @@ const REAL_CLUB_STARS = {
   ]
 };
 
+// Clubes e Craques Internacionais (disponíveis no Guia Mundial para contratação galáctica!)
+const WORLD_SUPERSTARS_CLUBS = [
+  {
+    id: "world_miami", name: "Inter Miami (EUA)", short: "MIA", color: "#db2777",
+    crest: { shape: "circle", pattern: "solid", icon: "star", primary: "#db2777", secondary: "#0f172a", iconColor: "#ffffff" },
+    players: [
+      { id: "ws_messi", name: "Lionel Messi", nat: "AR", pos: "ATA", role: "PON", age: 37, ovr: 90, pot: 90, value: 4200000, salary: 165000 },
+      { id: "ws_suarez", name: "Luis Suárez", nat: "UY", pos: "ATA", role: "CA", age: 37, ovr: 84, pot: 84, value: 2100000, salary: 95000 }
+    ]
+  },
+  {
+    id: "world_nassr", name: "Al-Nassr (ARA)", short: "ALN", color: "#eab308",
+    crest: { shape: "classic", pattern: "half", icon: "crown", primary: "#eab308", secondary: "#1d4ed8", iconColor: "#ffffff" },
+    players: [
+      { id: "ws_cr7", name: "Cristiano Ronaldo", nat: "PT", pos: "ATA", role: "CA", age: 39, ovr: 89, pot: 89, value: 4000000, salary: 160000 },
+      { id: "ws_mane", name: "Sadio Mané", nat: "NG", pos: "ATA", role: "PON", age: 32, ovr: 83, pot: 83, value: 1950000, salary: 90000 }
+    ]
+  },
+  {
+    id: "world_real", name: "Real Madrid (ESP)", short: "RMA", color: "#e2e8f0",
+    crest: { shape: "classic", pattern: "diagonal", icon: "crown", primary: "#ffffff", secondary: "#1d4ed8", iconColor: "#eab308" },
+    players: [
+      { id: "ws_vini", name: "Vinícius Jr", nat: "BR", pos: "ATA", role: "PON", age: 24, ovr: 91, pot: 93, value: 4800000, salary: 175000 },
+      { id: "ws_mbappe", name: "Kylian Mbappé", nat: "FR", pos: "ATA", role: "CA", age: 26, ovr: 91, pot: 93, value: 4900000, salary: 180000 },
+      { id: "ws_endrick", name: "Endrick", nat: "BR", pos: "ATA", role: "CA", age: 18, ovr: 81, pot: 91, value: 2400000, salary: 85000 }
+    ]
+  },
+  {
+    id: "world_barca", name: "Barcelona (ESP)", short: "BAR", color: "#1d4ed8",
+    crest: { shape: "modern", pattern: "vstripes", icon: "ball", primary: "#1d4ed8", secondary: "#dc2626", iconColor: "#facc15" },
+    players: [
+      { id: "ws_yamal", name: "Lamine Yamal", nat: "ES", pos: "ATA", role: "PON", age: 18, ovr: 87, pot: 94, value: 4300000, salary: 140000 },
+      { id: "ws_raphinha", name: "Raphinha", nat: "BR", pos: "ATA", role: "PON", age: 28, ovr: 86, pot: 87, value: 3200000, salary: 120000 },
+      { id: "ws_pedri", name: "Pedri", nat: "ES", pos: "MEI", role: "MC", age: 22, ovr: 87, pot: 91, value: 3600000, salary: 125000 }
+    ]
+  },
+  {
+    id: "world_city", name: "Manchester City (ING)", short: "MCI", color: "#38bdf8",
+    crest: { shape: "circle", pattern: "solid", icon: "bolt", primary: "#38bdf8", secondary: "#ffffff", iconColor: "#0f172a" },
+    players: [
+      { id: "ws_haaland", name: "Erling Haaland", nat: "FR", pos: "ATA", role: "CA", age: 24, ovr: 91, pot: 93, value: 4800000, salary: 175000 },
+      { id: "ws_rodri", name: "Rodri", nat: "ES", pos: "MEI", role: "VOL", age: 28, ovr: 90, pot: 90, value: 4100000, salary: 150000 },
+      { id: "ws_ederson", name: "Ederson", nat: "BR", pos: "GOL", role: "GOL", age: 31, ovr: 87, pot: 87, value: 2800000, salary: 105000 }
+    ]
+  },
+  {
+    id: "world_liverpool", name: "Liverpool (ING)", short: "LIV", color: "#dc2626",
+    crest: { shape: "classic", pattern: "solid", icon: "flame", primary: "#dc2626", secondary: "#ffffff", iconColor: "#facc15" },
+    players: [
+      { id: "ws_alisson", name: "Alisson Becker", nat: "BR", pos: "GOL", role: "GOL", age: 32, ovr: 89, pot: 89, value: 3100000, salary: 115000 },
+      { id: "ws_mac", name: "Alexis Mac Allister", nat: "AR", pos: "MEI", role: "MC", age: 26, ovr: 86, pot: 88, value: 3100000, salary: 115000 }
+    ]
+  },
+  {
+    id: "world_psg", name: "PSG (FRA)", short: "PSG", color: "#0f172a",
+    crest: { shape: "circle", pattern: "vstripes", icon: "star", primary: "#1e3a8a", secondary: "#dc2626", iconColor: "#ffffff" },
+    players: [
+      { id: "ws_marquinhos", name: "Marquinhos", nat: "BR", pos: "DEF", role: "ZAG", age: 30, ovr: 87, pot: 87, value: 2900000, salary: 115000 },
+      { id: "ws_dembele", name: "Ousmane Dembélé", nat: "FR", pos: "ATA", role: "PON", age: 27, ovr: 86, pot: 87, value: 3200000, salary: 120000 }
+    ]
+  }
+];
+
 // Elenco inicial padronizado (16 jogadores com funções e nacionalidades, média ~67 OVR)
 const INITIAL_SQUAD_TEMPLATE = [
   { name: "Rafael Mendes", nat: "BR", pos: "GOL", role: "GOL", age: 27, ovr: 69, pot: 71, salary: 17000, value: 260000, starter: true },
@@ -816,7 +879,8 @@ const INFRA_CATALOG = {
     levels: [
       { level: 1, label: "Arena Municipal (8.000 lugares)", capacity: 8000, upkeep: 25000, cost: 0 },
       { level: 2, label: "Estádio Renovado (13.000 lugares)", capacity: 13000, upkeep: 42000, cost: 450000 },
-      { level: 3, label: "Arena Moderna (20.000 lugares)", capacity: 20000, upkeep: 68000, cost: 850000 }
+      { level: 3, label: "Arena Moderna (20.000 lugares)", capacity: 20000, upkeep: 68000, cost: 850000 },
+      { level: 4, label: "Arena Copa do Mundo (30.000 lugares)", capacity: 30000, upkeep: 115000, cost: 2100000 }
     ]
   },
   training: {
@@ -825,7 +889,8 @@ const INFRA_CATALOG = {
     levels: [
       { level: 1, label: "Campo Simples", bonusOvr: 0, growthBonus: 0, upkeep: 15000, cost: 0 },
       { level: 2, label: "CT Profissional", bonusOvr: 1.4, growthBonus: 0.2, upkeep: 30000, cost: 340000 },
-      { level: 3, label: "CT de Alta Performance", bonusOvr: 2.8, growthBonus: 0.4, upkeep: 50000, cost: 680000 }
+      { level: 3, label: "CT de Alta Performance", bonusOvr: 2.8, growthBonus: 0.4, upkeep: 50000, cost: 680000 },
+      { level: 4, label: "CT Padrão Europa", bonusOvr: 4.5, growthBonus: 0.6, upkeep: 90000, cost: 1650000 }
     ]
   },
   ct_defense: {
@@ -834,7 +899,8 @@ const INFRA_CATALOG = {
     levels: [
       { level: 1, label: "Treino Defensivo Básico", sectorBonus: 0, growthBonus: 0, upkeep: 0, cost: 0 },
       { level: 2, label: "Academia de Marcação", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 14000, cost: 220000 },
-      { level: 3, label: "Lab. Defensivo de Elite", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 26000, cost: 440000 }
+      { level: 3, label: "Lab. Defensivo de Elite", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 26000, cost: 440000 },
+      { level: 4, label: "Muralha Mundial", sectorBonus: 3.8, growthBonus: 0.75, upkeep: 48000, cost: 1100000 }
     ]
   },
   ct_midfield: {
@@ -843,7 +909,8 @@ const INFRA_CATALOG = {
     levels: [
       { level: 1, label: "Roda de Bobinho Básica", sectorBonus: 0, growthBonus: 0, upkeep: 0, cost: 0 },
       { level: 2, label: "Centro de Transição", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 14000, cost: 220000 },
-      { level: 3, label: "Lab. Tático de Posse", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 26000, cost: 440000 }
+      { level: 3, label: "Lab. Tático de Posse", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 26000, cost: 440000 },
+      { level: 4, label: "Academia Tiki-Taka", sectorBonus: 3.8, growthBonus: 0.75, upkeep: 48000, cost: 1100000 }
     ]
   },
   ct_attack: {
@@ -852,7 +919,8 @@ const INFRA_CATALOG = {
     levels: [
       { level: 1, label: "Treino de Finalização Básico", sectorBonus: 0, growthBonus: 0, upkeep: 0, cost: 0 },
       { level: 2, label: "Clínica de Artilheiros", sectorBonus: 1.2, growthBonus: 0.28, upkeep: 14000, cost: 220000 },
-      { level: 3, label: "Lab. Ofensivo de Elite", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 26000, cost: 440000 }
+      { level: 3, label: "Lab. Ofensivo de Elite", sectorBonus: 2.5, growthBonus: 0.55, upkeep: 26000, cost: 440000 },
+      { level: 4, label: "Fábrica de Gols Mundial", sectorBonus: 3.8, growthBonus: 0.75, upkeep: 48000, cost: 1100000 }
     ]
   },
   medical: {
@@ -861,7 +929,8 @@ const INFRA_CATALOG = {
     levels: [
       { level: 1, label: "Enfermaria Básica", recoveryBonus: 0, upkeep: 10000, cost: 0 },
       { level: 2, label: "Clínica de Fisioterapia", recoveryBonus: 7, upkeep: 22000, cost: 280000 },
-      { level: 3, label: "Lab. Biomecânico", recoveryBonus: 14, upkeep: 38000, cost: 560000 }
+      { level: 3, label: "Lab. Biomecânico", recoveryBonus: 14, upkeep: 38000, cost: 560000 },
+      { level: 4, label: "Centro Médico Olímpico", recoveryBonus: 22, upkeep: 70000, cost: 1400000 }
     ]
   },
   youth: {
@@ -870,7 +939,8 @@ const INFRA_CATALOG = {
     levels: [
       { level: 1, label: "Peneira Local", minOvr: 59, maxOvr: 64, upkeep: 10000, cost: 0 },
       { level: 2, label: "Centro de Formação", minOvr: 63, maxOvr: 69, upkeep: 24000, cost: 320000 },
-      { level: 3, label: "Fábrica de Craques", minOvr: 67, maxOvr: 74, upkeep: 42000, cost: 650000 }
+      { level: 3, label: "Fábrica de Craques", minOvr: 67, maxOvr: 74, upkeep: 42000, cost: 650000 },
+      { level: 4, label: "Academia Global de Talentos", minOvr: 73, maxOvr: 80, upkeep: 78000, cost: 1550000 }
     ]
   }
 };

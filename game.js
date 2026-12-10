@@ -12,6 +12,7 @@ function getActiveSyncUrl() {
 
 let state = null;
 let marketFilter = "ALL";
+let statsScope = "league";
 let matchTimer = null;
 
 // ===================== UTILITÁRIOS =====================
@@ -2940,7 +2941,7 @@ function renderInfraAndMarketing() {
     return `
       <div class="infra-card">
         <div>
-          <h4>${cat.name} <span class="badge badge-info">Nível ${lvl}/3</span></h4>
+          <h4>${cat.name} <span class="badge badge-info">Nível ${lvl}/${cat.levels.length}</span></h4>
           <p>${cat.desc}</p>
           <p style="margin-top:4px;color:#e2e8f0;">
             Atual: <strong>${curr.label}</strong> &bull; Manutenção: <span class="neg-val">${formatMoney(curr.upkeep)}/rod.</span>
@@ -3223,10 +3224,65 @@ function renderCupBracket() {
   `).join("");
 }
 
+function buildWorldCatalogEntries() {
+  const entries = [];
+  const ownedNames = new Set(state.squad.map(p => p.name.toLowerCase()));
+  const currentLeagueByName = new Map();
+  state.clubs.forEach(c => { if (!c.isPlayer) currentLeagueByName.set(c.name, c); });
+
+  // 1. Clubes e Craques Mundiais (Europa / EUA / Arábia)
+  WORLD_SUPERSTARS_CLUBS.forEach(wc => {
+    wc.players.forEach(p => {
+      entries.push({
+        key: `world|${wc.id}|${p.id}`,
+        player: { ...p, goals: 0 },
+        club: { id: wc.id, name: wc.name, short: wc.short, crest: wc.crest, divisionTag: "🌎 Mundial" },
+        isMine: ownedNames.has(p.name.toLowerCase()),
+        isWorldStar: true,
+        leagueClubId: null
+      });
+    });
+  });
+
+  // 2. Todos os clubes brasileiros de todas as séries (A, B, C, D)
+  const seenClubs = new Set();
+  DIVISIONS_CATALOG.forEach(div => {
+    const divRng = createRng(hashSeed(`WORLD_DIV_${div.id}`));
+    div.clubs.forEach(c => {
+      if (seenClubs.has(c.name)) return;
+      seenClubs.add(c.name);
+      const liveClub = currentLeagueByName.get(c.name);
+      const clubRef = liveClub || {
+        ...c,
+        id: `cat_${div.id}_${c.id}`,
+        crest: generateRandomCrest(divRng, c.color)
+      };
+      const roster = (liveClub && Array.isArray(liveClub.roster))
+        ? liveClub.roster
+        : buildRivalRoster(clubRef, divRng);
+      roster.forEach(p => {
+        entries.push({
+          key: `div|${div.id}|${clubRef.name}|${p.name}`,
+          player: p,
+          club: { id: clubRef.id, name: `${clubRef.name} (${div.name})`, rawName: clubRef.name, short: clubRef.short, crest: clubRef.crest },
+          isMine: ownedNames.has(p.name.toLowerCase()),
+          isWorldStar: p.name === "Neymar Jr" || p.ovr >= 84,
+          leagueClubId: liveClub ? liveClub.id : null
+        });
+      });
+    });
+  });
+
+  return entries;
+}
+
+let _lastWorldEntriesCache = [];
+
 function renderStats() {
   const clubSel = document.getElementById("stats-club-filter");
   const posSel = document.getElementById("stats-pos-filter");
   const sortSel = document.getElementById("stats-sort-filter");
+  const searchEl = document.getElementById("stats-search-input");
   const tbody = document.querySelector("#stats-table tbody");
   const winBadge = document.getElementById("stats-window-badge");
   if (!clubSel || !tbody) return;
@@ -3240,31 +3296,46 @@ function renderStats() {
     winBadge.className = `badge ${windowOpen ? "badge-success" : "badge-danger"}`;
   }
 
+  let allPlayers = [];
+  let clubOptions = [];
+
+  if (statsScope === "world") {
+    _lastWorldEntriesCache = buildWorldCatalogEntries();
+    allPlayers = _lastWorldEntriesCache;
+    const clubMap = new Map();
+    allPlayers.forEach(it => { if (!clubMap.has(it.club.id)) clubMap.set(it.club.id, it.club.name); });
+    clubOptions = Array.from(clubMap.entries()).map(([id, name]) => ({ id, name }));
+  } else {
+    const playerClub = getClubById("player");
+    state.squad.forEach(p => {
+      allPlayers.push({ player: p, club: playerClub, isMine: true, leagueClubId: "player" });
+    });
+    state.clubs.forEach(c => {
+      if (c.isPlayer || !Array.isArray(c.roster)) return;
+      c.roster.forEach(p => {
+        allPlayers.push({ player: p, club: c, isMine: false, leagueClubId: c.id });
+      });
+    });
+    clubOptions = state.clubs.map(c => ({ id: c.id, name: `${c.name}${c.isPlayer ? " (Seu Clube)" : ""}` }));
+  }
+
   const prevClubVal = clubSel.value || "ALL";
-  clubSel.innerHTML = `<option value="ALL">Todos os Clubes</option>` +
-    state.clubs.map(c => `<option value="${c.id}">${c.name}${c.isPlayer ? " (Seu Clube)" : ""}</option>`).join("");
+  clubSel.innerHTML = `<option value="ALL">Todos os Clubes (${clubOptions.length})</option>` +
+    clubOptions.map(o => `<option value="${o.id}">${o.name}</option>`).join("");
   if ([...clubSel.options].some(o => o.value === prevClubVal)) clubSel.value = prevClubVal;
 
   const selectedClub = clubSel.value;
   const selectedPos = posSel ? posSel.value : "ALL";
-  const sortBy = sortSel ? sortSel.value : "goals";
-
-  // Agrega todos os jogadores da Liga
-  const allPlayers = [];
-  const playerClub = getClubById("player");
-  state.squad.forEach(p => {
-    allPlayers.push({ player: p, club: playerClub, isMine: true });
-  });
-  state.clubs.forEach(c => {
-    if (c.isPlayer || !Array.isArray(c.roster)) return;
-    c.roster.forEach(p => {
-      allPlayers.push({ player: p, club: c, isMine: false });
-    });
-  });
+  const sortBy = sortSel ? sortSel.value : (statsScope === "world" ? "ovr" : "goals");
+  const query = (searchEl ? searchEl.value : "").trim().toLowerCase();
 
   const filtered = allPlayers.filter(item => {
     if (selectedClub !== "ALL" && item.club.id !== selectedClub) return false;
     if (selectedPos !== "ALL" && item.player.pos !== selectedPos) return false;
+    if (query) {
+      const hay = `${item.player.name} ${item.club.name} ${getPlayerRole(item.player)}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
     return true;
   });
 
@@ -3279,34 +3350,105 @@ function renderStats() {
 
   const mult = state.staff && state.staff.scout ? 1.15 : 1.25;
 
-  tbody.innerHTML = filtered.map((item, idx) => {
-    const p = item.player;
-    const c = item.club;
-    const role = getPlayerRole(p);
-    const offerPrice = Math.round((p.value * mult) / 10000) * 10000;
-    const canOffer = !item.isMine && windowOpen && state.cash >= offerPrice;
+  tbody.innerHTML = filtered.length === 0
+    ? `<tr><td colspan="9" class="muted">Nenhum jogador encontrado para esse filtro.</td></tr>`
+    : filtered.slice(0, 120).map((item, idx) => {
+      const p = item.player;
+      const c = item.club;
+      const role = getPlayerRole(p);
+      const offerPrice = item.isWorldStar
+        ? p.value
+        : Math.round((p.value * mult) / 10000) * 10000;
+      const canOffer = !item.isMine && windowOpen && state.cash >= offerPrice;
 
-    let actionHtml = `<span class="badge badge-success">Seu Elenco</span>`;
-    if (!item.isMine) {
-      actionHtml = windowOpen
-        ? `<button class="btn btn-primary btn-sm" onclick="makeRivalOffer('${c.id}','${p.id}')" ${!canOffer ? "disabled" : ""} title="Proposta direta com ágio de rivalidade">💸 ${formatMoney(offerPrice)}</button>`
-        : `<button class="btn btn-ghost btn-sm" disabled>🔒 Fechada</button>`;
+      let actionHtml = `<span class="badge badge-success">No Seu Elenco</span>`;
+      if (!item.isMine) {
+        if (!windowOpen) {
+          actionHtml = `<button class="btn btn-ghost btn-sm" disabled>🔒 Fechada</button>`;
+        } else if (item.leagueClubId && statsScope === "league") {
+          actionHtml = `<button class="btn btn-primary btn-sm" onclick="makeRivalOffer('${item.leagueClubId}','${p.id}')" ${!canOffer ? "disabled" : ""} title="Proposta direta ao rival">💸 ${formatMoney(offerPrice)}</button>`;
+        } else {
+          actionHtml = `<button class="btn btn-primary btn-sm" onclick="makeWorldOffer('${encodeURIComponent(item.key)}')" ${!canOffer ? "disabled" : ""} title="Negociação internacional / outra divisão">🌍 ${formatMoney(offerPrice)}</button>`;
+        }
+      }
+
+      return `
+        <tr class="${item.isMine ? "is-player-row" : ""}">
+          <td><strong>${idx + 1}º</strong></td>
+          <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<strong>${p.name}</strong>${item.isWorldStar ? ' <span class="badge badge-warning">⭐ Craque</span>' : ""}</span></td>
+          <td><span class="club-cell">${renderCrestSVG(c.crest, c.short, 20)}<span>${c.name}</span></span></td>
+          <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
+          <td>${p.age}</td>
+          <td><span class="ovr-pill">${p.ovr}</span></td>
+          <td><strong>${p.goals || 0}</strong></td>
+          <td>${formatMoney(p.value)}</td>
+          <td>${actionHtml}</td>
+        </tr>
+      `;
+    }).join("");
+}
+
+function makeWorldOffer(encodedKey) {
+  if (!isTransferWindowOpen()) {
+    showToast("🔒 Janela de transferências fechada! Aguarde a próxima janela.");
+    return;
+  }
+  const key = decodeURIComponent(encodedKey);
+  const entry = _lastWorldEntriesCache.find(e => e.key === key);
+  if (!entry || entry.isMine) return;
+
+  const p = entry.player;
+  const mult = state.staff && state.staff.scout ? 1.15 : 1.25;
+  const price = entry.isWorldStar ? p.value : Math.round((p.value * mult) / 10000) * 10000;
+  if (state.cash < price) {
+    showToast("Caixa insuficiente para essa contratação!");
+    return;
+  }
+
+  const mediaNote = entry.isWorldStar
+    ? "\n\n⭐ EFEITO MÍDIA: Gera +400 sócios e +8% moral na hora, mas atenção ao salário alto!"
+    : "";
+  if (!confirm(`Contratar ${p.name} (OVR ${p.ovr}, salário ${formatMoney(p.salary)}/rod.) do ${entry.club.name} por ${formatMoney(price)}?${mediaNote}`)) {
+    return;
+  }
+
+  state.cash -= price;
+  state.transferNetRound -= price;
+
+  // Se o clube também estiver na liga atual, remove do elenco rival
+  if (entry.leagueClubId) {
+    const rival = getClubById(entry.leagueClubId);
+    if (rival && Array.isArray(rival.roster)) {
+      const rIdx = rival.roster.findIndex(x => x.name === p.name);
+      if (rIdx >= 0) {
+        rival.roster.splice(rIdx, 1);
+        rival.ovr = Math.max(54, Math.round((rival.ovr - 0.7) * 10) / 10);
+      }
     }
+  }
 
-    return `
-      <tr class="${item.isMine ? "is-player-row" : ""}">
-        <td><strong>${idx + 1}º</strong></td>
-        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<strong>${p.name}</strong></span></td>
-        <td><span class="club-cell">${renderCrestSVG(c.crest, c.short, 20)}<span>${c.name}</span></span></td>
-        <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
-        <td>${p.age}</td>
-        <td><span class="ovr-pill">${p.ovr}</span></td>
-        <td><strong>${p.goals || 0}</strong></td>
-        <td>${formatMoney(p.value)}</td>
-        <td>${actionHtml}</td>
-      </tr>
-    `;
-  }).join("");
+  state.squad.push({
+    ...p,
+    id: `p_${state.nextPlayerId++}`,
+    starter: false,
+    energy: 95,
+    goals: p.goals || 0,
+    injuredRounds: 0,
+    fromYouth: false
+  });
+
+  if (entry.isWorldStar) {
+    state.members += 400;
+    state.morale = clamp(state.morale + 8, 15, 100);
+    addNews(`🌟 CONTRATAÇÃO HISTÓRICA! ${p.name} (OVR ${p.ovr}) chegou por ${formatMoney(price)}! +400 sócios e festa da torcida!`);
+    showToast(`🌟 ${p.name} anunciado! +400 sócios-torcedores!`);
+  } else {
+    addNews(`🔄 Reforço anunciado! ${p.name} (OVR ${p.ovr}) veio do ${entry.club.name} por ${formatMoney(price)}.`);
+    showToast(`🎉 ${p.name} contratado!`);
+  }
+
+  saveState();
+  renderAll();
 }
 
 function makeRivalOffer(clubId, playerId) {
@@ -3623,10 +3765,24 @@ document.addEventListener("DOMContentLoaded", () => {
     e.target.value = "";
   });
 
-  // Filtros da aba Estatísticas
+  // Filtros da aba Estatísticas & Guia Mundial
   ["stats-club-filter", "stats-pos-filter", "stats-sort-filter"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener("change", renderStats);
+  });
+  const searchStatsEl = document.getElementById("stats-search-input");
+  if (searchStatsEl) searchStatsEl.addEventListener("input", renderStats);
+  document.querySelectorAll("#stats-scope-pills .pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#stats-scope-pills .pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      statsScope = btn.dataset.scope;
+      const sortSel = document.getElementById("stats-sort-filter");
+      if (sortSel) sortSel.value = statsScope === "world" ? "ovr" : "goals";
+      const clubSel = document.getElementById("stats-club-filter");
+      if (clubSel) clubSel.value = "ALL";
+      renderStats();
+    });
   });
 
   // Modal QR Code (tela inicial)
