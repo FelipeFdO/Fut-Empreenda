@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -75,6 +75,10 @@
                   <div>
                     <label>Cor Secundária</label>
                     <div class="color-picker" id="secondary-color-picker"></div>
+                  </div>
+                  <div>
+                    <label>Cor do Símbolo</label>
+                    <div class="color-picker" id="icon-color-picker"></div>
                   </div>
                 </div>
               </div>
@@ -402,8 +406,11 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2>Mercado de Transferências</h2>
-                <small class="muted">O mercado se renova a cada rodada. Atenção ao impacto na folha salarial fixa!</small>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <h2>Mercado de Transferências</h2>
+                  <span class="badge badge-success" id="market-window-badge">🟢 Janela ABERTA</span>
+                </div>
+                <small class="muted" id="market-window-hint">Janela aberta nas rodadas 1–2 e 7–8 (4 rodadas/temporada). Base e vendas funcionam sempre!</small>
               </div>
               <div class="filter-pills" id="market-filters">
                 <button class="pill active" data-pos="ALL">Todos</button>
@@ -828,7 +835,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=9"></script>
-  <script src="game.js?v=9"></script>
+  <script src="game-data.js?v=10"></script>
+  <script src="game.js?v=10"></script>
 </body>
 </html>

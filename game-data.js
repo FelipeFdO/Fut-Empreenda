@@ -13,6 +13,7 @@ const GAME_CONFIG = {
   JUDICIAL_RECOVERY_THRESHOLD: -500000,
   BANKRUPTCY_IMMEDIATE_THRESHOLD: -800000,
   MAX_RECOVERY_ROUNDS: 2,
+  TRANSFER_WINDOW_ROUNDS: [1, 2, 7, 8], // 4 rodadas de janela aberta por temporada
   CUP_SCHEDULE: [
     { stageIndex: 0, afterRound: 4, name: "Quartas de Final", prizeWin: 250000, prizeParticipation: 50000 },
     { stageIndex: 1, afterRound: 8, name: "Semifinal", prizeWin: 400000, prizeParticipation: 80000 },
@@ -138,7 +139,7 @@ function getCrestIconSVG(icon, initials, accentColor) {
   switch (icon) {
     case "ball":
       return `
-        <circle cx="50" cy="50" r="19" fill="#ffffff" stroke="#0f172a" stroke-width="2.8"/>
+        <circle cx="50" cy="50" r="19" fill="${accentColor === "#0f172a" ? "#ffffff" : accentColor}" stroke="#0f172a" stroke-width="2.8"/>
         <polygon points="50,38 58,44 55,54 45,54 42,44" fill="#0f172a"/>
         <line x1="50" y1="38" x2="50" y2="31" stroke="#0f172a" stroke-width="2.2"/>
         <line x1="58" y1="44" x2="67" y2="42" stroke="#0f172a" stroke-width="2.2"/>
@@ -186,7 +187,7 @@ function getCrestIconSVG(icon, initials, accentColor) {
       return `
         <circle cx="50" cy="50" r="20" fill="${badgeBg}" stroke="rgba(255,255,255,0.45)" stroke-width="1.8"/>
         <text x="50" y="57" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif"
-          font-size="21" font-weight="900" fill="#ffffff" letter-spacing="0.5">${initials}</text>
+          font-size="21" font-weight="900" fill="${accentColor}" letter-spacing="0.5">${initials}</text>
       `;
   }
 }
@@ -197,12 +198,13 @@ function renderCrestSVG(crest, initials = "CG", size = 48) {
     pattern: "solid",
     icon: "initials",
     primary: "#10b981",
-    secondary: "#ffffff"
+    secondary: "#ffffff",
+    iconColor: "#ffffff"
   };
   const clipId = `crest_clip_${++_crestUidCounter}`;
   const shapePath = getCrestShapePath(cfg.shape);
   const patternSvg = getCrestPatternSVG(cfg.pattern, cfg.secondary);
-  const iconAccent = cfg.secondary === "#0f172a" ? "#facc15" : cfg.secondary;
+  const iconAccent = cfg.iconColor || (cfg.secondary === "#0f172a" ? "#facc15" : cfg.secondary);
   const iconSvg = getCrestIconSVG(cfg.icon, (initials || "CG").slice(0, 3), iconAccent);
 
   return `
@@ -227,12 +229,14 @@ function generateRandomCrest(rngFn, forcedPrimary = null) {
   const pick = arr => arr[Math.floor(rngFn() * arr.length)];
   const primary = forcedPrimary || pick(CREST_OPTIONS.primaryColors);
   const secPool = CREST_OPTIONS.secondaryColors.filter(c => c.toLowerCase() !== primary.toLowerCase());
+  const iconPool = CREST_OPTIONS.secondaryColors.filter(c => c !== "#0f172a");
   return {
     shape: pick(CREST_OPTIONS.shapes).id,
     pattern: pick(CREST_OPTIONS.patterns).id,
     icon: pick(CREST_OPTIONS.icons).id,
     primary,
-    secondary: pick(secPool)
+    secondary: pick(secPool),
+    iconColor: pick(iconPool)
   };
 }
 
@@ -370,6 +374,14 @@ const INITIAL_SQUAD_TEMPLATE = [
   { name: "Vitor Hugo", pos: "ATA", role: "PON", age: 22, ovr: 67, pot: 75, salary: 16000, value: 290000, starter: true },
   { name: "André Sales", pos: "ATA", role: "CA", age: 28, ovr: 65, pot: 66, salary: 13000, value: 180000, starter: false },
   { name: "Cauã Ribeiro", pos: "ATA", role: "PON", age: 19, ovr: 61, pot: 76, salary: 8000, value: 170000, starter: false }
+];
+
+// 4 jogadores extras para o Modo Carreira começar com elenco mais fundo (20 jogadores)
+const CAREER_EXTRA_SQUAD_TEMPLATE = [
+  { name: "Mateus Braga", pos: "DEF", role: "LAT", age: 21, ovr: 63, pot: 73, salary: 9500, value: 160000, starter: false },
+  { name: "Daniel Pires", pos: "DEF", role: "ZAG", age: 23, ovr: 62, pot: 70, salary: 9000, value: 150000, starter: false },
+  { name: "Guilherme Prado", pos: "MEI", role: "MEI-A", age: 20, ovr: 63, pot: 75, salary: 9500, value: 175000, starter: false },
+  { name: "Lukas Peixoto", pos: "ATA", role: "PON", age: 21, ovr: 62, pot: 74, salary: 9000, value: 165000, starter: false }
 ];
 
 const FIRST_NAMES = [

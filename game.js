@@ -243,7 +243,11 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
   const ovrShift = isCareer ? divInfo.ovrOffset : 0;
   const salScale = isCareer ? 0.68 : 1.0;
 
-  const squad = INITIAL_SQUAD_TEMPLATE.map((p, idx) => ({
+  const baseTemplate = isCareer
+    ? [...INITIAL_SQUAD_TEMPLATE, ...CAREER_EXTRA_SQUAD_TEMPLATE]
+    : INITIAL_SQUAD_TEMPLATE;
+
+  const squad = baseTemplate.map((p, idx) => ({
     ...p,
     ovr: clamp(p.ovr + ovrShift, 52, 85),
     pot: clamp(p.pot + Math.round(ovrShift * 0.5), 62, 88),
@@ -713,7 +717,24 @@ function getEffectiveMarketPrice(player) {
     : player.value;
 }
 
+function isTransferWindowOpen() {
+  if (!state || state.finished) return false;
+  return GAME_CONFIG.TRANSFER_WINDOW_ROUNDS.includes(state.round);
+}
+
+function getNextTransferWindowRound() {
+  if (!state) return null;
+  return GAME_CONFIG.TRANSFER_WINDOW_ROUNDS.find(r => r > state.round) || null;
+}
+
 function buyPlayer(marketId) {
+  if (!isTransferWindowOpen()) {
+    const nextW = getNextTransferWindowRound();
+    showToast(nextW
+      ? `🔒 Janela de transferências fechada! Reabre na Rodada ${nextW}. (Use a Base!)`
+      : "🔒 Janela de transferências encerrada nesta temporada! (Use a Base!)");
+    return;
+  }
   const idx = state.market.findIndex(p => p.id === marketId);
   if (idx === -1) return;
   const p = state.market[idx];
@@ -2192,6 +2213,10 @@ function renderAlerts() {
   }
 
   if (!state.finished) {
+    if (isTransferWindowOpen() && state.cash >= 250000) {
+      alerts.push({ text: `🪟 Janela de Transferências ABERTA (Rodada ${state.round})! Reforce o elenco.`, tab: "market", danger: false });
+      tabDots.add("market");
+    }
     if (state.round >= 3 && state.coachId === "coach_base" && state.cash >= 220000) {
       alerts.push({ text: "👔 Ainda com Técnico Interino! Contrate um treinador em Comissão Técnica.", tab: "staff", danger: false });
       tabDots.add("staff");
@@ -2628,6 +2653,22 @@ function renderStaff() {
 }
 
 function renderMarketAndYouth() {
+  const windowOpen = isTransferWindowOpen();
+  const nextWin = getNextTransferWindowRound();
+  const winBadge = document.getElementById("market-window-badge");
+  const winHint = document.getElementById("market-window-hint");
+  if (winBadge) {
+    if (windowOpen) {
+      winBadge.textContent = `🟢 Janela ABERTA (R${state.round})`;
+      winBadge.className = "badge badge-success";
+      if (winHint) winHint.textContent = "Aproveite! Janelas abrem nas rodadas 1–2 e 7–8. Base e vendas funcionam o ano todo.";
+    } else {
+      winBadge.textContent = nextWin ? `🔒 Janela FECHADA (reabre na R${nextWin})` : "🔒 Janela FECHADA até a próxima temporada";
+      winBadge.className = "badge badge-danger";
+      if (winHint) winHint.textContent = "Compras no mercado estão fechadas nesta rodada. Você ainda pode revelar/subir jovens na Base e vender atletas!";
+    }
+  }
+
   const tbody = document.querySelector("#market-table tbody");
   const filtered = state.market.filter(p => marketFilter === "ALL" || p.pos === marketFilter);
 
@@ -2637,6 +2678,7 @@ function renderMarketAndYouth() {
       const effPrice = getEffectiveMarketPrice(p);
       const hasDiscount = effPrice < p.value;
       const role = getPlayerRole(p);
+      const canBuy = windowOpen && state.cash >= effPrice;
       return `
       <tr>
         <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
@@ -2647,8 +2689,8 @@ function renderMarketAndYouth() {
         <td>${formatMoney(p.salary)}</td>
         <td><strong>${formatMoney(effPrice)}</strong>${hasDiscount ? ' <span class="badge badge-success">-10%</span>' : ""}</td>
         <td>
-          <button class="btn btn-primary btn-sm" onclick="buyPlayer('${p.id}')" ${state.cash < effPrice ? "disabled" : ""}>
-            Contratar
+          <button class="btn btn-primary btn-sm" onclick="buyPlayer('${p.id}')" ${!canBuy ? "disabled" : ""} title="${!windowOpen ? "Janela de transferências fechada" : ""}">
+            ${windowOpen ? "Contratar" : "🔒 Fechada"}
           </button>
         </td>
       </tr>
@@ -3060,7 +3102,8 @@ document.addEventListener("DOMContentLoaded", () => {
     pattern: "vstripes",
     icon: "initials",
     primary: "#10b981",
-    secondary: "#ffffff"
+    secondary: "#ffffff",
+    iconColor: "#facc15"
   };
 
   const clubNameInput = document.getElementById("club-name");
@@ -3070,6 +3113,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const iconPickerEl = document.getElementById("crest-icon-picker");
   const primaryPickerEl = document.getElementById("color-picker");
   const secondaryPickerEl = document.getElementById("secondary-color-picker");
+  const iconColorPickerEl = document.getElementById("icon-color-picker");
 
   function renderCrestBuilderUI() {
     const initials = getInitials(clubNameInput.value || "CG");
@@ -3093,6 +3137,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     secondaryPickerEl.innerHTML = CREST_OPTIONS.secondaryColors.map(c => `
       <button type="button" class="color-swatch ${builderCrest.secondary === c ? "selected" : ""}" data-color="${c}" style="--swatch:${c}" title="${c}"></button>
+    `).join("");
+
+    iconColorPickerEl.innerHTML = CREST_OPTIONS.secondaryColors.map(c => `
+      <button type="button" class="color-swatch ${builderCrest.iconColor === c ? "selected" : ""}" data-color="${c}" style="--swatch:${c}" title="${c}"></button>
     `).join("");
   }
 
@@ -3128,6 +3176,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = e.target.closest("[data-color]");
     if (!btn) return;
     builderCrest.secondary = btn.dataset.color;
+    renderCrestBuilderUI();
+  });
+
+  iconColorPickerEl.addEventListener("click", e => {
+    const btn = e.target.closest("[data-color]");
+    if (!btn) return;
+    builderCrest.iconColor = btn.dataset.color;
     renderCrestBuilderUI();
   });
 

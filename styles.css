@@ -247,9 +247,13 @@ body {
 
 .crest-colors-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
   margin-top: 2px;
+}
+
+@media (max-width: 680px) {
+  .crest-colors-grid { grid-template-columns: 1fr; }
 }
 
 .crest-svg {
