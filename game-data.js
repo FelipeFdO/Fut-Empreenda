@@ -18,6 +18,13 @@ const GAME_CONFIG = {
     { stageIndex: 0, afterRound: 4, name: "Quartas de Final", prizeWin: 250000, prizeParticipation: 50000 },
     { stageIndex: 1, afterRound: 8, name: "Semifinal", prizeWin: 400000, prizeParticipation: 80000 },
     { stageIndex: 2, afterRound: 12, name: "Grande Final", prizeWin: 750000, prizeParticipation: 150000 }
+  ],
+  CUP_SCHEDULE_32: [
+    { stageIndex: 0, afterRound: 2, name: "1ª Fase (32 avos)", prizeWin: 120000, prizeParticipation: 35000 },
+    { stageIndex: 1, afterRound: 5, name: "Oitavas de Final", prizeWin: 200000, prizeParticipation: 50000 },
+    { stageIndex: 2, afterRound: 8, name: "Quartas de Final", prizeWin: 320000, prizeParticipation: 70000 },
+    { stageIndex: 3, afterRound: 11, name: "Semifinal", prizeWin: 480000, prizeParticipation: 100000 },
+    { stageIndex: 4, afterRound: 13, name: "Grande Final", prizeWin: 850000, prizeParticipation: 180000 }
   ]
 };
 
@@ -378,7 +385,8 @@ const DIVISIONS_CATALOG = [
       { id: "ai_4", name: "Figueirense", short: "FIG", color: "#0f172a", ovr: 61, style: "offensive", prestige: 52 },
       { id: "ai_5", name: "Náutico", short: "NAU", color: "#b91c1c", ovr: 60, style: "defensive", prestige: 51 },
       { id: "ai_6", name: "Ponte Preta", short: "PON", color: "#334155", ovr: 59, style: "balanced", prestige: 49 },
-      { id: "ai_7", name: "América-MG", short: "AMG", color: "#15803d", ovr: 58, style: "defensive", prestige: 48 }
+      { id: "ai_7", name: "América-MG", short: "AMG", color: "#15803d", ovr: 58, style: "defensive", prestige: 48 },
+      { id: "ai_8", name: "ABC", short: "ABC", color: "#0f172a", ovr: 57, style: "balanced", prestige: 46 }
     ]
   },
   {
@@ -399,7 +407,8 @@ const DIVISIONS_CATALOG = [
       { id: "ai_4", name: "Coritiba", short: "CFC", color: "#15803d", ovr: 65, style: "defensive", prestige: 62 },
       { id: "ai_5", name: "Goiás", short: "GOI", color: "#166534", ovr: 64, style: "balanced", prestige: 60 },
       { id: "ai_6", name: "Vitória", short: "VIT", color: "#b91c1c", ovr: 63, style: "offensive", prestige: 59 },
-      { id: "ai_7", name: "Juventude", short: "JUV", color: "#15803d", ovr: 62, style: "defensive", prestige: 57 }
+      { id: "ai_7", name: "Juventude", short: "JUV", color: "#15803d", ovr: 62, style: "defensive", prestige: 57 },
+      { id: "ai_8", name: "Avaí", short: "AVA", color: "#0284c7", ovr: 61, style: "balanced", prestige: 56 }
     ]
   },
   {
@@ -420,7 +429,8 @@ const DIVISIONS_CATALOG = [
       { id: "ai_4", name: "Fluminense", short: "FLU", color: "#991b1b", ovr: 70, style: "balanced", prestige: 78 },
       { id: "ai_5", name: "Vasco da Gama", short: "VAS", color: "#1e293b", ovr: 68, style: "defensive", prestige: 76 },
       { id: "ai_6", name: "Bahia", short: "BAH", color: "#2563eb", ovr: 67, style: "offensive", prestige: 74 },
-      { id: "ai_7", name: "Athletico-PR", short: "CAP", color: "#dc2626", ovr: 66, style: "defensive", prestige: 72 }
+      { id: "ai_7", name: "Athletico-PR", short: "CAP", color: "#dc2626", ovr: 66, style: "defensive", prestige: 72 },
+      { id: "ai_8", name: "Criciúma", short: "CRI", color: "#eab308", ovr: 65, style: "balanced", prestige: 68 }
     ]
   },
   {
@@ -441,7 +451,8 @@ const DIVISIONS_CATALOG = [
       { id: "ai_4", name: "São Paulo", short: "SAO", color: "#b91c1c", ovr: 76, style: "balanced", prestige: 90 },
       { id: "ai_5", name: "Corinthians", short: "COR", color: "#1e293b", ovr: 75, style: "offensive", prestige: 92 },
       { id: "ai_6", name: "Internacional", short: "INT", color: "#dc2626", ovr: 74, style: "balanced", prestige: 88 },
-      { id: "ai_7", name: "Grêmio", short: "GRE", color: "#0284c7", ovr: 73, style: "defensive", prestige: 88 }
+      { id: "ai_7", name: "Grêmio", short: "GRE", color: "#0284c7", ovr: 73, style: "defensive", prestige: 88 },
+      { id: "ai_8", name: "RB Bragantino", short: "RBB", color: "#e11d48", ovr: 72, style: "offensive", prestige: 80 }
     ]
   }
 ];
