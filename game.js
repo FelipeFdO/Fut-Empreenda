@@ -379,6 +379,7 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     bankruptReason: "",
     checklistDismissed: false,
     ticketAdjusted: false,
+    initialCash: isCareer ? divInfo.initialCash : GAME_CONFIG.INITIAL_CASH,
     cash: isCareer ? divInfo.initialCash : GAME_CONFIG.INITIAL_CASH,
     debt: 0,
     members: isCareer ? divInfo.initialMembers : GAME_CONFIG.INITIAL_MEMBERS,
@@ -2535,7 +2536,10 @@ function renderOnboardingChecklist() {
 }
 
 function buildCashChartSVG(height = 155) {
-  const points = [{ label: "Início", val: GAME_CONFIG.INITIAL_CASH }];
+  const startCash = typeof state.initialCash === "number"
+    ? state.initialCash
+    : (state.mode === "career" ? DIVISIONS_CATALOG[0].initialCash : GAME_CONFIG.INITIAL_CASH);
+  const points = [{ label: "Início", val: startCash }];
   state.dreHistory.forEach(d => {
     points.push({ label: d.isCup ? d.round : `R${d.round}`, val: d.endingCash });
   });
@@ -2548,7 +2552,7 @@ function buildCashChartSVG(height = 155) {
   const padL = 68, padR = 20, padT = 18, padB = 26;
   const vals = points.map(p => p.val);
   const minVal = Math.min(0, ...vals);
-  const maxVal = Math.max(GAME_CONFIG.INITIAL_CASH, ...vals);
+  const maxVal = Math.max(startCash, ...vals);
   const range = Math.max(100000, maxVal - minVal);
 
   const xAt = i => padL + (i / (points.length - 1)) * (w - padL - padR);
@@ -2700,7 +2704,10 @@ function renderDashboard() {
     .join("");
 
   // Gráfico de Caixa
-  const diffCash = state.cash - GAME_CONFIG.INITIAL_CASH;
+  const baseCash = typeof state.initialCash === "number"
+    ? state.initialCash
+    : (state.mode === "career" ? DIVISIONS_CATALOG[0].initialCash : GAME_CONFIG.INITIAL_CASH);
+  const diffCash = state.cash - baseCash;
   const trendEl = document.getElementById("cash-chart-trend");
   trendEl.textContent = `${diffCash >= 0 ? "+" : ""}${formatMoney(diffCash)} vs. início`;
   trendEl.className = `badge ${diffCash >= 0 ? "badge-success" : "badge-danger"}`;

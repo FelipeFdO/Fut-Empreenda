@@ -170,7 +170,7 @@ body {
 }
 
 .crest-builder {
-  background: var(--bg);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px;
@@ -905,8 +905,8 @@ body {
   border-bottom: 3px solid transparent;
   color: var(--text-muted);
   font-weight: 700;
-  font-size: 0.92rem;
-  padding: 13px 16px;
+  font-size: 0.85rem;
+  padding: 12px 11px;
   cursor: pointer;
   white-space: nowrap;
   transition: color 0.15s, border-color 0.15s;
@@ -1911,6 +1911,20 @@ body[data-theme="brasfoot"] .form-group input[type="text"],
 body[data-theme="prancheta"] .form-group input[type="text"] {
   background: #ffffff;
   color: #111827;
+}
+
+body[data-theme="almanaque"] .topbar .btn-ghost,
+body[data-theme="broadcast"] .topbar .btn-ghost,
+body[data-theme="brasfoot"] .topbar .btn-ghost,
+body[data-theme="prancheta"] .topbar .btn-ghost {
+  color: #f1f5f9;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+body[data-theme="almanaque"] .topbar .btn-ghost:hover,
+body[data-theme="broadcast"] .topbar .btn-ghost:hover,
+body[data-theme="brasfoot"] .topbar .btn-ghost:hover,
+body[data-theme="prancheta"] .topbar .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 /* ---------- 1. ALMANAQUE ESPORTIVO (EDITORIAL CLARO) ---------- */
