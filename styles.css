@@ -1716,3 +1716,366 @@ input[type="range"] {
   }
   .score-breakdown { grid-template-columns: 1fr 1fr; }
 }
+
+/* =========================================================================
+   TEMAS VISUAIS SELECIONÁVEIS (ALMANAQUE, BROADCAST, BRASFOOT, PRANCHETA)
+   ========================================================================= */
+
+/* Ajustes comuns para temas de fundo claro (textos escuros nos cards/inputs) */
+body[data-theme="almanaque"],
+body[data-theme="broadcast"],
+body[data-theme="brasfoot"],
+body[data-theme="prancheta"] {
+  --shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+
+body[data-theme="almanaque"] .form-group label,
+body[data-theme="broadcast"] .form-group label,
+body[data-theme="brasfoot"] .form-group label,
+body[data-theme="prancheta"] .form-group label,
+body[data-theme="almanaque"] .section-label,
+body[data-theme="broadcast"] .section-label,
+body[data-theme="brasfoot"] .section-label,
+body[data-theme="prancheta"] .section-label,
+body[data-theme="almanaque"] .event-desc,
+body[data-theme="broadcast"] .event-desc,
+body[data-theme="brasfoot"] .event-desc,
+body[data-theme="prancheta"] .event-desc,
+body[data-theme="almanaque"] .score-card strong,
+body[data-theme="broadcast"] .score-card strong,
+body[data-theme="brasfoot"] .score-card strong,
+body[data-theme="prancheta"] .score-card strong,
+body[data-theme="almanaque"] .award-card strong,
+body[data-theme="broadcast"] .award-card strong,
+body[data-theme="brasfoot"] .award-card strong,
+body[data-theme="prancheta"] .award-card strong,
+body[data-theme="almanaque"] .checkbox-toggle,
+body[data-theme="broadcast"] .checkbox-toggle,
+body[data-theme="brasfoot"] .checkbox-toggle,
+body[data-theme="prancheta"] .checkbox-toggle {
+  color: var(--text) !important;
+}
+
+body[data-theme="almanaque"] .offer-card p,
+body[data-theme="broadcast"] .offer-card p,
+body[data-theme="brasfoot"] .offer-card p,
+body[data-theme="prancheta"] .offer-card p,
+body[data-theme="almanaque"] .infra-card p,
+body[data-theme="broadcast"] .infra-card p,
+body[data-theme="brasfoot"] .infra-card p,
+body[data-theme="prancheta"] .infra-card p {
+  color: var(--text-muted) !important;
+}
+
+body[data-theme="almanaque"] .challenge-info-box,
+body[data-theme="broadcast"] .challenge-info-box,
+body[data-theme="brasfoot"] .challenge-info-box,
+body[data-theme="prancheta"] .challenge-info-box {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+body[data-theme="almanaque"] .pos-val,
+body[data-theme="broadcast"] .pos-val,
+body[data-theme="brasfoot"] .pos-val,
+body[data-theme="prancheta"] .pos-val { color: #15803d; }
+
+body[data-theme="almanaque"] .neg-val,
+body[data-theme="broadcast"] .neg-val,
+body[data-theme="brasfoot"] .neg-val,
+body[data-theme="prancheta"] .neg-val { color: #b91c1c; }
+
+body[data-theme="almanaque"] .badge-success,
+body[data-theme="broadcast"] .badge-success,
+body[data-theme="brasfoot"] .badge-success,
+body[data-theme="prancheta"] .badge-success { background: #dcfce7; color: #166534; }
+
+body[data-theme="almanaque"] .badge-info,
+body[data-theme="broadcast"] .badge-info,
+body[data-theme="brasfoot"] .badge-info,
+body[data-theme="prancheta"] .badge-info { background: #e0f2fe; color: #075985; }
+
+body[data-theme="almanaque"] .badge-warning,
+body[data-theme="broadcast"] .badge-warning,
+body[data-theme="brasfoot"] .badge-warning,
+body[data-theme="prancheta"] .badge-warning { background: #fef3c7; color: #92400e; }
+
+body[data-theme="almanaque"] .badge-danger,
+body[data-theme="broadcast"] .badge-danger,
+body[data-theme="brasfoot"] .badge-danger,
+body[data-theme="prancheta"] .badge-danger { background: #fee2e2; color: #991b1b; }
+
+body[data-theme="almanaque"] .pos-GOL,
+body[data-theme="broadcast"] .pos-GOL,
+body[data-theme="brasfoot"] .pos-GOL,
+body[data-theme="prancheta"] .pos-GOL { background: #fef3c7; color: #92400e; }
+
+body[data-theme="almanaque"] .pos-DEF,
+body[data-theme="broadcast"] .pos-DEF,
+body[data-theme="brasfoot"] .pos-DEF,
+body[data-theme="prancheta"] .pos-DEF { background: #e0f2fe; color: #075985; }
+
+body[data-theme="almanaque"] .pos-MEI,
+body[data-theme="broadcast"] .pos-MEI,
+body[data-theme="brasfoot"] .pos-MEI,
+body[data-theme="prancheta"] .pos-MEI { background: #dcfce7; color: #166534; }
+
+body[data-theme="almanaque"] .pos-ATA,
+body[data-theme="broadcast"] .pos-ATA,
+body[data-theme="brasfoot"] .pos-ATA,
+body[data-theme="prancheta"] .pos-ATA { background: #fee2e2; color: #991b1b; }
+
+body[data-theme="almanaque"] .onboarding-step,
+body[data-theme="broadcast"] .onboarding-step,
+body[data-theme="brasfoot"] .onboarding-step,
+body[data-theme="prancheta"] .onboarding-step {
+  background: var(--surface);
+  color: var(--text);
+}
+body[data-theme="almanaque"] .onboarding-step.done,
+body[data-theme="broadcast"] .onboarding-step.done,
+body[data-theme="brasfoot"] .onboarding-step.done,
+body[data-theme="prancheta"] .onboarding-step.done {
+  background: #dcfce7;
+  color: #166534;
+}
+
+body[data-theme="almanaque"] .alert-banner,
+body[data-theme="broadcast"] .alert-banner,
+body[data-theme="brasfoot"] .alert-banner,
+body[data-theme="prancheta"] .alert-banner {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #78350f;
+}
+body[data-theme="almanaque"] .alert-banner.danger,
+body[data-theme="broadcast"] .alert-banner.danger,
+body[data-theme="brasfoot"] .alert-banner.danger,
+body[data-theme="prancheta"] .alert-banner.danger {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #7f1d1d;
+}
+body[data-theme="almanaque"] .alert-chip,
+body[data-theme="broadcast"] .alert-chip,
+body[data-theme="brasfoot"] .alert-chip,
+body[data-theme="prancheta"] .alert-chip {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(15, 23, 42, 0.2);
+}
+
+body[data-theme="almanaque"] .match-events,
+body[data-theme="broadcast"] .match-events,
+body[data-theme="brasfoot"] .match-events,
+body[data-theme="prancheta"] .match-events {
+  background: var(--surface-2);
+  color: var(--text);
+}
+body[data-theme="almanaque"] .match-event-line.goal,
+body[data-theme="broadcast"] .match-event-line.goal,
+body[data-theme="brasfoot"] .match-event-line.goal,
+body[data-theme="prancheta"] .match-event-line.goal {
+  background: #dcfce7;
+  color: #166534;
+}
+
+body[data-theme="almanaque"] .top-scorer-pill,
+body[data-theme="broadcast"] .top-scorer-pill,
+body[data-theme="brasfoot"] .top-scorer-pill,
+body[data-theme="prancheta"] .top-scorer-pill {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+body[data-theme="almanaque"] .btn-danger,
+body[data-theme="broadcast"] .btn-danger,
+body[data-theme="brasfoot"] .btn-danger,
+body[data-theme="prancheta"] .btn-danger {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #f87171;
+}
+
+body[data-theme="almanaque"] .code-textarea,
+body[data-theme="broadcast"] .code-textarea,
+body[data-theme="brasfoot"] .code-textarea,
+body[data-theme="prancheta"] .code-textarea,
+body[data-theme="almanaque"] .form-group input[type="text"],
+body[data-theme="broadcast"] .form-group input[type="text"],
+body[data-theme="brasfoot"] .form-group input[type="text"],
+body[data-theme="prancheta"] .form-group input[type="text"] {
+  background: #ffffff;
+  color: #111827;
+}
+
+/* ---------- 1. ALMANAQUE ESPORTIVO (EDITORIAL CLARO) ---------- */
+body[data-theme="almanaque"] {
+  --bg: #f4efe6;
+  --surface: #fffdf9;
+  --surface-2: #f1eadc;
+  --surface-hover: #e7decb;
+  --border: #161614;
+  --text: #161614;
+  --text-muted: #57534e;
+  --primary: #166534;
+  --radius: 4px;
+  background: #f4efe6;
+}
+body[data-theme="almanaque"] .setup-hero h1 {
+  font-family: "Fraunces", Georgia, serif;
+  background: none;
+  -webkit-text-fill-color: #161614;
+  color: #161614;
+}
+body[data-theme="almanaque"] .topbar {
+  background: #161614;
+  color: #f8f5ef;
+  border-bottom: 4px solid #b91c1c;
+}
+body[data-theme="almanaque"] .topbar .club-meta { color: #d6d3d1; }
+body[data-theme="almanaque"] .topbar .kpi-box {
+  background: #f8f5ef;
+  color: #161614;
+  border: 2px solid #161614;
+  box-shadow: 3px 3px 0 #b91c1c;
+}
+body[data-theme="almanaque"] .card,
+body[data-theme="almanaque"] .setup-card {
+  border: 2px solid #161614;
+  box-shadow: 5px 5px 0 #161614;
+}
+body[data-theme="almanaque"] .card-header h2,
+body[data-theme="almanaque"] .card-header h3,
+body[data-theme="almanaque"] .club-title-row h1 {
+  font-family: "Fraunces", Georgia, serif;
+}
+body[data-theme="almanaque"] .btn-primary {
+  background: #166534;
+  color: #ffffff;
+  border: 2px solid #161614;
+  box-shadow: 3px 3px 0 #161614;
+}
+body[data-theme="almanaque"] .main-nav { background: #ebe4d5; border-bottom: 2px solid #161614; }
+body[data-theme="almanaque"] .nav-tab.active { color: #161614; border-bottom-color: #b91c1c; }
+
+/* ---------- 2. TRANSMISSÃO DE TV / BRASILEIRÃO (BROADCAST) ---------- */
+body[data-theme="broadcast"] {
+  --bg: #eef2f6;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-hover: #e2e8f0;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --primary: #eab308;
+  --radius: 8px;
+  background: #eef2f6;
+}
+body[data-theme="broadcast"] .setup-hero h1 {
+  font-family: "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  background: none;
+  -webkit-text-fill-color: #0f172a;
+  color: #0f172a;
+}
+body[data-theme="broadcast"] .topbar {
+  background: linear-gradient(105deg, #111317 0%, #111317 68%, var(--club-color) 68.3%, var(--club-color) 100%);
+  color: #ffffff;
+  border-bottom: 4px solid #eab308;
+}
+body[data-theme="broadcast"] .topbar .club-meta { color: #cbd5e1; }
+body[data-theme="broadcast"] .topbar .kpi-box { background: rgba(255, 255, 255, 0.96); color: #0f172a; }
+body[data-theme="broadcast"] .main-nav { background: #18181b; border-bottom: 1px solid #27272a; }
+body[data-theme="broadcast"] .nav-tab { color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.04em; }
+body[data-theme="broadcast"] .nav-tab.active { color: #facc15; border-bottom-color: #facc15; }
+body[data-theme="broadcast"] .card-header h2,
+body[data-theme="broadcast"] .card-header h3,
+body[data-theme="broadcast"] .club-title-row h1 {
+  font-family: "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+body[data-theme="broadcast"] .btn-primary {
+  background: #eab308;
+  color: #111317;
+  font-family: "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* ---------- 3. CLÁSSICO BRASFOOT / ELIFOOT (RAIZ) ---------- */
+body[data-theme="brasfoot"] {
+  --bg: #d4d8dc;
+  --surface: #f9fafb;
+  --surface-2: #e5e7eb;
+  --surface-hover: #d1d5db;
+  --border: #9ca3af;
+  --text: #111827;
+  --text-muted: #4b5563;
+  --primary: #16a34a;
+  --radius: 3px;
+  background: #d4d8dc;
+}
+body[data-theme="brasfoot"] .setup-hero h1 {
+  background: none;
+  -webkit-text-fill-color: #14532d;
+  color: #14532d;
+}
+body[data-theme="brasfoot"] .topbar {
+  background: #14532d;
+  color: #ffffff;
+  border-bottom: 3px solid #052e16;
+}
+body[data-theme="brasfoot"] .topbar .club-meta { color: #bbf7d0; }
+body[data-theme="brasfoot"] .topbar .kpi-box {
+  background: #f3f4f6;
+  color: #111827;
+  border: 2px solid #6b7280;
+  font-family: "IBM Plex Mono", monospace;
+}
+body[data-theme="brasfoot"] .card,
+body[data-theme="brasfoot"] .setup-card {
+  border: 2px solid #9ca3af;
+  box-shadow: inset 1px 1px 0 #ffffff, 2px 2px 0 rgba(0, 0, 0, 0.14);
+}
+body[data-theme="brasfoot"] .btn-primary {
+  background: #16a34a;
+  color: #ffffff;
+  border: 2px solid #14532d;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #14532d;
+}
+body[data-theme="brasfoot"] .main-nav { background: #e5e7eb; border-bottom: 2px solid #9ca3af; }
+body[data-theme="brasfoot"] .nav-tab.active { color: #14532d; background: #ffffff; border-bottom-color: #14532d; }
+
+/* ---------- 4. PRANCHETA DO TÉCNICO (QUADRO TÁTICO & FICHAS) ---------- */
+body[data-theme="prancheta"] {
+  --bg: #0f291e;
+  --surface: #faf7f0;
+  --surface-2: #f1ebdf;
+  --surface-hover: #e5dcc9;
+  --border: #c7bfb0;
+  --text: #1c1917;
+  --text-muted: #57534e;
+  --primary: #d97706;
+  --radius: 8px;
+  background: #0f291e;
+}
+body[data-theme="prancheta"] .setup-hero .subtitle,
+body[data-theme="prancheta"] .setup-hero .pillar-chip { color: #e7e5e4; }
+body[data-theme="prancheta"] .setup-hero .pillar-chip { background: #143728; border-color: rgba(255, 255, 255, 0.2); }
+body[data-theme="prancheta"] .topbar {
+  background: #0a1d15;
+  color: #f5f5f4;
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.35);
+}
+body[data-theme="prancheta"] .topbar .club-meta { color: #a7f3d0; }
+body[data-theme="prancheta"] .topbar .kpi-box { background: #faf7f0; color: #1c1917; }
+body[data-theme="prancheta"] .main-nav { background: #133527; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+body[data-theme="prancheta"] .nav-tab { color: #a7f3d0; }
+body[data-theme="prancheta"] .nav-tab.active { color: #fde047; border-bottom-color: #f59e0b; }
+body[data-theme="prancheta"] .btn-primary {
+  background: #d97706;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #92400e;
+}

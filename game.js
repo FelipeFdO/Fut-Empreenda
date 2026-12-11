@@ -4,7 +4,16 @@ const STORAGE_KEY = "clube_gestor_fc_v1";
 const TEACHER_STORAGE_KEY = "clube_gestor_fc_teacher_v1";
 const FORM_URL_STORAGE_KEY = "clube_gestor_fc_form_url_v1";
 const SYNC_URL_STORAGE_KEY = "clube_gestor_fc_sync_url_v1";
+const THEME_STORAGE_KEY = "clube_gestor_fc_theme_v1";
 const DEFAULT_SYNC_URL = "https://script.google.com/macros/s/AKfycbzlzL8dR5SxbcnqnrLIKfogYWPZL8sAZN9ChSJpU35NiRAwDJpI_dwhpjcCJpAjGbQRRQ/exec";
+
+function applyVisualTheme(themeName) {
+  const valid = ["original", "almanaque", "broadcast", "brasfoot", "prancheta"];
+  const chosen = valid.includes(themeName) ? themeName : "original";
+  document.body.dataset.theme = chosen;
+  try { localStorage.setItem(THEME_STORAGE_KEY, chosen); } catch (e) {}
+  document.querySelectorAll(".theme-select").forEach(sel => { sel.value = chosen; });
+}
 
 function getActiveSyncUrl() {
   return (localStorage.getItem(SYNC_URL_STORAGE_KEY) || DEFAULT_SYNC_URL || "").trim();
@@ -3524,6 +3533,16 @@ function resetToSetup() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  // Carrega tema visual salvo (padrão: original)
+  const savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || "original";
+  applyVisualTheme(savedTheme);
+  document.querySelectorAll(".theme-select").forEach(sel => {
+    sel.addEventListener("change", e => {
+      applyVisualTheme(e.target.value);
+      showToast(`Visual alterado para: ${e.target.options[e.target.selectedIndex].text}`);
+    });
+  });
+
   // Criador de Escudo interativo na tela inicial
   const builderCrest = {
     shape: "classic",

@@ -4,9 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clube Gestor FC — Simulador de Gestão de Futebol</title>
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
-<body>
+<body data-theme="original">
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
   <section id="setup-screen" class="screen active">
     <div class="setup-container">
@@ -28,7 +31,16 @@
       </div>
 
       <div class="setup-card">
-        <h2>Configurar Equipe do Desafio</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+          <h2 style="margin-bottom:0;">Configurar Equipe do Desafio</h2>
+          <select id="theme-select-setup" class="select-input theme-select" title="Escolher tema visual">
+            <option value="original">🎨 Tema: Original</option>
+            <option value="almanaque">📰 Tema: Almanaque</option>
+            <option value="broadcast">📺 Tema: Transmissão TV</option>
+            <option value="brasfoot">🕹️ Tema: Clássico Brasfoot</option>
+            <option value="prancheta">📋 Tema: Prancheta</option>
+          </select>
+        </div>
         <form id="setup-form">
           <div class="form-row">
             <div class="form-group">
@@ -177,6 +189,13 @@
 
       <div class="topbar-actions">
         <button id="btn-play-round" class="btn btn-primary btn-play">Jogar Rodada ▶</button>
+        <select id="theme-select-hud" class="select-input theme-select" title="Trocar tema visual">
+          <option value="original">🎨 Original</option>
+          <option value="almanaque">📰 Almanaque</option>
+          <option value="broadcast">📺 TV</option>
+          <option value="brasfoot">🕹️ Brasfoot</option>
+          <option value="prancheta">📋 Prancheta</option>
+        </select>
         <button id="btn-open-progress" class="btn btn-secondary btn-sm" title="Salvar ou enviar progresso ao professor">📤 Progresso</button>
         <button id="btn-reset-game" class="btn btn-ghost btn-sm" title="Reiniciar desafio">↺ Reiniciar</button>
       </div>
@@ -892,7 +911,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=14"></script>
-  <script src="game.js?v=14"></script>
+  <script src="game-data.js?v=15"></script>
+  <script src="game.js?v=15"></script>
 </body>
 </html>
