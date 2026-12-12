@@ -22,6 +22,11 @@
   padding: 0;
 }
 
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
 body {
   font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   background: radial-gradient(circle at top right, #162642 0%, var(--bg) 55%);
@@ -957,6 +962,12 @@ body {
   border-radius: var(--radius);
   padding: 18px 20px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.grid-2 > *, .grid-2-1 > *, .grid-1-2 > *, .grid-3 > * {
+  min-width: 0;
 }
 
 .card-header {
@@ -1731,6 +1742,172 @@ input[type="range"] {
     grid-template-columns: 1fr;
   }
   .score-breakdown { grid-template-columns: 1fr 1fr; }
+}
+
+/* ===================== RESPONSIVIDADE MOBILE (CELULAR) ===================== */
+@media (max-width: 768px) {
+  .setup-container {
+    padding: 20px 14px 36px;
+    gap: 18px;
+  }
+  .setup-hero h1 { font-size: 2rem; }
+  .setup-card { padding: 18px 14px; }
+  .form-row, .mode-picker, .crest-builder-body {
+    grid-template-columns: 1fr;
+  }
+
+  /* Topo deixa de travar metade da tela ao rolar no celular */
+  .topbar {
+    position: static;
+    padding: 12px 14px;
+    gap: 10px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .topbar-club {
+    gap: 10px;
+  }
+  .club-title-row {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .club-title-row h1 { font-size: 1.08rem; }
+
+  .topbar-kpis {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+  }
+  .kpi-box {
+    min-width: 0;
+    padding: 6px 10px;
+  }
+  .kpi-label { font-size: 0.65rem; }
+  .kpi-value { font-size: 0.92rem; }
+
+  .topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+  .topbar-actions .btn-play {
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 0.95rem;
+    white-space: normal;
+  }
+  .topbar-actions .theme-select,
+  .topbar-actions .btn-sm {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.78rem;
+    padding: 7px 8px;
+  }
+
+  /* Barra de abas fixa e fininha no topo ao rolar */
+  .main-nav {
+    position: sticky;
+    top: 0;
+    z-index: 35;
+    padding: 0 8px;
+    gap: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .nav-tab {
+    padding: 10px 9px;
+    font-size: 0.8rem;
+  }
+
+  .alert-banner {
+    margin: 10px 12px 0;
+    padding: 9px 10px;
+  }
+  .alert-chip {
+    font-size: 0.78rem;
+    width: 100%;
+    justify-content: space-between;
+    text-align: left;
+  }
+
+  .main-content {
+    padding: 12px 12px 36px;
+  }
+  .card {
+    padding: 14px 12px;
+  }
+  .card-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  /* Campinho 2D ajustado para caber 4 ou 5 jogadores lado a lado sem cortar */
+  .pitch {
+    padding: 12px 6px;
+    min-height: 310px;
+  }
+  .pitch-rows {
+    min-height: 280px;
+    gap: 10px;
+  }
+  .pitch-row { gap: 3px; }
+  .pitch-player {
+    width: auto;
+    flex: 1 1 0;
+    max-width: 72px;
+    min-width: 0;
+    padding: 2px 1px;
+  }
+  .pitch-badge {
+    width: 32px;
+    height: 32px;
+    font-size: 0.78rem;
+  }
+  .pitch-name {
+    font-size: 0.65rem;
+    padding: 1px 4px;
+    max-width: 100%;
+  }
+  .pitch-energy { font-size: 0.62rem; }
+
+  .bench-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  /* Cards de oferta, patrocínio, comissão e infra empilhados */
+  .offer-card, .infra-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .offer-card .btn, .infra-card .btn {
+    width: 100%;
+  }
+
+  .matchup-preview {
+    padding: 12px 8px;
+    gap: 8px;
+  }
+  .team-side strong { font-size: 0.88rem; }
+  .vs-pill { padding: 6px 10px; font-size: 0.9rem; }
+
+  .scoreboard {
+    padding: 12px 8px;
+    gap: 8px;
+  }
+  .score-numbers { font-size: 1.7rem; }
+
+  .modal { padding: 10px; }
+  .modal-header, .modal-body, .modal-footer { padding: 14px; }
+  .modal-footer { flex-wrap: wrap; }
+  .modal-footer .btn { flex: 1 1 auto; }
+
+  .data-table { font-size: 0.78rem; }
+  .data-table th, .data-table td { padding: 7px 6px; }
 }
 
 /* =========================================================================
