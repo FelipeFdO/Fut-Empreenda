@@ -589,12 +589,16 @@ function makePlayer(pos, minOvr, maxOvr, minAge, maxAge, isYouth = false) {
 
 function refreshMarket() {
   const scoutBonus = state.staff && state.staff.scout ? 2 : 0;
+  // Calibra OVR do mercado conforme a divisão no Modo Carreira
+  const divShift = state.mode === "career"
+    ? ([-5, -2, 1, 4][clamp(state.divisionIndex || 0, 0, 3)] || 0)
+    : 0;
   const positions = ["GOL", "DEF", "DEF", "MEI", "MEI", "MEI", "ATA", "ATA"];
   state.market = positions.map(pos => {
     const tier = nextRand();
-    if (tier > 0.8) return makePlayer(pos, 72 + scoutBonus, 78 + scoutBonus, 22, 29, false);
-    if (tier > 0.35) return makePlayer(pos, 65 + scoutBonus, 72 + scoutBonus, 20, 29, false);
-    return makePlayer(pos, 60 + scoutBonus, 66 + scoutBonus, 18, 23, false);
+    if (tier > 0.8) return makePlayer(pos, clamp(70 + divShift + scoutBonus, 58, 84), clamp(76 + divShift + scoutBonus, 64, 86), 22, 29, false);
+    if (tier > 0.35) return makePlayer(pos, clamp(64 + divShift + scoutBonus, 55, 80), clamp(70 + divShift + scoutBonus, 60, 82), 20, 29, false);
+    return makePlayer(pos, clamp(59 + divShift + scoutBonus, 52, 74), clamp(65 + divShift + scoutBonus, 58, 76), 18, 23, false);
   });
 }
 
@@ -856,21 +860,25 @@ function getCurrentDivision() {
   return DIVISIONS_CATALOG[clamp(state.divisionIndex || 0, 0, DIVISIONS_CATALOG.length - 1)];
 }
 
-// Curva de demanda realista para bilheteria
+// Curva de demanda realista para bilheteria (cresce junto com a base de sócios e a divisão!)
 function estimateTicketDemand(price, opponent) {
-  const stadium = INFRA_CATALOG.stadium.levels[state.infra.stadium - 1];
+  const stadium = INFRA_CATALOG.stadium.levels[(state.infra.stadium || 1) - 1];
   const oppPrestige = opponent ? opponent.prestige : 70;
-  // Preço de referência ideal cresce com moral e prestígio do adversário
-  const fairPrice = 38 + (state.morale * 0.32) + ((oppPrestige - 60) * 0.45);
+  const divBoost = state.mode === "career" ? (state.divisionIndex || 0) * 5 : 8;
+  const memberRatio = clamp(state.members / getMembersGoal(), 0.25, 1.4);
+
+  // Preço de referência ideal cresce com moral, prestígio do adversário, divisão e força da torcida
+  const fairPrice = 34 + (state.morale * 0.30) + ((oppPrestige - 60) * 0.4) + divBoost + (memberRatio * 12);
   const ratio = price / fairPrice;
 
-  // Ocupação cai fortemente se passar muito do preço justo
-  let occupancy = 1.08 - Math.pow(Math.max(0, ratio - 0.55), 1.65) * 0.62;
-  occupancy = clamp(occupancy, 0.12, 0.98);
+  // Base de sócios e fase do clube impulsionam a lotação (chega até 100% quando a torcida cresce!)
+  const crowdMomentum = 0.84 + memberRatio * 0.28;
+  let occupancy = crowdMomentum - Math.pow(Math.max(0, ratio - 0.58), 1.65) * 0.62;
+  occupancy = clamp(occupancy, 0.14, 1.0);
 
   const attendance = Math.round(stadium.capacity * occupancy);
   const revenue = attendance * price;
-  const moraleDelta = price > fairPrice * 1.25 ? -3 : price < fairPrice * 0.78 ? 2 : 0;
+  const moraleDelta = price > fairPrice * 1.28 ? -3 : price < fairPrice * 0.76 ? 2 : 0;
 
   return {
     capacity: stadium.capacity,
@@ -879,6 +887,32 @@ function estimateTicketDemand(price, opponent) {
     revenue,
     moraleDelta
   };
+}
+
+// Exigências realistas de estrutura (CT) e divisão para contratar grandes jogadores
+function checkPlayerNegotiationRequirements(player) {
+  const ctLevel = state.infra.training || 1;
+  const isCareer = state.mode === "career";
+  const divIdx = state.divisionIndex || 0; // 0=D, 1=C, 2=B, 3=A
+
+  if (player.ovr >= 85) {
+    if (isCareer && divIdx < 3) {
+      return { ok: false, msg: `❌ ${player.name} (OVR ${player.ovr}) recusou! Craques mundiais só aceitam jogar na Série A.` };
+    }
+    if (ctLevel < 3) {
+      return { ok: false, msg: `❌ ${player.name} (OVR ${player.ovr}) recusou! Exige CT Geral Nível 3 ou superior.` };
+    }
+  } else if (player.ovr >= 80) {
+    if (isCareer && divIdx < 2) {
+      return { ok: false, msg: `❌ ${player.name} (OVR ${player.ovr}) recusou! Atletas desse nível exigem disputar Série B ou Série A.` };
+    }
+    if (ctLevel < 3) {
+      return { ok: false, msg: `❌ ${player.name} (OVR ${player.ovr}) recusou! Exige estrutura de CT Geral Nível 3+.` };
+    }
+  } else if (player.ovr >= 74 && ctLevel < 2) {
+    return { ok: false, msg: `❌ ${player.name} (OVR ${player.ovr}) recusou! Jogadores OVR 74+ exigem CT Geral Nível 2+ (não aceitam Campo Simples).` };
+  }
+  return { ok: true };
 }
 
 // ===================== AÇÕES DO JOGADOR =====================
@@ -1073,6 +1107,11 @@ function buyPlayer(marketId) {
   const idx = state.market.findIndex(p => p.id === marketId);
   if (idx === -1) return;
   const p = state.market[idx];
+  const reqCheck = checkPlayerNegotiationRequirements(p);
+  if (!reqCheck.ok) {
+    showToast(reqCheck.msg);
+    return;
+  }
   const price = getEffectiveMarketPrice(p);
   if (state.cash < price) {
     showToast("Caixa insuficiente para contratar este jogador!");
@@ -1458,19 +1497,23 @@ function playCurrentRound() {
     state.members = Math.max(300, state.members - randInt(25, 70));
   }
 
-  // Desgaste & recuperação do elenco (com Preparador Físico + DM + CT setorizado + Técnico)
+  // Desgaste & recuperação realista (jogar 90 min sempre cansa no mínimo 6% de energia!)
   const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus;
   const fitnessBonus = state.staff.fitness ? 6 : 0;
-  const benchRelief = Math.round(getBenchBonus() * 2);
+  const benchRelief = Math.round(getBenchBonus() * 1.5);
   const ctGrowth = INFRA_CATALOG.training.levels[(state.infra.training || 1) - 1].growthBonus;
   const ctDefGrowth = INFRA_CATALOG.ct_defense.levels[(state.infra.ct_defense || 1) - 1].growthBonus;
   const ctMidGrowth = INFRA_CATALOG.ct_midfield.levels[(state.infra.ct_midfield || 1) - 1].growthBonus;
   const ctAtkGrowth = INFRA_CATALOG.ct_attack.levels[(state.infra.ct_attack || 1) - 1].growthBonus;
   const coachGrowth = coach.growthBonus || 0;
 
-  const tacticDrain = state.tactic === "offensive" ? 19 : state.tactic === "defensive" ? 11 : 15;
-  const trainRecovery = state.training === "recovery" ? 12 : state.training === "intensive" ? -5 : 0;
+  const tacticDrain = state.tactic === "offensive" ? 21 : state.tactic === "defensive" ? 13 : 17;
+  const trainRecovery = state.training === "recovery" ? 10 : state.training === "intensive" ? -5 : 0;
   const trainGrowthMult = state.training === "intensive" ? 2.0 : state.training === "recovery" ? 0.4 : 1.0;
+
+  // DM + Preparador reduzem o desgaste em campo (sem jamais virar ganho de energia jogando 90 min!)
+  const starterMitigation = Math.round((medBonus + fitnessBonus) * 0.45) + benchRelief;
+  const netStarterDrain = Math.max(6, tacticDrain - starterMitigation - (trainRecovery > 0 ? Math.round(trainRecovery * 0.4) : trainRecovery));
 
   let hadInjury = false;
   const injuryRisk = state.infra.medical >= 3 ? 0.05 : state.infra.medical === 2 ? 0.12 : 0.22;
@@ -1479,13 +1522,13 @@ function playCurrentRound() {
     // Recupera lesionados da rodada anterior
     if (p.injuredRounds > 0) {
       p.injuredRounds--;
-      p.energy = clamp(p.energy + 18 + medBonus, 55, 100);
+      p.energy = clamp(p.energy + 20 + medBonus, 55, 100);
       return;
     }
 
     if (p.starter) {
       const wasExhausted = p.energy < 50;
-      p.energy = clamp(p.energy - tacticDrain + medBonus + fitnessBonus + benchRelief + trainRecovery, 35, 100);
+      p.energy = clamp(p.energy - netStarterDrain, 35, 100);
       if (wasExhausted && !hadInjury && nextRand() < injuryRisk) {
         p.injuredRounds = 1;
         p.starter = false;
@@ -1493,7 +1536,8 @@ function playCurrentRound() {
         addNews(`🏥 Lesão muscular! ${p.name} jogou exausto e ficará fora da próxima rodada.`);
       }
     } else {
-      p.energy = clamp(p.energy + 18 + medBonus + fitnessBonus + trainRecovery, 45, 100);
+      // No banco, DM + Preparador Físico fazem a recuperação brilhar!
+      p.energy = clamp(p.energy + 18 + medBonus + fitnessBonus + Math.max(0, trainRecovery), 45, 100);
     }
 
     // Evolução influenciada por CT Geral + CT do Setor + Técnico
@@ -2041,16 +2085,18 @@ function startNextCareerSeason() {
   const nextClubsByDiv = ranked.map(list => [...list]);
 
   // Move Top 2 de cada divisão (0->1, 1->2, 2->3) e Últimos 2 (1->0, 2->1, 3->2)
+  // Quem sobe ou vai bem no G4 evolui; quem cai perde força!
+  for (let d = 0; d < 4; d++) {
+    ranked[d].forEach((c, idx) => {
+      if (c.isPlayer) return;
+      if (idx === 0) c.ovr = Math.min(84, (c.ovr || 65) + 2);
+      else if (idx <= 2) c.ovr = Math.min(83, (c.ovr || 65) + 1);
+      else if (idx >= 6) c.ovr = Math.max(54, (c.ovr || 65) - 2);
+    });
+  }
   for (let d = 0; d < 3; d++) {
     const promoted = ranked[d].slice(0, 2);
     const relegated = ranked[d + 1].slice(-2);
-
-    promoted.forEach(c => {
-      if (!c.isPlayer) c.ovr = Math.min(82, (c.ovr || 65) + 1);
-    });
-    relegated.forEach(c => {
-      if (!c.isPlayer) c.ovr = Math.max(55, (c.ovr || 65) - 1);
-    });
 
     const promIds = new Set(promoted.map(c => c.id));
     const relIds = new Set(relegated.map(c => c.id));
@@ -2316,12 +2362,18 @@ function checkPostRoundEvents() {
     return;
   }
 
-  const dilemma = MANAGEMENT_DILEMMAS.find(
-    d => d.round === state.round && !state.triggeredDilemmas.includes(d.id)
-  );
+  if (!DILEMMA_ROUNDS.includes(state.round)) return;
+  const roundTag = `S${state.season || 1}_R${state.round}`;
+  if (state.triggeredDilemmas.includes(roundTag)) return;
+
+  // Escolhe um dilema do catálogo de 12 ainda não usado nesta temporada
+  const available = MANAGEMENT_DILEMMAS.filter(d => !state.triggeredDilemmas.includes(d.id));
+  const pool = available.length > 0 ? available : MANAGEMENT_DILEMMAS;
+  const pickRng = createRng(hashSeed(`${state.seed}_${roundTag}_DILEMMA`));
+  const dilemma = pool[Math.floor(pickRng() * pool.length)];
   if (!dilemma) return;
 
-  state.triggeredDilemmas.push(dilemma.id);
+  state.triggeredDilemmas.push(roundTag, dilemma.id);
   saveState();
 
   const modal = document.getElementById("event-modal");
@@ -3020,7 +3072,7 @@ function renderSquad() {
           <input type="checkbox" ${p.starter ? "checked" : ""} ${disableCheck ? `disabled title="${injured ? "Jogador lesionado (1 rod.)" : "Limite de 11 titulares atingido. Desmarque um titular primeiro."}"` : ""} onchange="toggleStarter('${p.id}')" />
         </td>
         <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
-        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<strong>${p.name}</strong>${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}${injured ? '<span class="badge badge-danger">🏥 DM</span>' : ""}</span></td>
+        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<button type="button" class="player-link" onclick="openPlayerDetail('squad','${p.id}')">${p.name}</button>${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}${injured ? '<span class="badge badge-danger">🏥 DM</span>' : ""}</span></td>
         <td>${p.age}</td>
         <td><span class="ovr-pill">${p.ovr}</span></td>
         <td><span class="energy-pill ${energyClass}">${p.energy}%</span></td>
@@ -3113,7 +3165,7 @@ function renderMarketAndYouth() {
       return `
       <tr>
         <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
-        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<strong>${p.name}</strong></span></td>
+        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<button type="button" class="player-link" onclick="openPlayerDetail('market','${p.id}')">${p.name}</button></span></td>
         <td>${p.age}</td>
         <td><span class="ovr-pill">${p.ovr}</span></td>
         <td><span class="badge badge-info">${p.pot}</span></td>
@@ -3767,10 +3819,16 @@ function renderStats() {
         }
       }
 
+      const detailCall = item.isMine
+        ? `openPlayerDetail('squad','${p.id}')`
+        : (item.leagueClubId && statsScope === "league")
+          ? `openPlayerDetail('rival','${item.leagueClubId}','${p.id}')`
+          : `openPlayerDetail('world','${encodeURIComponent(item.key)}')`;
+
       return `
         <tr class="${item.isMine ? "is-player-row" : ""}">
           <td><strong>${idx + 1}º</strong></td>
-          <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<strong>${p.name}</strong>${item.isWorldStar ? ' <span class="badge badge-warning">⭐ Craque</span>' : ""}</span></td>
+          <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<button type="button" class="player-link" onclick="${detailCall}">${p.name}</button>${item.isWorldStar ? ' <span class="badge badge-warning">⭐ Craque</span>' : ""}</span></td>
           <td><span class="club-cell">${renderCrestSVG(c.crest, c.short, 20)}<span>${c.name}</span></span></td>
           <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
           <td>${p.age}</td>
@@ -3793,6 +3851,11 @@ function makeWorldOffer(encodedKey) {
   if (!entry || entry.isMine) return;
 
   const p = entry.player;
+  const reqCheck = checkPlayerNegotiationRequirements(p);
+  if (!reqCheck.ok) {
+    showToast(reqCheck.msg);
+    return;
+  }
   const mult = state.staff && state.staff.scout ? 1.15 : 1.25;
   const price = entry.isWorldStar ? p.value : Math.round((p.value * mult) / 10000) * 10000;
   if (state.cash < price) {
@@ -3856,6 +3919,11 @@ function makeRivalOffer(clubId, playerId) {
   const idx = rival.roster.findIndex(p => p.id === playerId);
   if (idx === -1) return;
   const target = rival.roster[idx];
+  const reqCheck = checkPlayerNegotiationRequirements(target);
+  if (!reqCheck.ok) {
+    showToast(reqCheck.msg);
+    return;
+  }
 
   const mult = state.staff && state.staff.scout ? 1.15 : 1.25;
   const offerPrice = Math.round((target.value * mult) / 10000) * 10000;
@@ -4188,6 +4256,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (clubSel) clubSel.value = "ALL";
       renderStats();
     });
+  });
+
+  document.getElementById("btn-close-pd").addEventListener("click", () => {
+    document.getElementById("player-detail-modal").classList.add("hidden");
   });
 
   // Modal QR Code (tela inicial)
@@ -4586,6 +4658,112 @@ async function fetchClassOpponentsList(myClubName, myManagerName) {
     if (filtered.length >= 7) break;
   }
   return filtered;
+}
+
+function openPlayerDetail(source, idOrKey, extraId = null) {
+  let p = null;
+  let clubLabel = state.clubName;
+  let actionBtnHtml = "";
+
+  if (source === "squad") {
+    p = state.squad.find(x => x.id === idOrKey);
+    clubLabel = `${state.clubName} (Seu Elenco)`;
+    if (p) {
+      const sellVal = Math.round(p.value * 0.9);
+      actionBtnHtml = `
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleStarter('${p.id}');document.getElementById('player-detail-modal').classList.add('hidden');">
+          ${p.starter ? "Enviar ao Banco" : "Escalar Titular"}
+        </button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('player-detail-modal').classList.add('hidden');sellPlayer('${p.id}');">
+          Vender (${formatMoney(sellVal)})
+        </button>
+      `;
+    }
+  } else if (source === "market") {
+    p = state.market.find(x => x.id === idOrKey);
+    clubLabel = "Mercado Livre";
+    if (p) {
+      const price = getEffectiveMarketPrice(p);
+      actionBtnHtml = `
+        <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('player-detail-modal').classList.add('hidden');buyPlayer('${p.id}');" ${!isTransferWindowOpen() || state.cash < price ? "disabled" : ""}>
+          ${isTransferWindowOpen() ? `Contratar (${formatMoney(price)})` : "🔒 Janela Fechada"}
+        </button>
+      `;
+    }
+  } else if (source === "rival") {
+    const rival = getClubById(idOrKey);
+    if (rival && Array.isArray(rival.roster)) {
+      p = rival.roster.find(x => x.id === extraId);
+      clubLabel = rival.name;
+      if (p) {
+        const mult = state.staff && state.staff.scout ? 1.15 : 1.25;
+        const offer = Math.round((p.value * mult) / 10000) * 10000;
+        actionBtnHtml = `
+          <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('player-detail-modal').classList.add('hidden');makeRivalOffer('${rival.id}','${p.id}');" ${!isTransferWindowOpen() || state.cash < offer ? "disabled" : ""}>
+            ${isTransferWindowOpen() ? `💸 Propor ${formatMoney(offer)}` : "🔒 Janela Fechada"}
+          </button>
+        `;
+      }
+    }
+  } else if (source === "world") {
+    const key = decodeURIComponent(idOrKey);
+    const entry = _lastWorldEntriesCache.find(e => e.key === key);
+    if (entry) {
+      p = entry.player;
+      clubLabel = entry.club.name;
+      const mult = state.staff && state.staff.scout ? 1.15 : 1.25;
+      const price = entry.isWorldStar ? p.value : Math.round((p.value * mult) / 10000) * 10000;
+      actionBtnHtml = !entry.isMine ? `
+        <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('player-detail-modal').classList.add('hidden');makeWorldOffer('${idOrKey}');" ${!isTransferWindowOpen() || state.cash < price ? "disabled" : ""}>
+          ${isTransferWindowOpen() ? `🌍 Negociar (${formatMoney(price)})` : "🔒 Janela Fechada"}
+        </button>
+      ` : `<span class="badge badge-success">No Seu Elenco</span>`;
+    }
+  }
+
+  if (!p) return;
+
+  const role = getPlayerRole(p);
+  const nat = NATIONALITIES_CATALOG[p.nat] || NATIONALITIES_CATALOG.BR;
+  const pot = p.pot || p.ovr;
+  const growthRoom = Math.max(0, pot - p.ovr);
+  const reqCheck = source !== "squad" ? checkPlayerNegotiationRequirements(p) : { ok: true };
+
+  document.getElementById("pd-club-badge").textContent = clubLabel;
+  document.getElementById("pd-name").innerHTML = `<span class="player-name-cell">${renderFlagSVG(p.nat)}<span>${p.name}</span></span>`;
+  document.getElementById("pd-body").innerHTML = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <span class="pos-tag pos-${p.pos}">${role}</span>
+      <span class="badge badge-neutral">${ROLE_LABELS[role] || role}</span>
+      <span class="badge badge-neutral">${nat.name}</span>
+      <span class="badge badge-neutral">${p.age} anos</span>
+      ${p.fromYouth ? `<span class="badge badge-success">🌱 Base do Clube</span>` : ""}
+      ${p.injuredRounds > 0 ? `<span class="badge badge-danger">🏥 Lesionado (${p.injuredRounds} rod.)</span>` : ""}
+    </div>
+
+    <div class="pd-grid">
+      <div class="pd-stat"><span>Força (OVR)</span><strong>${p.ovr}</strong></div>
+      <div class="pd-stat"><span>Potencial (POT)</span><strong class="pos-val">${pot}</strong></div>
+      <div class="pd-stat"><span>Margem Evolução</span><strong>+${growthRoom}</strong></div>
+      <div class="pd-stat"><span>Jogos (Temp.)</span><strong>${p.matchesPlayed || 0}</strong></div>
+      <div class="pd-stat"><span>⚽ Gols</span><strong>${p.goals || 0}</strong></div>
+      <div class="pd-stat"><span>Energia</span><strong>${p.energy ?? 95}%</strong></div>
+    </div>
+
+    <div class="squad-summary-box">
+      <div class="line-item"><span>Valor de Mercado</span><strong class="pos-val">${formatMoney(p.value)}</strong></div>
+      <div class="line-item"><span>Salário por Rodada</span><strong class="neg-val">${formatMoney(p.salary)}</strong></div>
+      ${source !== "squad" ? `<div class="line-item"><span>Interesse em Assinar</span><strong class="${reqCheck.ok ? "pos-val" : "neg-val"}">${reqCheck.ok ? "✅ Aceita negociar" : "🔒 Exige mais estrutura/divisão"}</strong></div>` : ""}
+    </div>
+    ${!reqCheck.ok ? `<div class="alert-banner danger" style="margin:10px 0 0;font-size:0.82rem;">${reqCheck.msg}</div>` : ""}
+  `;
+
+  document.getElementById("pd-footer").innerHTML = `
+    ${actionBtnHtml}
+    <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('player-detail-modal').classList.add('hidden');">Fechar</button>
+  `;
+
+  document.getElementById("player-detail-modal").classList.remove("hidden");
 }
 
 function openQrModal() {

@@ -282,6 +282,36 @@ body {
   gap: 6px;
 }
 
+.player-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline dotted rgba(148, 163, 184, 0.55);
+  text-underline-offset: 3px;
+}
+.player-link:hover { color: var(--primary); }
+
+.pd-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.pd-stat {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px;
+  text-align: center;
+}
+.pd-stat span { display: block; font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; }
+.pd-stat strong { font-size: 1.15rem; }
+
 .club-cell {
   display: inline-flex;
   align-items: center;

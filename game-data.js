@@ -983,11 +983,12 @@ const MARKETING_CAMPAIGNS = [
   }
 ];
 
-// Dilemas Empreendedores (disparados em rodadas específicas para todos na mesma turma)
+// Catálogo de 12 Dilemas Empreendedores (sorteia 6 diferentes por temporada em R2, R4, R6, R8, R10 e R12)
+const DILEMMA_ROUNDS = [2, 4, 6, 8, 10, 12];
+
 const MANAGEMENT_DILEMMAS = [
   {
-    id: "dilemma_r3",
-    round: 3,
+    id: "dilemma_pol_sponsor",
     title: "Proposta de Patrocínio Polêmico",
     desc: "Uma marca de reputação duvidosa oferece R$ 320.000 à vista por uma ação pontual na camisa. Porém, parte da torcida ameaça boicotar o estádio se o clube aceitar.",
     choices: [
@@ -1013,10 +1014,9 @@ const MANAGEMENT_DILEMMAS = [
     ]
   },
   {
-    id: "dilemma_r6",
-    round: 6,
-    title: "Proposta Internacional pelo Artilheiro",
-    desc: "Um clube estrangeiro observou seu melhor atacante/jogador de maior valor e enviou uma proposta com ágio de 35% acima do valor de mercado!",
+    id: "dilemma_intl_offer",
+    title: "Proposta Internacional pelo Destaque",
+    desc: "Um clube estrangeiro observou seu jogador de maior valor e enviou uma proposta com ágio de 35% acima do valor de mercado!",
     choices: [
       {
         label: "Vender o jogador com ágio de +35%",
@@ -1047,8 +1047,7 @@ const MANAGEMENT_DILEMMAS = [
     ]
   },
   {
-    id: "dilemma_r9",
-    round: 9,
+    id: "dilemma_pitch_rain",
     title: "Crise no Gramado do Estádio",
     desc: "Fortes chuvas danificaram o gramado. Você pode fazer uma reforma completa de drenagem ou apenas um reparo provisório.",
     choices: [
@@ -1074,27 +1073,231 @@ const MANAGEMENT_DILEMMAS = [
     ]
   },
   {
-    id: "dilemma_r12",
-    round: 12,
-    title: "Reta Final: Bicho (Premiação Extra) para o Elenco",
-    desc: "Faltam apenas 3 rodadas decisivas! O capitão sugere uma premiação coletiva de R$ 160.000 para inflamar o elenco na reta final.",
+    id: "dilemma_bonus_sprint",
+    title: "Bicho (Premiação Extra) para o Elenco",
+    desc: "O capitão sugere uma premiação coletiva de R$ 160.000 para inflamar o vestiário na sequência decisiva de jogos.",
     choices: [
       {
         label: "Pagar premiação de incentivo (R$ 160.000)",
-        sub: "Recupera +15 de energia do elenco e dá +10% de moral para o sprint final.",
+        sub: "Recupera +12 de energia do elenco e dá +10% de moral.",
         effect: (state) => {
           state.cash -= 160000;
-          state.squad.forEach(p => { p.energy = clamp(p.energy + 15, 30, 100); });
+          state.squad.forEach(p => { p.energy = clamp(p.energy + 12, 30, 100); });
           state.morale = clamp(state.morale + 10, 15, 100);
-          return "Vestiário pegando fogo! Elenco recuperado e motivado para a reta final.";
+          return "Vestiário pegando fogo! Elenco recuperado e motivado.";
         }
       },
       {
         label: "Manter disciplina orçamentária (R$ 0)",
-        sub: "Preserva o caixa final e o resultado financeiro, sem bônus extra no vestiário.",
+        sub: "Preserva o caixa e o DRE, com leve queda de moral (-3%).",
         effect: (state) => {
           state.morale = clamp(state.morale - 3, 15, 100);
-          return "Disciplina financeira mantida. O caixa segue protegido para o fechamento.";
+          return "Disciplina financeira mantida. O caixa segue protegido.";
+        }
+      }
+    ]
+  },
+  {
+    id: "dilemma_naming_rights",
+    title: "Proposta de Naming Rights do Estádio",
+    desc: "Uma rede de supermercados quer batizar o estádio por esta temporada, pagando R$ 280.000 à vista. Parte da torcida tradicional prefere manter o nome histórico.",
+    choices: [
+      {
+        label: "Vender Naming Rights (+R$ 280.000)",
+        sub: "Ótimo reforço de caixa, mas reduz Moral em -5%.",
+        effect: (state) => {
+          state.cash += 280000;
+          state.morale = clamp(state.morale - 5, 15, 100);
+          return "Naming Rights fechado! +R$ 280.000 no caixa do clube.";
+        }
+      },
+      {
+        label: "Preservar o nome tradicional do estádio",
+        sub: "Torcida vibra com a identidade (+6% moral e +120 sócios).",
+        effect: (state) => {
+          state.morale = clamp(state.morale + 6, 15, 100);
+          state.members += 120;
+          return "Tradição preservada! +6% moral e +120 sócios-torcedores.";
+        }
+      }
+    ]
+  },
+  {
+    id: "dilemma_friendly_tour",
+    title: "Convite para Amistoso Internacional Lucrativo",
+    desc: "Um promotor oferece R$ 260.000 de cachê para um amistoso festivo no meio da semana. Porém, a viagem cansará os titulares.",
+    choices: [
+      {
+        label: "Aceitar o amistoso (+R$ 260.000 e +140 sócios)",
+        sub: "Gera caixa e mídia, mas tira -14 de energia de todo o elenco.",
+        effect: (state) => {
+          state.cash += 260000;
+          state.members += 140;
+          state.squad.forEach(p => { p.energy = clamp(p.energy - 14, 30, 100); });
+          return "Amistoso lotado! +R$ 260.000 no caixa, mas elenco voltou cansado (-14 energia).";
+        }
+      },
+      {
+        label: "Recusar para focar no campeonato",
+        sub: "Elenco descansa (+8 energia) e mantém o foco esportivo.",
+        effect: (state) => {
+          state.squad.forEach(p => { p.energy = clamp(p.energy + 8, 30, 100); });
+          return "Você priorizou o desempenho físico: elenco ganhou +8 de energia!";
+        }
+      }
+    ]
+  },
+  {
+    id: "dilemma_social_action",
+    title: "Projeto Social nas Escolas da Cidade",
+    desc: "A secretaria de educação convidou o clube para doar ingressos e kits esportivos em escolas públicas (custo de R$ 90.000).",
+    choices: [
+      {
+        label: "Investir no projeto social (R$ 90.000)",
+        sub: "Fortalece a marca na comunidade: +10% moral e +260 novos sócios!",
+        effect: (state) => {
+          state.cash -= 90000;
+          state.morale = clamp(state.morale + 10, 15, 100);
+          state.members += 260;
+          return "Ação social emocionante! +10% de moral e +260 sócios-torcedores.";
+        }
+      },
+      {
+        label: "Apenas enviar atletas para palestra gratuita (R$ 0)",
+        sub: "Sem custo de caixa, gera pequeno ganho de imagem (+3% moral).",
+        effect: (state) => {
+          state.morale = clamp(state.morale + 3, 15, 100);
+          return "Boa presença institucional sem comprometer o orçamento (+3% moral).";
+        }
+      }
+    ]
+  },
+  {
+    id: "dilemma_streaming",
+    title: "Contrato de Bastidores com Plataforma de Streaming",
+    desc: "Uma plataforma quer gravar um documentário no vestiário pagando R$ 220.000, mas as câmeras podem gerar pressão extra nos atletas.",
+    choices: [
+      {
+        label: "Fechar documentário (+R$ 220.000 e +180 sócios)",
+        sub: "Dinheiro e visibilidade nacional, porém gera -6% de moral por pressão interna.",
+        effect: (state) => {
+          state.cash += 220000;
+          state.members += 180;
+          state.morale = clamp(state.morale - 6, 15, 100);
+          return "Documentário anunciado! +R$ 220.000 e +180 sócios, com leve pressão no vestiário.";
+        }
+      },
+      {
+        label: "Manter o vestiário blindado",
+        sub: "Elenco agradece a privacidade (+5% moral).",
+        effect: (state) => {
+          state.morale = clamp(state.morale + 5, 15, 100);
+          return "Vestiário fechado e unido (+5% moral).";
+        }
+      }
+    ]
+  },
+  {
+    id: "dilemma_locker_ego",
+    title: "Conflito de Salários no Vestiário",
+    desc: "Um titular importante reclamou que ganha menos que colegas com o mesmo OVR e pediu um reajuste salarial de +R$ 8.000/rodada.",
+    choices: [
+      {
+        label: "Conceder reajuste salarial (+R$ 8.000/rod.)",
+        sub: "Mantém a harmonia no vestiário (+6% moral) e o jogador sobe +1 OVR!",
+        effect: (state) => {
+          const starters = state.squad.filter(p => p.starter).sort((a, b) => b.ovr - a.ovr);
+          const star = starters[0];
+          if (star) {
+            star.salary += 8000;
+            if (star.ovr < star.pot) star.ovr++;
+          }
+          state.morale = clamp(state.morale + 6, 15, 100);
+          return star ? `${star.name} renovou motivado (+1 OVR e +6% moral)!` : "Harmonia mantida.";
+        }
+      },
+      {
+        label: "Recusar para manter o teto salarial",
+        sub: "Protege a folha salarial fixa, mas gera atrito (-7% moral).",
+        effect: (state) => {
+          state.morale = clamp(state.morale - 7, 15, 100);
+          return "Teto salarial respeitado! O vestiário chiou um pouco (-7% moral).";
+        }
+      }
+    ]
+  },
+  {
+    id: "dilemma_youth_clinic",
+    title: "Intercâmbio Técnico na Base",
+    desc: "Um clube parceiro europeu oferece um intercâmbio rápido de 1 semana para seus jovens atletas por R$ 110.000.",
+    choices: [
+      {
+        label: "Pagar intercâmbio (R$ 110.000)",
+        sub: "Até 2 jogadores com idade ≤ 22 anos evoluem +1 OVR imediatamente!",
+        effect: (state) => {
+          state.cash -= 110000;
+          const kids = state.squad.filter(p => p.age <= 22 && p.ovr < p.pot).slice(0, 2);
+          kids.forEach(k => {
+            k.ovr++;
+            k.value = Math.round((k.value * 1.12) / 10000) * 10000;
+          });
+          return kids.length > 0
+            ? `Intercâmbio incrível! ${kids.map(k => k.name).join(" e ")} evoluíram +1 OVR!`
+            : "Investimento feito, mas os jovens já estavam no teto de potencial.";
+        }
+      },
+      {
+        label: "Recusar e economizar caixa",
+        sub: "Mantém R$ 110.000 reservados para outras prioridades.",
+        effect: () => "Você optou por preservar o caixa nesta rodada."
+      }
+    ]
+  },
+  {
+    id: "dilemma_ticket_promo",
+    title: "Pressão por Promoção 'Todos ao Estádio'",
+    desc: "A torcida organizada pede uma ação promocional de descontos e brindes no próximo jogo (custo operacional de R$ 75.000).",
+    choices: [
+      {
+        label: "Apoiar a festa da torcida (R$ 75.000)",
+        sub: "Ganha +9% de moral e +220 novos sócios-torcedores!",
+        effect: (state) => {
+          state.cash -= 75000;
+          state.morale = clamp(state.morale + 9, 15, 100);
+          state.members += 220;
+          return "Festa linda nas arquibancadas! +9% moral e +220 sócios.";
+        }
+      },
+      {
+        label: "Manter operação normal (R$ 0)",
+        sub: "Sem custo adicional, moral cai levemente (-2%).",
+        effect: (state) => {
+          state.morale = clamp(state.morale - 2, 15, 100);
+          return "Operação padrão mantida sem custo extra.";
+        }
+      }
+    ]
+  },
+  {
+    id: "dilemma_energy_bill",
+    title: "Reajuste na Conta de Energia & Impostos",
+    desc: "Os custos de energia dos refletores e impostos municipais subiram inesperadamente. Como lidar com a fatura extra de R$ 140.000?",
+    choices: [
+      {
+        label: "Pagar à vista com desconto (R$ 120.000)",
+        sub: "Sai do caixa agora, mas evita dívidas e mantém a reputação limpa (+3% moral).",
+        effect: (state) => {
+          state.cash -= 120000;
+          state.morale = clamp(state.morale + 3, 15, 100);
+          return "Contas em dia com desconto! Clube elogiado pela gestão responsável.";
+        }
+      },
+      {
+        label: "Parcelar via linha bancária (+R$ 150.000 dívida)",
+        sub: "Preserva o caixa hoje, mas aumenta a dívida com juros de 8%/rodada.",
+        effect: (state) => {
+          state.debt += 150000;
+          return "Fatura refinanciada: caixa preservado hoje, dívida subiu em R$ 150.000.";
         }
       }
     ]
