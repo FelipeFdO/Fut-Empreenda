@@ -4264,6 +4264,28 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("player-detail-modal").classList.add("hidden");
   });
 
+  // Debug Menu Secreto: 5 cliques no escudo ou Ctrl+Shift+D (PIN: PROF2026)
+  let crestClickCount = 0;
+  let crestClickTimer = null;
+  document.getElementById("club-crest").addEventListener("click", () => {
+    crestClickCount++;
+    clearTimeout(crestClickTimer);
+    crestClickTimer = setTimeout(() => { crestClickCount = 0; }, 1600);
+    if (crestClickCount >= 5) {
+      crestClickCount = 0;
+      promptOpenDebugModal();
+    }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "d") {
+      e.preventDefault();
+      promptOpenDebugModal();
+    }
+  });
+  document.getElementById("btn-close-debug").addEventListener("click", () => {
+    document.getElementById("debug-modal").classList.add("hidden");
+  });
+
   // Modal QR Code (tela inicial)
   document.getElementById("btn-open-qr").addEventListener("click", openQrModal);
   document.getElementById("btn-close-qr").addEventListener("click", () => {
@@ -4338,6 +4360,7 @@ function applyUrlParamsOnLoad() {
 }
 
 function getFinancialStatusInfo(s = state) {
+  if (s.debugUsed) return { key: "debug", label: "🛠️ DEBUG", badge: "badge-danger" };
   if (s.bankrupt) return { key: "bankrupt", label: "🔴 Falido", badge: "badge-danger" };
   if (s.recoveryRounds > 0) return { key: "recovery", label: `🟠 Rec. Judicial (${s.recoveryRounds}/${GAME_CONFIG.MAX_RECOVERY_ROUNDS})`, badge: "badge-warning" };
   if (s.cash < 0) return { key: "alert", label: "🟡 Caixa Negativo", badge: "badge-warning" };
@@ -4766,6 +4789,165 @@ function openPlayerDetail(source, idOrKey, extraId = null) {
   `;
 
   document.getElementById("player-detail-modal").classList.remove("hidden");
+}
+
+let _debugUnlocked = false;
+const DEBUG_PIN = "PROF2026";
+
+function promptOpenDebugModal() {
+  if (!state) {
+    showToast("Inicie ou carregue um jogo antes de abrir o Debug Menu.");
+    return;
+  }
+  if (!_debugUnlocked) {
+    const typed = prompt("🛠️ Código do Professor para abrir o Debug Menu:");
+    if (!typed || typed.trim().toUpperCase() !== DEBUG_PIN) {
+      if (typed !== null) showToast("Código incorreto.");
+      return;
+    }
+    _debugUnlocked = true;
+  }
+  document.getElementById("debug-modal").classList.remove("hidden");
+}
+
+function debugAction(action, arg = null) {
+  if (!state) return;
+  state.debugUsed = true;
+
+  switch (action) {
+    case "addCash1M":
+      state.cash += 1000000;
+      showToast("🛠️ +R$ 1.000.000 adicionados ao caixa.");
+      break;
+    case "addCash5M":
+      state.cash += 5000000;
+      showToast("🛠️ +R$ 5.000.000 adicionados ao caixa.");
+      break;
+    case "forceCrisis":
+      state.cash = -600000;
+      showToast("🛠️ Caixa ajustado para -R$ 600.000 (teste de Recuperação Judicial).");
+      break;
+    case "clearDebt":
+      state.debt = 0;
+      showToast("🛠️ Dívida zerada.");
+      break;
+    case "addMembers":
+      state.members += 1000;
+      showToast("🛠️ +1.000 sócios-torcedores.");
+      break;
+    case "maxMorale":
+      state.morale = 100;
+      showToast("🛠️ Moral da torcida em 100%.");
+      break;
+    case "maxEnergy":
+      state.squad.forEach(p => { p.energy = 100; p.injuredRounds = 0; });
+      showToast("🛠️ Energia 100% e lesionados curados.");
+      break;
+    case "maxInfra":
+      Object.keys(INFRA_CATALOG).forEach(k => {
+        state.infra[k] = INFRA_CATALOG[k].levels.length;
+      });
+      showToast("🛠️ Toda a infraestrutura elevada ao Nível 4!");
+      break;
+    case "boostSquad":
+      state.squad.forEach(p => {
+        p.ovr = Math.min(95, p.ovr + 5);
+        p.pot = Math.max(p.pot, p.ovr);
+      });
+      showToast("🛠️ +5 OVR aplicado em todo o elenco.");
+      break;
+    case "openWindow":
+      state.round = 7;
+      refreshMarket();
+      showToast("🛠️ Avançado para Rodada 7 (Janela ABERTA).");
+      break;
+    case "triggerDilemma": {
+      document.getElementById("debug-modal").classList.add("hidden");
+      const pick = MANAGEMENT_DILEMMAS[Math.floor(Math.random() * MANAGEMENT_DILEMMAS.length)];
+      const modal = document.getElementById("event-modal");
+      document.getElementById("event-modal-title").textContent = pick.title;
+      document.getElementById("event-modal-desc").textContent = pick.desc;
+      const choicesEl = document.getElementById("event-modal-choices");
+      choicesEl.innerHTML = "";
+      pick.choices.forEach(ch => {
+        const btn = document.createElement("button");
+        btn.className = "event-choice-btn";
+        btn.innerHTML = `<strong>${ch.label}</strong><small>${ch.sub}</small>`;
+        btn.onclick = () => {
+          const msg = ch.effect(state);
+          addNews(msg);
+          showToast(msg);
+          saveState();
+          modal.classList.add("hidden");
+          renderAll();
+        };
+        choicesEl.appendChild(btn);
+      });
+      modal.classList.remove("hidden");
+      return;
+    }
+    case "jumpToEnd": {
+      // Simula rapidamente todas as rodadas restantes da Liga até R14
+      while (!state.finished && state.round <= GAME_CONFIG.TOTAL_ROUNDS) {
+        const rIdx = state.round - 1;
+        const rMatches = state.schedule[rIdx];
+        if (rMatches) {
+          rMatches.forEach(m => {
+            if (m.played) return;
+            const hc = getClubById(m.home);
+            const ac = getClubById(m.away);
+            const hOvr = hc.isPlayer ? getTeamEffectiveOvr() : hc.ovr;
+            const aOvr = ac.isPlayer ? getTeamEffectiveOvr() : ac.ovr;
+            const res = simulateMatchResult(hOvr, aOvr, hc.isPlayer ? state.tactic : hc.style, ac.isPlayer ? state.tactic : ac.style);
+            m.homeGoals = res.homeGoals;
+            m.awayGoals = res.awayGoals;
+            m.played = true;
+            applyMatchToStandings(hc, ac, res.homeGoals, res.awayGoals);
+          });
+        }
+        simulateOtherDivisionsRound(rIdx);
+        state.round++;
+      }
+      state.finished = true;
+      state.cup.pendingStage = null;
+      if (state.libertadores) state.libertadores.pendingStage = null;
+      document.getElementById("debug-modal").classList.add("hidden");
+      saveState();
+      renderAll();
+      openEndSeasonModal();
+      return;
+    }
+    case "setDiv": {
+      const targetDiv = clamp(Number(arg), 0, 3);
+      state.mode = "career";
+      state.divisionIndex = targetDiv;
+      viewingDivIndex = targetDiv;
+      if (Array.isArray(state.worldDivisions) && state.worldDivisions[targetDiv]) {
+        const pClub = getClubById("player");
+        // Remove player da divisão antiga se mudou
+        state.worldDivisions.forEach(d => { d.clubs = d.clubs.filter(c => c.id !== "player"); });
+        const dest = state.worldDivisions[targetDiv];
+        if (dest.clubs.length >= 8) dest.clubs.pop();
+        dest.clubs.unshift(pClub);
+        dest.schedule = generateSchedule(dest.clubs.map(c => c.id));
+        state.clubs = dest.clubs;
+        state.schedule = dest.schedule;
+      }
+      refreshMarket();
+      showToast(`🛠️ Movido para ${DIVISIONS_CATALOG[targetDiv].name}!`);
+      break;
+    }
+    case "enableLib": {
+      const pClub = getClubById("player");
+      state.libertadores = createLibertadoresBracket(pClub, state.seed, state.season || 1);
+      state.libertadores.pendingStage = 0;
+      showToast("🛠️ Copa Libertadores ativada (Quartas prontas para jogar)!");
+      break;
+    }
+  }
+
+  saveState();
+  renderAll();
 }
 
 function openQrModal() {

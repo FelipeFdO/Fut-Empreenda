@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=26" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -928,10 +928,64 @@
     </div>
   </div>
 
+  <!-- MODAL: DEBUG MENU SECRETO (TESTES DO PROFESSOR) -->
+  <div id="debug-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-danger">🛠️ Modo Debug / Testes</span>
+          <h2>Painel Secreto de Testes</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-debug">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" style="margin-bottom:12px;">
+          Atalho secreto: <strong>5 cliques no escudo</strong> ou <strong>Ctrl+Shift+D</strong>. Usar ações aqui marca o save como <code>🛠️ DEBUG</code> no Painel do Professor.
+        </p>
+
+        <div class="strategy-section">
+          <label class="section-label">💰 Finanças &amp; Crise</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('addCash1M')">+ R$ 1.000.000</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('addCash5M')">+ R$ 5.000.000</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="debugAction('forceCrisis')">Forçar Caixa -R$ 600k</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('clearDebt')">Zerar Dívida</button>
+          </div>
+        </div>
+
+        <div class="strategy-section">
+          <label class="section-label">👥 Clube, Elenco &amp; Infraestrutura</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('addMembers')">+ 1.000 Sócios</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('maxMorale')">Moral 100%</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('maxEnergy')">Energia 100% + Curar DM</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="debugAction('maxInfra')">Maximizar Infra (Nível 4)</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('boostSquad')">+5 OVR no Elenco</button>
+          </div>
+        </div>
+
+        <div class="strategy-section">
+          <label class="section-label">⏩ Tempo, Divisões &amp; Torneios</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('openWindow')">Abrir Janela (ir p/ R7)</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('triggerDilemma')">Disparar Dilema Agora</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="debugAction('jumpToEnd')">Simular até Fim (R14)</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('setDiv', 0)">Ir p/ Série D</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('setDiv', 1)">Ir p/ Série C</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('setDiv', 2)">Ir p/ Série B</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('setDiv', 3)">Ir p/ Série A</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('enableLib')">🌎 Ativar Libertadores</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=25"></script>
-  <script src="game.js?v=25"></script>
+  <script src="game-data.js?v=26"></script>
+  <script src="game.js?v=26"></script>
 </body>
 </html>
