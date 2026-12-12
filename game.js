@@ -23,6 +23,7 @@ let state = null;
 let marketFilter = "ALL";
 let statsScope = "league";
 let viewingDivIndex = null;
+let draggedPlayerId = null;
 let matchTimer = null;
 
 // ===================== UTILITÁRIOS =====================
@@ -669,19 +670,78 @@ function validateLineup() {
   return { ok: true, counts };
 }
 
+function syncLineupSlots(targetState = state) {
+  if (!targetState) return;
+  const form = FORMATIONS_CATALOG[targetState.formation] || FORMATIONS_CATALOG["4-4-2"];
+  const validIds = new Set(targetState.squad.map(p => p.id));
+  if (!targetState.lineupSlots || typeof targetState.lineupSlots !== "object") {
+    targetState.lineupSlots = { GOL: [], DEF: [], MEI: [], ATA: [] };
+  }
+
+  ["GOL", "DEF", "MEI", "ATA"].forEach(pos => {
+    const req = form.counts[pos];
+    let arr = Array.isArray(targetState.lineupSlots[pos]) ? targetState.lineupSlots[pos].slice(0, req) : [];
+    while (arr.length < req) arr.push(null);
+
+    // Limpa IDs inválidos, lesionados ou jogadores que não são mais titulares
+    arr = arr.map(id => {
+      if (!id || !validIds.has(id)) return null;
+      const p = targetState.squad.find(x => x.id === id);
+      if (!p || !p.starter || p.pos !== pos || p.injuredRounds > 0) return null;
+      return id;
+    });
+
+    // Encaixa titulares daquela posição que ainda não têm slot
+    const placed = new Set(arr.filter(Boolean));
+    const unplaced = targetState.squad.filter(p => p.starter && p.pos === pos && !placed.has(p.id));
+    unplaced.forEach(p => {
+      const emptyIdx = arr.indexOf(null);
+      if (emptyIdx >= 0) arr[emptyIdx] = p.id;
+    });
+
+    targetState.lineupSlots[pos] = arr;
+  });
+}
+
 function autoSelectLineup(targetState = state) {
   const form = FORMATIONS_CATALOG[targetState.formation] || FORMATIONS_CATALOG["4-4-2"];
   const req = form.counts;
   targetState.squad.forEach(p => { p.starter = false; });
   const score = p => p.ovr * 0.75 + p.energy * 0.25;
 
+  targetState.lineupSlots = { GOL: [], DEF: [], MEI: [], ATA: [] };
+
   const pickBest = (pos, count) => {
     const candidates = targetState.squad
       .filter(p => !p.starter && !(p.injuredRounds > 0) && p.pos === pos)
-      .sort((a, b) => score(b) - score(a));
-    for (let i = 0; i < Math.min(count, candidates.length); i++) {
-      candidates[i].starter = true;
+      .sort((a, b) => score(b) - score(a))
+      .slice(0, count);
+    candidates.forEach(p => { p.starter = true; });
+
+    // Posiciona inteligentemente Laterais (LAT) nas pontas da defesa e Pontas (PON) nas pontas do ataque
+    const arranged = new Array(count).fill(null);
+    if (pos === "DEF" && count >= 4) {
+      const lats = candidates.filter(p => getPlayerRole(p) === "LAT");
+      const others = candidates.filter(p => getPlayerRole(p) !== "LAT");
+      const ordered = [];
+      if (lats[0]) ordered.push(lats[0]);
+      others.forEach(p => ordered.push(p));
+      if (lats[1]) ordered.push(lats[1]);
+      lats.slice(2).forEach(p => ordered.push(p));
+      ordered.slice(0, count).forEach((p, i) => { arranged[i] = p.id; });
+    } else if (pos === "ATA" && count === 3) {
+      const cas = candidates.filter(p => getPlayerRole(p) === "CA");
+      const pons = candidates.filter(p => getPlayerRole(p) !== "CA");
+      const ordered = [];
+      if (pons[0]) ordered.push(pons[0]);
+      if (cas[0]) ordered.push(cas[0]);
+      pons.slice(1).forEach(p => ordered.push(p));
+      cas.slice(1).forEach(p => ordered.push(p));
+      ordered.slice(0, count).forEach((p, i) => { arranged[i] = p.id; });
+    } else {
+      candidates.forEach((p, i) => { arranged[i] = p.id; });
     }
+    targetState.lineupSlots[pos] = arranged;
   };
 
   pickBest("GOL", req.GOL);
@@ -699,6 +759,7 @@ function autoSelectLineup(targetState = state) {
       rest[i].starter = true;
     }
   }
+  syncLineupSlots(targetState);
 }
 
 function getTeamEffectiveOvr() {
@@ -813,19 +874,117 @@ function estimateTicketDemand(price, opponent) {
 function toggleStarter(playerId) {
   const p = state.squad.find(x => x.id === playerId);
   if (!p) return;
+  syncLineupSlots();
   if (!p.starter && p.injuredRounds > 0) {
     showToast(`🏥 ${p.name} está lesionado (${p.injuredRounds} rod.) e não pode jogar agora.`);
     renderSquad();
     return;
   }
   if (!p.starter && getStarters().length >= 11) {
-    showToast("Limite de 11 titulares atingido! Desmarque um titular primeiro.");
+    showToast("Limite de 11 titulares atingido! Desmarque um titular ou arraste direto sobre um titular para trocar.");
     renderSquad();
     return;
   }
-  p.starter = !p.starter;
+  if (p.starter) {
+    p.starter = false;
+    // Deixa exatamente a vaga dele vazia (null) sem deslocar os colegas!
+    const arr = state.lineupSlots[p.pos];
+    if (Array.isArray(arr)) {
+      const idx = arr.indexOf(p.id);
+      if (idx >= 0) arr[idx] = null;
+    }
+  } else {
+    p.starter = true;
+    const arr = state.lineupSlots[p.pos];
+    if (Array.isArray(arr)) {
+      const emptyIdx = arr.indexOf(null);
+      if (emptyIdx >= 0) arr[emptyIdx] = p.id;
+    }
+  }
   saveState();
   renderAll();
+}
+
+// ===================== DRAG & DROP DO CAMPINHO E BANCO =====================
+function onPlayerDragStart(ev, playerId) {
+  draggedPlayerId = playerId;
+  if (ev.dataTransfer) {
+    ev.dataTransfer.setData("text/plain", playerId);
+    ev.dataTransfer.effectAllowed = "move";
+  }
+}
+
+function onSlotDragOver(ev) {
+  ev.preventDefault();
+  if (ev.currentTarget) ev.currentTarget.classList.add("drag-over");
+}
+
+function onSlotDragLeave(ev) {
+  if (ev.currentTarget) ev.currentTarget.classList.remove("drag-over");
+}
+
+function onDropOnPitchSlot(ev, targetPos, targetSlotIdx) {
+  ev.preventDefault();
+  if (ev.currentTarget) ev.currentTarget.classList.remove("drag-over");
+  const playerId = (ev.dataTransfer && ev.dataTransfer.getData("text/plain")) || draggedPlayerId;
+  draggedPlayerId = null;
+  if (!playerId) return;
+
+  const dragged = state.squad.find(x => x.id === playerId);
+  if (!dragged) return;
+  if (dragged.injuredRounds > 0) {
+    showToast(`🏥 ${dragged.name} está lesionado e não pode entrar em campo!`);
+    return;
+  }
+  if (dragged.pos !== targetPos) {
+    showToast(`Posição incompatível! ${dragged.name} joga em ${dragged.pos} (arraste para uma vaga de ${dragged.pos}).`);
+    return;
+  }
+
+  syncLineupSlots();
+  const arr = state.lineupSlots[targetPos];
+  const occupantId = arr[targetSlotIdx] || null;
+  if (occupantId === dragged.id) return;
+
+  if (dragged.starter) {
+    // Troca de lado/posição entre dois slots da mesma linha no campo!
+    const oldIdx = arr.indexOf(dragged.id);
+    if (oldIdx >= 0) arr[oldIdx] = occupantId;
+    arr[targetSlotIdx] = dragged.id;
+  } else {
+    // Jogador vindo do banco
+    if (occupantId) {
+      // Substituição direta em cima de um titular!
+      const occ = state.squad.find(x => x.id === occupantId);
+      if (occ) occ.starter = false;
+      dragged.starter = true;
+      arr[targetSlotIdx] = dragged.id;
+      showToast(`🔄 ${dragged.name} entrou no lugar de ${occ ? occ.name : "titular"}!`);
+    } else {
+      // Soltou em vaga vazia
+      if (getStarters().length >= 11) {
+        showToast("Já existem 11 titulares! Solte em cima de um titular para fazer a troca direta.");
+        return;
+      }
+      dragged.starter = true;
+      arr[targetSlotIdx] = dragged.id;
+    }
+  }
+
+  saveState();
+  renderAll();
+}
+
+function onDropOnBench(ev) {
+  ev.preventDefault();
+  if (ev.currentTarget) ev.currentTarget.classList.remove("drag-over");
+  const playerId = (ev.dataTransfer && ev.dataTransfer.getData("text/plain")) || draggedPlayerId;
+  draggedPlayerId = null;
+  if (!playerId) return;
+  const p = state.squad.find(x => x.id === playerId);
+  if (p && p.starter) {
+    toggleStarter(p.id);
+  }
 }
 
 function setFormation(formationId) {
@@ -2724,23 +2883,29 @@ function renderSquad() {
     <button type="button" class="pill ${f.id === state.formation ? "active" : ""}" onclick="setFormation('${f.id}')">${f.id}</button>
   `).join("");
 
-  // Campinho 2D (ATA -> MEI -> DEF -> GOL)
+  // Campinho 2D com vagas fixas + Drag & Drop (ATA -> MEI -> DEF -> GOL)
+  syncLineupSlots();
   const starters = getStarters();
-  const byPos = { ATA: [], MEI: [], DEF: [], GOL: [] };
-  starters.forEach(p => { if (byPos[p.pos]) byPos[p.pos].push(p); });
 
   const renderRow = (pos) => {
     const reqCount = form.counts[pos];
-    const assigned = byPos[pos];
+    const slotArr = state.lineupSlots[pos] || new Array(reqCount).fill(null);
     const slots = [];
-    for (let i = 0; i < Math.max(reqCount, assigned.length); i++) {
-      const p = assigned[i];
+    for (let i = 0; i < reqCount; i++) {
+      const pid = slotArr[i];
+      const p = pid ? state.squad.find(x => x.id === pid) : null;
       if (p) {
         const shortName = p.name.split(" ")[0];
         const role = getPlayerRole(p);
         const eColor = p.energy >= 80 ? "#6ee7b7" : p.energy >= 60 ? "#fde047" : "#fca5a5";
         slots.push(`
-          <div class="pitch-player" onclick="toggleStarter('${p.id}')" title="${p.name} (${ROLE_LABELS[role] || role}) — Clique para enviar ao banco">
+          <div class="pitch-player" draggable="true"
+            ondragstart="onPlayerDragStart(event,'${p.id}')"
+            ondragover="onSlotDragOver(event)"
+            ondragleave="onSlotDragLeave(event)"
+            ondrop="onDropOnPitchSlot(event,'${pos}',${i})"
+            onclick="toggleStarter('${p.id}')"
+            title="${p.name} (${ROLE_LABELS[role] || role}) — Arraste para trocar de lado ou clique para enviar ao banco">
             <div class="pitch-badge">${p.ovr}</div>
             <div class="pitch-name">${shortName}</div>
             <div class="pitch-energy" style="color:${eColor}">${role} • ${p.energy}%</div>
@@ -2748,7 +2913,11 @@ function renderSquad() {
         `);
       } else {
         slots.push(`
-          <div class="pitch-player" title="Vaga aberta de ${pos}">
+          <div class="pitch-player"
+            ondragover="onSlotDragOver(event)"
+            ondragleave="onSlotDragLeave(event)"
+            ondrop="onDropOnPitchSlot(event,'${pos}',${i})"
+            title="Vaga aberta de ${pos} — Arraste um reserva de ${pos} para cá!">
             <div class="pitch-badge empty">${pos}</div>
             <div class="pitch-name">Vaga ${pos}</div>
           </div>
@@ -2761,7 +2930,15 @@ function renderSquad() {
   document.getElementById("pitch-rows").innerHTML =
     renderRow("ATA") + renderRow("MEI") + renderRow("DEF") + renderRow("GOL");
 
-  // Banco de Reservas
+  // Dropzone do Banco de Reservas
+  const benchDrop = document.getElementById("bench-dropzone");
+  if (benchDrop) {
+    benchDrop.ondragover = onSlotDragOver;
+    benchDrop.ondragleave = onSlotDragLeave;
+    benchDrop.ondrop = onDropOnBench;
+  }
+
+  // Banco de Reservas (arrastável para o campinho!)
   const bench = getBenchPlayers().sort((a, b) => b.ovr - a.ovr);
   const benchBonus = getBenchBonus();
   document.getElementById("bench-bonus-badge").textContent = `Bônus de Banco: +${benchBonus.toFixed(1)}`;
@@ -2772,7 +2949,10 @@ function renderSquad() {
       const role = getPlayerRole(p);
       const injured = p.injuredRounds > 0;
       return `
-        <div class="bench-chip" onclick="toggleStarter('${p.id}')" title="${injured ? "Lesionado (recupera na próxima rodada)" : `${ROLE_LABELS[role] || role} — Clique para escalar como titular`}">
+        <div class="bench-chip" draggable="${!injured}"
+          ondragstart="onPlayerDragStart(event,'${p.id}')"
+          onclick="toggleStarter('${p.id}')"
+          title="${injured ? "Lesionado (recupera na próxima rodada)" : `${ROLE_LABELS[role] || role} — Arraste para o campinho ou clique para escalar`}">
           <div class="bench-chip-top">
             <span class="pos-tag pos-${p.pos}">${role}</span>
             <strong>OVR ${p.ovr}</strong>
