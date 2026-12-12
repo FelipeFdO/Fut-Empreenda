@@ -31,6 +31,10 @@ function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
 
+function safeAttrEncode(str) {
+  return encodeURIComponent(String(str || "")).replace(/'/g, "%27");
+}
+
 function formatMoney(value) {
   const neg = value < 0;
   const abs = Math.round(Math.abs(value));
@@ -1136,9 +1140,11 @@ function sellPlayer(playerId) {
   if (idx === -1) return;
   const p = state.squad[idx];
 
-  // Garante pelo menos 1 goleiro no elenco
-  if (p.pos === "GOL" && state.squad.filter(x => x.pos === "GOL").length <= 1) {
-    showToast("Você não pode vender seu único goleiro!");
+  // Garante o mínimo por posição para nunca travar a escalação (1 GOL, 3 DEF, 3 MEI, 1 ATA)
+  const minByPos = { GOL: 1, DEF: 3, MEI: 3, ATA: 1 };
+  const currentPosCount = state.squad.filter(x => x.pos === p.pos).length;
+  if (currentPosCount <= (minByPos[p.pos] || 1)) {
+    showToast(`Você precisa manter pelo menos ${minByPos[p.pos]} jogador(es) na posição ${p.pos}!`);
     return;
   }
 
@@ -3693,34 +3699,55 @@ function buildWorldCatalogEntries() {
     });
   });
 
-  // 2. Todos os clubes brasileiros de todas as séries (A, B, C, D)
-  const seenClubs = new Set();
-  DIVISIONS_CATALOG.forEach(div => {
-    const divRng = createRng(hashSeed(`WORLD_DIV_${div.id}`));
-    div.clubs.forEach(c => {
-      if (seenClubs.has(c.name)) return;
-      seenClubs.add(c.name);
-      const liveClub = currentLeagueByName.get(c.name);
-      const clubRef = liveClub || {
-        ...c,
-        id: `cat_${div.id}_${c.id}`,
-        crest: generateRandomCrest(divRng, c.color)
-      };
-      const roster = (liveClub && Array.isArray(liveClub.roster))
-        ? liveClub.roster
-        : buildRivalRoster(clubRef, divRng);
-      roster.forEach(p => {
-        entries.push({
-          key: `div|${div.id}|${clubRef.name}|${p.name}`,
-          player: p,
-          club: { id: clubRef.id, name: `${clubRef.name} (${div.name})`, rawName: clubRef.name, short: clubRef.short, crest: clubRef.crest },
-          isMine: ownedNames.has(p.name.toLowerCase()),
-          isWorldStar: p.name === "Neymar Jr" || p.ovr >= 84,
-          leagueClubId: liveClub ? liveClub.id : null
+  // 2. Todos os clubes brasileiros vivos nas 4 divisões (refletindo acessos/rebaixamentos reais!)
+  if (Array.isArray(state.worldDivisions) && state.worldDivisions.length === 4) {
+    [3, 2, 1, 0].forEach(dIdx => {
+      const div = state.worldDivisions[dIdx];
+      if (!div || !Array.isArray(div.clubs)) return;
+      div.clubs.forEach(c => {
+        if (c.isPlayer || !Array.isArray(c.roster)) return;
+        const isCurrentDiv = dIdx === state.divisionIndex;
+        c.roster.forEach(p => {
+          entries.push({
+            key: `div|${div.id}|${c.name}|${p.name}`,
+            player: p,
+            club: { id: c.id, name: `${c.name} (${div.name})`, rawName: c.name, short: c.short, crest: c.crest },
+            isMine: ownedNames.has(p.name.toLowerCase()),
+            isWorldStar: p.name === "Neymar Jr" || p.ovr >= 84,
+            leagueClubId: isCurrentDiv ? c.id : null
+          });
         });
       });
     });
-  });
+  } else {
+    const seenClubs = new Set();
+    DIVISIONS_CATALOG.forEach(div => {
+      const divRng = createRng(hashSeed(`WORLD_DIV_${div.id}`));
+      div.clubs.forEach(c => {
+        if (seenClubs.has(c.name)) return;
+        seenClubs.add(c.name);
+        const liveClub = currentLeagueByName.get(c.name);
+        const clubRef = liveClub || {
+          ...c,
+          id: `cat_${div.id}_${c.id}`,
+          crest: generateRandomCrest(divRng, c.color)
+        };
+        const roster = (liveClub && Array.isArray(liveClub.roster))
+          ? liveClub.roster
+          : buildRivalRoster(clubRef, divRng);
+        roster.forEach(p => {
+          entries.push({
+            key: `div|${div.id}|${clubRef.name}|${p.name}`,
+            player: p,
+            club: { id: clubRef.id, name: `${clubRef.name} (${div.name})`, rawName: clubRef.name, short: clubRef.short, crest: clubRef.crest },
+            isMine: ownedNames.has(p.name.toLowerCase()),
+            isWorldStar: p.name === "Neymar Jr" || p.ovr >= 84,
+            leagueClubId: liveClub ? liveClub.id : null
+          });
+        });
+      });
+    });
+  }
 
   return entries;
 }
@@ -3817,7 +3844,7 @@ function renderStats() {
         } else if (item.leagueClubId && statsScope === "league") {
           actionHtml = `<button class="btn btn-primary btn-sm" onclick="makeRivalOffer('${item.leagueClubId}','${p.id}')" ${!canOffer ? "disabled" : ""} title="Proposta direta ao rival">💸 ${formatMoney(offerPrice)}</button>`;
         } else {
-          actionHtml = `<button class="btn btn-primary btn-sm" onclick="makeWorldOffer('${encodeURIComponent(item.key)}')" ${!canOffer ? "disabled" : ""} title="Negociação internacional / outra divisão">🌍 ${formatMoney(offerPrice)}</button>`;
+          actionHtml = `<button class="btn btn-primary btn-sm" onclick="makeWorldOffer('${safeAttrEncode(item.key)}')" ${!canOffer ? "disabled" : ""} title="Negociação internacional / outra divisão">🌍 ${formatMoney(offerPrice)}</button>`;
         }
       }
 
@@ -3825,7 +3852,7 @@ function renderStats() {
         ? `openPlayerDetail('squad','${p.id}')`
         : (item.leagueClubId && statsScope === "league")
           ? `openPlayerDetail('rival','${item.leagueClubId}','${p.id}')`
-          : `openPlayerDetail('world','${encodeURIComponent(item.key)}')`;
+          : `openPlayerDetail('world','${safeAttrEncode(item.key)}')`;
 
       return `
         <tr class="${item.isMine ? "is-player-row" : ""}">
@@ -4919,19 +4946,26 @@ function debugAction(action, arg = null) {
     }
     case "setDiv": {
       const targetDiv = clamp(Number(arg), 0, 3);
+      const oldDiv = state.divisionIndex;
       state.mode = "career";
       state.divisionIndex = targetDiv;
       viewingDivIndex = targetDiv;
-      if (Array.isArray(state.worldDivisions) && state.worldDivisions[targetDiv]) {
+      if (Array.isArray(state.worldDivisions) && state.worldDivisions[targetDiv] && oldDiv !== targetDiv) {
         const pClub = getClubById("player");
-        // Remove player da divisão antiga se mudou
-        state.worldDivisions.forEach(d => { d.clubs = d.clubs.filter(c => c.id !== "player"); });
+        const src = state.worldDivisions[oldDiv];
         const dest = state.worldDivisions[targetDiv];
-        if (dest.clubs.length >= 8) dest.clubs.pop();
-        dest.clubs.unshift(pClub);
-        dest.schedule = generateSchedule(dest.clubs.map(c => c.id));
-        state.clubs = dest.clubs;
-        state.schedule = dest.schedule;
+        if (src && dest) {
+          // Troca limpa: envia o último clube da divisão destino para a divisão antiga (ambas ficam com 8 clubes!)
+          const swapped = dest.clubs.find(c => !c.isPlayer);
+          src.clubs = src.clubs.filter(c => c.id !== "player");
+          dest.clubs = dest.clubs.filter(c => c.id !== "player" && (!swapped || c.id !== swapped.id));
+          if (swapped) src.clubs.push(swapped);
+          dest.clubs.unshift(pClub);
+          src.schedule = generateSchedule(src.clubs.map(c => c.id));
+          dest.schedule = generateSchedule(dest.clubs.map(c => c.id));
+          state.clubs = dest.clubs;
+          state.schedule = dest.schedule;
+        }
       }
       refreshMarket();
       showToast(`🛠️ Movido para ${DIVISIONS_CATALOG[targetDiv].name}!`);
@@ -5195,7 +5229,7 @@ function renderTeacherTable() {
         </td>
         <td><span class="badge ${badgeCls}">${r.statusLabel}</span></td>
         <td><strong style="font-size:1.05rem;">${r.score}</strong></td>
-        <td><button class="btn btn-ghost btn-sm" onclick="removeTeacherRecord('${encodeURIComponent(getTeacherRecordKey(r))}')" title="Remover">✕</button></td>
+        <td><button class="btn btn-ghost btn-sm" onclick="removeTeacherRecord('${safeAttrEncode(getTeacherRecordKey(r))}')" title="Remover">✕</button></td>
       </tr>
     `;
   }).join("");
