@@ -2132,6 +2132,15 @@ body[data-theme="prancheta"] .form-group input[type="text"] {
   color: #111827;
 }
 
+body[data-theme="almanaque"] .bankrupt-banner,
+body[data-theme="broadcast"] .bankrupt-banner,
+body[data-theme="brasfoot"] .bankrupt-banner,
+body[data-theme="prancheta"] .bankrupt-banner {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #7f1d1d;
+}
+
 body[data-theme="almanaque"] .topbar .btn-ghost,
 body[data-theme="broadcast"] .topbar .btn-ghost,
 body[data-theme="brasfoot"] .topbar .btn-ghost,

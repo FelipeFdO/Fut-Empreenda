@@ -2017,7 +2017,8 @@ function playLibertadoresStage() {
     netResult: operationalNet,
     operationalNet,
     endingCash: state.cash,
-    isCup: true
+    isCup: true,
+    isLib: true
   };
   state.dreHistory.push(dreEntry);
 
@@ -2296,7 +2297,7 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
       <h3 style="margin-bottom:8px;">📑 Resumo Financeiro (${dreEntry.isCup ? dreEntry.round : `Rodada ${dreEntry.round}`})</h3>
       ${isHome ? `<div class="line-item"><span>🎟️ Bilheteria (${dreEntry.attendance.toLocaleString("pt-BR")} torcedores)</span><span class="pos-val">+ ${formatMoney(dreEntry.ticketRevenue)}</span></div>` : `<div class="line-item"><span>✈️ Jogo Fora de Casa (sem bilheteria)</span><span class="muted">R$ 0</span></div>`}
       ${!dreEntry.isCup ? `<div class="line-item"><span>👥 Sócio-Torcedor (${state.members.toLocaleString("pt-BR")} sócios)</span><span class="pos-val">+ ${formatMoney(dreEntry.memberRevenue)}</span></div>` : ""}
-      <div class="line-item"><span>${dreEntry.isCup ? "🏆 Premiação da Copa do Brasil" : "🤝 Patrocínio + Cota de TV"}</span><span class="pos-val">+ ${formatMoney(dreEntry.sponsorAndPrizes)}</span></div>
+      <div class="line-item"><span>${dreEntry.isLib ? "🌎 Premiação da Libertadores" : dreEntry.isCup ? "🏆 Premiação da Copa do Brasil" : "🤝 Patrocínio + Cota de TV"}</span><span class="pos-val">+ ${formatMoney(dreEntry.sponsorAndPrizes)}</span></div>
       <div class="line-item"><span>💸 ${dreEntry.isCup ? "Custos Operacionais da Partida" : "Folha Salarial + Manutenção"}</span><span class="neg-val">- ${formatMoney(dreEntry.fixedCosts)}</span></div>
       ${dreEntry.interestExpense > 0 ? `<div class="line-item"><span>🏦 Juros de Empréstimo (8%)</span><span class="neg-val">- ${formatMoney(dreEntry.interestExpense)}</span></div>` : ""}
       <div class="line-item total"><span>Resultado Operacional</span><span class="${opClass}">${dreEntry.operationalNet >= 0 ? "+" : ""}${formatMoney(dreEntry.operationalNet)}</span></div>
@@ -2496,7 +2497,7 @@ function openEndSeasonModal() {
     ` : ""}
     <div class="profile-banner">
       <div style="font-size:1.15rem;font-weight:800;margin-bottom:4px;">Perfil de Gestão: ${score.profile}</div>
-      <div class="muted" style="color:#e2e8f0;">${score.profileDesc}</div>
+      <div class="muted">${score.profileDesc}</div>
     </div>
 
     <div class="score-breakdown">
