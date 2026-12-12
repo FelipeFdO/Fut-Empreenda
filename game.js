@@ -843,6 +843,14 @@ function simulateOtherDivisionsRound(roundIdx) {
   });
 }
 
+function getMembersGoal() {
+  if (!state || state.mode !== "career") return 4000;
+  const byDiv = [2500, 4000, 6500, 10000];
+  const base = byDiv[clamp(state.divisionIndex || 0, 0, 3)] || 4000;
+  const extraSeasons = state.divisionIndex === 3 && state.season > 4 ? (state.season - 4) * 2000 : 0;
+  return base + extraSeasons;
+}
+
 function getCurrentDivision() {
   if (state.mode !== "career") return null;
   return DIVISIONS_CATALOG[clamp(state.divisionIndex || 0, 0, DIVISIONS_CATALOG.length - 1)];
@@ -2366,8 +2374,9 @@ function calculateFinalScore() {
   const totalAssets = getSquadAssetValue() + getInfraAssetValue();
   const assetScore = clamp(Math.round(((totalAssets - 3000000) / 3500000) * 200), 20, 200);
 
-  // 4. Torcida & Marca (0 - 200): Sócios + Moral
-  const memberPart = clamp(Math.round((state.members / 4000) * 120), 10, 120);
+  // 4. Torcida & Marca (0 - 200): Sócios + Moral (meta dinâmica por divisão/temporada)
+  const membersGoal = getMembersGoal();
+  const memberPart = clamp(Math.round((state.members / membersGoal) * 120), 10, 120);
   const moralePart = clamp(Math.round((state.morale / 100) * 80), 10, 80);
   const brandScore = memberPart + moralePart;
 
@@ -2825,7 +2834,8 @@ function renderDashboard() {
 
   // Saúde do Clube
   const avgEnergy = Math.round(getStarters().reduce((s, p) => s + p.energy, 0) / Math.max(1, getStarters().length));
-  const memberPct = clamp(Math.round((state.members / 4000) * 100), 5, 100);
+  const membersGoal = getMembersGoal();
+  const memberPct = clamp(Math.round((state.members / membersGoal) * 100), 5, 100);
   document.getElementById("dash-health").innerHTML = `
     <div class="stat-bar-row">
       <label><span>Energia dos Titulares</span><strong>${avgEnergy}%</strong></label>
@@ -2836,7 +2846,7 @@ function renderDashboard() {
       <div class="bar-track"><div class="bar-fill" style="width:${state.morale}%;background:var(--info)"></div></div>
     </div>
     <div class="stat-bar-row">
-      <label><span>Base de Sócios (${state.members.toLocaleString("pt-BR")})</span><strong>Meta 4.000</strong></label>
+      <label><span>Base de Sócios (${state.members.toLocaleString("pt-BR")})</span><strong>Meta ${membersGoal.toLocaleString("pt-BR")}</strong></label>
       <div class="bar-track"><div class="bar-fill" style="width:${memberPct}%;background:var(--warning)"></div></div>
     </div>
   `;
