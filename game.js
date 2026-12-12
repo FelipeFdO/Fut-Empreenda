@@ -355,6 +355,7 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     value: Math.max(80000, Math.round((p.value * salScale) / 10000) * 10000),
     id: `p_init_${idx + 1}`,
     energy: 95,
+    matchesPlayed: 0,
     goals: 0,
     injuredRounds: 0,
     fromYouth: false
@@ -484,6 +485,7 @@ function loadState() {
         parsed.squad.forEach((p, i) => {
           if (!p.role) p.role = defaultRoleForPos(p.pos, i);
           if (!p.nat) p.nat = "BR";
+          if (typeof p.matchesPlayed !== "number") p.matchesPlayed = 0;
           if (typeof p.goals !== "number") p.goals = 0;
           if (typeof p.injuredRounds !== "number") p.injuredRounds = 0;
         });
@@ -577,6 +579,7 @@ function makePlayer(pos, minOvr, maxOvr, minAge, maxAge, isYouth = false) {
     salary,
     value,
     energy: 95,
+    matchesPlayed: 0,
     goals: 0,
     injuredRounds: 0,
     starter: false,
@@ -2077,6 +2080,7 @@ function startNextCareerSeason() {
   state.squad.forEach(p => {
     p.age++;
     p.energy = 98;
+    p.matchesPlayed = 0;
     p.goals = 0;
     p.injuredRounds = 0;
     if (p.age <= 24 && p.ovr < p.pot) {
@@ -2163,6 +2167,10 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
     });
   }
   const topBench = getBenchPlayers().sort((a, b) => b.ovr - a.ovr)[0];
+  // Contabiliza 1 jogo disputado para os 11 titulares e para o reserva que entra no 2º tempo
+  getStarters().forEach(p => { p.matchesPlayed = (p.matchesPlayed || 0) + 1; });
+  if (topBench) topBench.matchesPlayed = (topBench.matchesPlayed || 0) + 1;
+
   timeline.push({ min: 15, goal: false, text: "📢 Partida movimentada! As duas equipes estudam o adversário." });
   timeline.push({ min: 45, goal: false, text: "⏱️ Fim do 1º tempo! Equipes descem para o vestiário." });
   if (topBench) {
@@ -3006,6 +3014,7 @@ function renderSquad() {
         <td>${p.age}</td>
         <td><span class="ovr-pill">${p.ovr}</span></td>
         <td><span class="energy-pill ${energyClass}">${p.energy}%</span></td>
+        <td><span class="${(p.matchesPlayed || 0) === 0 ? "muted" : ""}"><strong>${p.matchesPlayed || 0}</strong></span></td>
         <td><strong>${p.goals || 0}</strong></td>
         <td>${formatMoney(p.salary)}</td>
         <td>${formatMoney(p.value)}</td>
