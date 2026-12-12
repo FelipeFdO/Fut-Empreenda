@@ -1820,10 +1820,11 @@ function playCupStage() {
 
   const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus;
   const fitnessBonus = state.staff.fitness ? 6 : 0;
-  const cupDrain = Math.round((state.tactic === "offensive" ? 16 : state.tactic === "defensive" ? 10 : 13));
+  const cupDrain = Math.round((state.tactic === "offensive" ? 17 : state.tactic === "defensive" ? 11 : 14));
+  const netCupDrain = Math.max(5, cupDrain - Math.round((medBonus + fitnessBonus) * 0.35));
   state.squad.forEach(p => {
     if (p.starter) {
-      p.energy = clamp(p.energy - cupDrain + Math.round((medBonus + fitnessBonus) * 0.5), 35, 100);
+      p.energy = clamp(p.energy - netCupDrain, 35, 100);
     } else {
       p.energy = clamp(p.energy + 10, 45, 100);
     }
@@ -2023,9 +2024,10 @@ function playLibertadoresStage() {
 
   const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus;
   const fitnessBonus = state.staff.fitness ? 6 : 0;
-  const libDrain = Math.round((state.tactic === "offensive" ? 17 : state.tactic === "defensive" ? 11 : 14));
+  const libDrain = Math.round((state.tactic === "offensive" ? 18 : state.tactic === "defensive" ? 12 : 15));
+  const netLibDrain = Math.max(6, libDrain - Math.round((medBonus + fitnessBonus) * 0.35));
   state.squad.forEach(p => {
-    if (p.starter) p.energy = clamp(p.energy - libDrain + Math.round((medBonus + fitnessBonus) * 0.5), 35, 100);
+    if (p.starter) p.energy = clamp(p.energy - netLibDrain, 35, 100);
     else p.energy = clamp(p.energy + 10, 45, 100);
   });
 
