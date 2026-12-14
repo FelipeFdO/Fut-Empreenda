@@ -870,18 +870,36 @@ function addWorldNews({ title, desc, club = null, showAvatar = true }) {
   if (state.worldNews.length > 10) state.worldNews.pop();
 }
 
+function adjustPlayerSalaryForOvr(p, isStarBump = false) {
+  if (!p) return;
+  const current = p.salary || 8000;
+  const marketFloor = p.ovr >= 68
+    ? Math.round((8000 + Math.pow(Math.max(1, p.ovr - 58), 1.75) * 145) / 500) * 500
+    : current;
+  let nextSalary;
+  if (isStarBump) {
+    nextSalary = Math.max(current + 5000, current * 1.2, marketFloor);
+  } else {
+    const growthStep = Math.max(current + 1500, current * 1.12 + 500);
+    const floorStep = marketFloor > current ? current + (marketFloor - current) * 0.45 : current;
+    nextSalary = Math.max(growthStep, floorStep);
+  }
+  p.salary = Math.round(nextSalary / 500) * 500;
+}
+
 function checkPlayerStarPromotions() {
   state.squad.forEach(p => {
     if (p.isStar) return;
     if (p.ovr >= 80 || (p.goals || 0) >= 8 || (p.fromYouth && p.ovr >= 73)) {
       p.isStar = true;
       p.value = Math.round((p.value * 1.25) / 10000) * 10000;
+      adjustPlayerSalaryForOvr(p, true);
       state.members += 200;
       state.morale = clamp(state.morale + 5, 15, 100);
-      addNews(`⭐ NOVA ESTRELA! ${p.name} atingiu status de Craque do Clube (+25% valor e +200 sócios)!`);
+      addNews(`⭐ NOVA ESTRELA! ${p.name} atingiu status de Craque (+25% valor, +200 sócios e salário reajustado para ${formatMoney(p.salary)}/rod.)!`);
       addWorldNews({
         title: `⭐ ${p.name} virou Estrela!`,
-        desc: `Brilhando no ${state.clubName} (OVR ${p.ovr}, ${p.goals || 0} gols), valorizou +25% e atraiu +200 sócios!`,
+        desc: `Brilhando no ${state.clubName} (OVR ${p.ovr}, ${p.goals || 0} gols), valorizou +25%, atraiu +200 sócios e renovou por ${formatMoney(p.salary)}/rod.!`,
         club: getClubById("player"),
         showAvatar: true
       });
@@ -1690,7 +1708,8 @@ function playCurrentRound() {
       if (nextRand() < chance) {
         p.ovr++;
         p.value = Math.round((p.value * 1.12) / 10000) * 10000;
-        addNews(`Evolução (${p.pos})! ${p.name} subiu para OVR ${p.ovr} (valor: ${formatMoney(p.value)}).`);
+        adjustPlayerSalaryForOvr(p, false);
+        addNews(`Evolução (${p.pos})! ${p.name} subiu para OVR ${p.ovr} (valor: ${formatMoney(p.value)} | salário: ${formatMoney(p.salary)}/rod.).`);
       }
     }
   });
@@ -2444,7 +2463,8 @@ function startNextCareerSeason() {
   state.marketingUsedThisRound = false;
   state.youthCooldown = 0;
 
-  // Pré-temporada do elenco: +1 ano, energia 98%, zera gols/lesões e jovens evoluem
+  // Pré-temporada do elenco: +1 ano, energia 98%, zera gols/lesões, jovens evoluem e salários acompanham o nível
+  const wasPromoted = newDivIdx > prevDivIdx;
   state.squad.forEach(p => {
     p.age++;
     p.energy = 98;
@@ -2454,8 +2474,13 @@ function startNextCareerSeason() {
     if (p.age <= 24 && p.ovr < p.pot) {
       p.ovr = Math.min(p.pot, p.ovr + 1);
       p.value = Math.round((p.value * 1.1) / 10000) * 10000;
+      adjustPlayerSalaryForOvr(p, false);
     } else if (p.age >= 32 && p.ovr > 55) {
       p.ovr--;
+      p.salary = Math.max(8000, Math.round(((p.salary || 8000) * 0.92) / 500) * 500);
+    }
+    if (wasPromoted) {
+      p.salary = Math.round(((p.salary || 8000) * 1.10) / 500) * 500;
     }
   });
 
@@ -2470,6 +2495,9 @@ function startNextCareerSeason() {
 
   refreshMarket();
   addNews(seasonSummaryNews);
+  if (wasPromoted) {
+    addNews(`💼 Cláusula de Acesso: os salários do elenco foram reajustados em +10% pela subida de divisão.`);
+  }
   if (qualifyLib) {
     addNews(`🌎 CLASSIFICADO PARA A COPA LIBERTADORES! Prepare o elenco para o desafio internacional!`);
   }
@@ -5335,8 +5363,9 @@ function debugAction(action, arg = null) {
       state.squad.forEach(p => {
         p.ovr = Math.min(95, p.ovr + 5);
         p.pot = Math.max(p.pot, p.ovr);
+        adjustPlayerSalaryForOvr(p, false);
       });
-      showToast("🛠️ +5 OVR aplicado em todo o elenco.");
+      showToast("🛠️ +5 OVR aplicado em todo o elenco (com reajuste salarial).");
       break;
     case "openWindow":
       state.round = 7;
