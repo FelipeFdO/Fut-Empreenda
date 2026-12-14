@@ -11,6 +11,8 @@ const GAME_CONFIG = {
   MAX_LOAN_LIMIT: 1500000,
   MIN_SQUAD_SIZE: 13,
   MAX_SQUAD_SIZE: 30,
+  MAX_PLAYER_OVR: 99,
+  DEBUG_MAX_PLAYER_OVR: 120,
   JUDICIAL_RECOVERY_THRESHOLD: -500000,
   BANKRUPTCY_IMMEDIATE_THRESHOLD: -800000,
   MAX_RECOVERY_ROUNDS: 2,
@@ -143,6 +145,16 @@ const NATIONALITIES_CATALOG = {
     code: "HR", name: "Croácia",
     first: ["Luka", "Mateo", "Joško", "Ivan"],
     last: ["Modrić", "Kovačić", "Gvardiol", "Perišić"]
+  },
+  NL: {
+    code: "NL", name: "Holanda",
+    first: ["Virgil", "Frenkie", "Cody", "Memphis"],
+    last: ["van Dijk", "de Jong", "Gakpo", "Depay"]
+  },
+  MA: {
+    code: "MA", name: "Marrocos",
+    first: ["Achraf", "Hakim", "Yassine", "Brahim"],
+    last: ["Hakimi", "Ziyech", "Bounou", "Díaz"]
   }
 };
 
@@ -207,6 +219,12 @@ function renderFlagSVG(code = "BR") {
       break;
     case "HR":
       inner = `<rect width="18" height="4" fill="#ff0000"/><rect y="4" width="18" height="4" fill="#ffffff"/><rect y="8" width="18" height="4" fill="#171796"/><rect x="7.5" y="4.2" width="3" height="3.6" fill="#ff0000"/>`;
+      break;
+    case "NL":
+      inner = `<rect width="18" height="4" fill="#ae1c28"/><rect y="4" width="18" height="4" fill="#ffffff"/><rect y="8" width="18" height="4" fill="#21468b"/>`;
+      break;
+    case "MA":
+      inner = `<rect width="18" height="12" fill="#c1272d"/><polygon points="9,3 10.2,6.8 6.8,4.6 11.2,4.6 7.8,6.8" fill="none" stroke="#006233" stroke-width="0.9"/>`;
       break;
     default:
       inner = `<rect width="18" height="12" fill="#009c3b"/>`;
@@ -890,6 +908,26 @@ const WORLD_CUP_EURO_FINALISTS = [
   { id: "cwc_psg", name: "PSG (FRA)", short: "PSG", color: "#1e3a8a", ovr: 87, style: "offensive", prestige: 96 }
 ];
 
+// 16 Seleções para a Copa do Mundo (disputada em temporadas múltiplas de 4: T4, T8, T12...)
+const WORLD_CUP_NATIONS = [
+  { id: "nat_BR", nat: "BR", name: "Seleção Brasileira", short: "BRA", color: "#eab308", ovr: 86, style: "offensive", crest: { shape: "classic", pattern: "diagonal", icon: "star", primary: "#facc15", secondary: "#16a34a", iconColor: "#1d4ed8" } },
+  { id: "nat_AR", nat: "AR", name: "Argentina", short: "ARG", color: "#38bdf8", ovr: 88, style: "offensive", crest: { shape: "classic", pattern: "vstripes", icon: "star", primary: "#75aadb", secondary: "#ffffff", iconColor: "#facc15" } },
+  { id: "nat_FR", nat: "FR", name: "França", short: "FRA", color: "#1d4ed8", ovr: 88, style: "offensive", crest: { shape: "modern", pattern: "half", icon: "crown", primary: "#1d4ed8", secondary: "#dc2626", iconColor: "#ffffff" } },
+  { id: "nat_ES", nat: "ES", name: "Espanha", short: "ESP", color: "#dc2626", ovr: 88, style: "offensive", crest: { shape: "classic", pattern: "solid", icon: "crown", primary: "#dc2626", secondary: "#facc15", iconColor: "#facc15" } },
+  { id: "nat_EN", nat: "EN", name: "Inglaterra", short: "ING", color: "#ffffff", ovr: 86, style: "balanced", crest: { shape: "classic", pattern: "solid", icon: "crown", primary: "#ffffff", secondary: "#dc2626", iconColor: "#1d4ed8" } },
+  { id: "nat_DE", nat: "DE", name: "Alemanha", short: "ALE", color: "#0f172a", ovr: 86, style: "offensive", crest: { shape: "circle", pattern: "hstripes", icon: "star", primary: "#ffffff", secondary: "#0f172a", iconColor: "#eab308" } },
+  { id: "nat_IT", nat: "IT", name: "Itália", short: "ITA", color: "#2563eb", ovr: 84, style: "defensive", crest: { shape: "modern", pattern: "solid", icon: "star", primary: "#2563eb", secondary: "#16a34a", iconColor: "#ffffff" } },
+  { id: "nat_PT", nat: "PT", name: "Portugal", short: "POR", color: "#dc2626", ovr: 86, style: "offensive", crest: { shape: "classic", pattern: "half", icon: "crown", primary: "#dc2626", secondary: "#16a34a", iconColor: "#facc15" } },
+  { id: "nat_UY", nat: "UY", name: "Uruguai", short: "URU", color: "#38bdf8", ovr: 84, style: "defensive", crest: { shape: "classic", pattern: "solid", icon: "star", primary: "#38bdf8", secondary: "#0f172a", iconColor: "#facc15" } },
+  { id: "nat_CO", nat: "CO", name: "Colômbia", short: "COL", color: "#eab308", ovr: 83, style: "offensive", crest: { shape: "circle", pattern: "hstripes", icon: "flame", primary: "#facc15", secondary: "#1d4ed8", iconColor: "#dc2626" } },
+  { id: "nat_BE", nat: "BE", name: "Bélgica", short: "BEL", color: "#dc2626", ovr: 83, style: "balanced", crest: { shape: "modern", pattern: "diagonal", icon: "bolt", primary: "#dc2626", secondary: "#0f172a", iconColor: "#facc15" } },
+  { id: "nat_HR", nat: "HR", name: "Croácia", short: "CRO", color: "#dc2626", ovr: 83, style: "balanced", crest: { shape: "classic", pattern: "checkered", icon: "crown", primary: "#dc2626", secondary: "#ffffff", iconColor: "#1d4ed8" } },
+  { id: "nat_NL", nat: "NL", name: "Holanda", short: "HOL", color: "#f97316", ovr: 85, style: "offensive", crest: { shape: "circle", pattern: "solid", icon: "flame", primary: "#f97316", secondary: "#0f172a", iconColor: "#ffffff" } },
+  { id: "nat_JP", nat: "JP", name: "Japão", short: "JAP", color: "#1d4ed8", ovr: 81, style: "balanced", crest: { shape: "circle", pattern: "solid", icon: "bolt", primary: "#1d4ed8", secondary: "#ffffff", iconColor: "#dc2626" } },
+  { id: "nat_MX", nat: "MX", name: "México", short: "MEX", color: "#16a34a", ovr: 80, style: "balanced", crest: { shape: "classic", pattern: "vstripes", icon: "star", primary: "#16a34a", secondary: "#dc2626", iconColor: "#ffffff" } },
+  { id: "nat_MA", nat: "MA", name: "Marrocos", short: "MAR", color: "#b91c1c", ovr: 82, style: "defensive", crest: { shape: "modern", pattern: "solid", icon: "star", primary: "#b91c1c", secondary: "#15803d", iconColor: "#facc15" } }
+];
+
 // Ligas Jogáveis (o aluno pode escolher disputar no Brasil ou numa liga europeia!)
 const PLAYABLE_LEAGUES_CATALOG = {
   BR: {
@@ -1085,14 +1123,15 @@ function renderStadiumSVG(infra = {}, crest = {}, clubName = "Arena") {
 // Renderiza SVG exclusivo de cada taça para a Sala de Troféus
 function renderTrophySVG(title = "", locked = false) {
   const t = (title || "").toLowerCase();
-  const isWorld = t.includes("mundial");
+  const isFifaWc = t.includes("copa do mundo");
+  const isWorld = isFifaWc || t.includes("mundial");
   const isIntl = t.includes("libertadores") || t.includes("champions");
-  const isCup = t.includes("copa") || t.includes("fa cup") || t.includes("coppa");
+  const isCup = !isFifaWc && (t.includes("copa") || t.includes("fa cup") || t.includes("coppa"));
   const isLowDiv = t.includes("série c") || t.includes("série d") || t.includes("série b");
 
-  const mainCol = locked ? "#475569" : isWorld ? "#facc15" : isIntl ? "#e2e8f0" : isCup ? "#10b981" : isLowDiv ? "#38bdf8" : "#f59e0b";
-  const hiCol = locked ? "#64748b" : isWorld ? "#fef08a" : isIntl ? "#facc15" : isCup ? "#6ee7b7" : isLowDiv ? "#93c5fd" : "#fde047";
-  const baseCol = locked ? "#1e293b" : "#78350f";
+  const mainCol = locked ? "#475569" : isFifaWc ? "#eab308" : isWorld ? "#facc15" : isIntl ? "#e2e8f0" : isCup ? "#10b981" : isLowDiv ? "#38bdf8" : "#f59e0b";
+  const hiCol = locked ? "#64748b" : isFifaWc ? "#fef08a" : isWorld ? "#fef08a" : isIntl ? "#facc15" : isCup ? "#6ee7b7" : isLowDiv ? "#93c5fd" : "#fde047";
+  const baseCol = locked ? "#1e293b" : isFifaWc ? "#15803d" : "#78350f";
 
   if (isWorld) {
     return `

@@ -455,6 +455,7 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     cup: createCupBracket(cupIds, seedNorm),
     libertadores: null,
     worldCup: null,
+    fifaWorldCup: null,
     squad,
     market: [],
     dreHistory: [],
@@ -543,6 +544,7 @@ function loadState() {
       if (!Array.isArray(parsed.classOpponentsCache)) parsed.classOpponentsCache = [];
       if (typeof parsed.libertadores === "undefined") parsed.libertadores = null;
       if (typeof parsed.worldCup === "undefined") parsed.worldCup = null;
+      if (typeof parsed.fifaWorldCup === "undefined") parsed.fifaWorldCup = null;
       if (typeof parsed.coachAutonomy !== "boolean") parsed.coachAutonomy = false;
       if (!parsed.coachWins || typeof parsed.coachWins !== "object") parsed.coachWins = {};
       if (!parsed.scoutedClubs || typeof parsed.scoutedClubs !== "object") parsed.scoutedClubs = {};
@@ -1837,8 +1839,8 @@ function playCurrentRound() {
       p.energy = clamp(p.energy + 18 + medBonus + fitnessBonus + Math.max(0, trainRecovery), 45, 100);
     }
 
-    // Evolução influenciada por CT Geral + CT do Setor + Técnico
-    if (p.ovr < p.pot && p.age <= 25) {
+    // Evolução influenciada por CT Geral + CT do Setor + Técnico (teto normal: OVR 99)
+    if (p.ovr < Math.min(GAME_CONFIG.MAX_PLAYER_OVR, p.pot) && p.age <= 25) {
       const sectorGrowth = (p.pos === "GOL" || p.pos === "DEF")
         ? ctDefGrowth
         : p.pos === "MEI"
@@ -1847,7 +1849,7 @@ function playCurrentRound() {
       const ageFactor = p.age <= 20 ? 1.35 : 1.0;
       const chance = (0.16 + ctGrowth + sectorGrowth + coachGrowth) * trainGrowthMult * ageFactor;
       if (nextRand() < chance) {
-        p.ovr++;
+        p.ovr = Math.min(GAME_CONFIG.MAX_PLAYER_OVR, p.ovr + 1);
         p.value = Math.round((p.value * 1.12) / 10000) * 10000;
         adjustPlayerSalaryForOvr(p, false);
         addNews(`Evolução (${p.pos})! ${p.name} subiu para OVR ${p.ovr} (valor: ${formatMoney(p.value)} | salário: ${formatMoney(p.salary)}/rod.).`);
@@ -2578,7 +2580,11 @@ function startNextCareerSeason() {
     const playerClub = state.clubs.find(c => c.id === "player");
     state.libertadores = qualifyIntl ? createLibertadoresBracket(playerClub, state.seed, state.season) : null;
     state.worldCup = null;
+    state.fifaWorldCup = null;
     state.scoutedClubs = {};
+    if (state.season % 4 === 0) {
+      createFifaWorldCup();
+    }
     refreshMarket();
     addNews(`${leagueMeta.flag} Temporada ${state.season} iniciada na ${leagueMeta.leagueTitle}!`);
     if (qualifyIntl) addNews(`🏆 Classificado para a ${leagueMeta.intlCupName}!`);
@@ -2697,7 +2703,11 @@ function startNextCareerSeason() {
   state.cup = createCupBracket(all32Ids, `${state.seed}_S${state.season}`);
   state.libertadores = qualifyLib ? createLibertadoresBracket(playerClub, state.seed, state.season) : null;
   state.worldCup = null;
+  state.fifaWorldCup = null;
   state.scoutedClubs = {};
+  if (state.season % 4 === 0) {
+    createFifaWorldCup();
+  }
 
   refreshMarket();
   addNews(seasonSummaryNews);
@@ -3174,8 +3184,13 @@ function renderTopbar() {
   const pendingCup = getPendingCupInfo();
   const pendingLib = getPendingLibInfo();
   const pendingCwc = getPendingWorldCupInfo();
-  btnPlay.classList.remove("cup-mode", "lib-mode", "cwc-mode");
-  if (pendingCwc) {
+  const pendingFifaWc = getPendingFifaWorldCupInfo();
+  btnPlay.classList.remove("cup-mode", "lib-mode", "cwc-mode", "fifa-wc-mode");
+  if (pendingFifaWc) {
+    btnPlay.textContent = `🌍 Copa do Mundo: ${pendingFifaWc.stageName} ▶`;
+    btnPlay.classList.add("fifa-wc-mode");
+    btnPlay.onclick = playFifaWorldCupStage;
+  } else if (pendingCwc) {
     btnPlay.textContent = `🏆 Jogar ${pendingCwc.match.name} ▶`;
     btnPlay.classList.add("cwc-mode");
     btnPlay.onclick = playWorldCupStage;
@@ -4081,7 +4096,8 @@ function renderTrophyRoom() {
     { label: `Título de Liga (${lm.isEuropean ? lm.leagueTitle : "Séries D–A"})`, done: allLower.some(x => x.includes("série") || x.includes("liga") || x.includes("premier") || x.includes("serie a")) },
     { label: `Copa Nacional (${lm.cupName})`, done: allLower.some(x => x.includes("copa") || x.includes("fa cup") || x.includes("coppa")) },
     { label: `Continental (${lm.intlCupName})`, done: allLower.some(x => x.includes("libertadores") || x.includes("champions")) },
-    { label: "Mundial de Clubes", done: allLower.some(x => x.includes("mundial")) }
+    { label: "Mundial de Clubes", done: allLower.some(x => x.includes("mundial")) },
+    { label: "Copa do Mundo de Seleções (T4+)", done: allLower.some(x => x.includes("copa do mundo")) }
   ];
   checkEl.innerHTML = milestones.map(m => `
     <div class="trophy-goal-pill ${m.done ? "done" : ""}">
@@ -4276,6 +4292,324 @@ function renderLeague() {
   renderCupBracket();
   renderLibertadoresBracket();
   renderWorldCupBracket();
+  renderFifaWorldCupBracket();
+}
+
+// ===================== 🌍 COPA DO MUNDO DE SELEÇÕES (MÚLTIPLOS DE 4) =====================
+const FIFA_WC_STAGE_NAMES = ["Oitavas de Final", "Quartas de Final", "Semifinal", "Grande Final"];
+
+function createFifaWorldCup(managedNationId = "nat_BR") {
+  // Convocação FIFA: apenas jogadores ATUAIS (OVR 76+ e NÃO Lendas!)
+  const eligibleCallups = state.squad
+    .filter(p => !p.isLegend && p.ovr >= 76)
+    .map(p => ({ id: p.id, name: p.name, nat: p.nat || "BR", role: getPlayerRole(p), ovr: p.ovr }));
+
+  let fifaBonusTotal = 0;
+  eligibleCallups.forEach(c => {
+    const sqPlayer = state.squad.find(x => x.id === c.id);
+    if (sqPlayer) {
+      sqPlayer.value = Math.round((sqPlayer.value * 1.10) / 10000) * 10000;
+      fifaBonusTotal += 150000;
+    }
+  });
+  if (fifaBonusTotal > 0) {
+    state.cash += fifaBonusTotal;
+  }
+
+  const rng = createRng(hashSeed(`${state.seed}_FIFAWC_S${state.season}`));
+  const nations = WORLD_CUP_NATIONS.map(n => ({ ...n, crest: { ...n.crest } }));
+  const shuffled = [...nations].sort(() => rng() - 0.5);
+
+  const r16 = [];
+  for (let i = 0; i < 16; i += 2) {
+    r16.push({
+      home: shuffled[i].id,
+      away: shuffled[i + 1].id,
+      homeGoals: null,
+      awayGoals: null,
+      penalties: null,
+      played: false,
+      winner: null
+    });
+  }
+
+  state.fifaWorldCup = {
+    season: state.season,
+    managedNationId: nations.some(n => n.id === managedNationId) ? managedNationId : "nat_BR",
+    nations,
+    callups: eligibleCallups,
+    fifaBonusTotal,
+    rounds: [r16, [], [], []],
+    currentStage: 0,
+    finished: false,
+    eliminated: false,
+    championId: null,
+    playerStatus: "Oitavas de Final"
+  };
+
+  if (eligibleCallups.length > 0) {
+    addNews(`🌍 ANO DE COPA DO MUNDO! ${eligibleCallups.length} atleta(s) do seu elenco foram convocados (sem Lendas) — Bônus FIFA: +${formatMoney(fifaBonusTotal)}!`);
+  } else {
+    addNews(`🌍 ANO DE COPA DO MUNDO (T${state.season})! Escolha uma Seleção em Tabela & Jogos para disputar o mata-mata!`);
+  }
+}
+
+function selectFifaNation(nationId) {
+  if (!state.fifaWorldCup || state.fifaWorldCup.currentStage > 0 || state.fifaWorldCup.finished) return;
+  if (!state.fifaWorldCup.nations.some(n => n.id === nationId)) return;
+  state.fifaWorldCup.managedNationId = nationId;
+  const chosen = state.fifaWorldCup.nations.find(n => n.id === nationId);
+  showToast(`🌍 Você assumiu o comando de: ${chosen.name}!`);
+  saveState();
+  renderAll();
+}
+
+function getPendingFifaWorldCupInfo() {
+  const wc = state.fifaWorldCup;
+  if (!wc || wc.finished || wc.eliminated) return null;
+  const stage = wc.currentStage;
+  if (stage < 0 || stage > 3) return null;
+  const matches = wc.rounds[stage] || [];
+  const match = matches.find(m => !m.played && (m.home === wc.managedNationId || m.away === wc.managedNationId));
+  if (!match) return null;
+  return { stage, stageName: FIFA_WC_STAGE_NAMES[stage], match };
+}
+
+function playFifaWorldCupStage() {
+  const pending = getPendingFifaWorldCupInfo();
+  if (!pending) return;
+  const wc = state.fifaWorldCup;
+  const { stage, stageName, match: myMatch } = pending;
+  const getNat = id => wc.nations.find(n => n.id === id);
+
+  const myNat = getNat(wc.managedNationId);
+  const myClubCallups = (wc.callups || []).filter(c => c.nat === myNat.nat);
+  const callupBoost = Math.min(3.5, myClubCallups.length * 0.8);
+
+  const stageMatches = wc.rounds[stage];
+  const winners = [];
+  let myHomeClub = null, myAwayClub = null, myRes = null;
+
+  stageMatches.forEach(m => {
+    const h = getNat(m.home);
+    const a = getNat(m.away);
+    const hOvr = h.ovr + (m.home === wc.managedNationId ? callupBoost : 0);
+    const aOvr = a.ovr + (m.away === wc.managedNationId ? callupBoost : 0);
+    const res = simulateMatchResult(hOvr, aOvr, h.style, a.style);
+    m.homeGoals = res.homeGoals;
+    m.awayGoals = res.awayGoals;
+    m.played = true;
+    if (res.homeGoals === res.awayGoals) {
+      m.penalties = simulatePenalties();
+      m.winner = m.penalties.home > m.penalties.away ? m.home : m.away;
+    } else {
+      m.winner = res.homeGoals > res.awayGoals ? m.home : m.away;
+    }
+    winners.push(m.winner);
+    if (m === myMatch) {
+      myHomeClub = h;
+      myAwayClub = a;
+      myRes = res;
+    }
+  });
+
+  if (stage < 3) {
+    const nextRound = [];
+    for (let i = 0; i < winners.length; i += 2) {
+      nextRound.push({
+        home: winners[i],
+        away: winners[i + 1],
+        homeGoals: null,
+        awayGoals: null,
+        penalties: null,
+        played: false,
+        winner: null
+      });
+    }
+    wc.rounds[stage + 1] = nextRound;
+  }
+
+  const playerWon = myMatch.winner === wc.managedNationId;
+  let bonusPrize = 0;
+  if (playerWon) {
+    if (stage < 3) {
+      wc.currentStage = stage + 1;
+      wc.playerStatus = FIFA_WC_STAGE_NAMES[stage + 1];
+      bonusPrize = 120000;
+      state.cash += bonusPrize;
+    } else {
+      wc.finished = true;
+      wc.championId = wc.managedNationId;
+      wc.playerStatus = `🏆 CAMPEÃO DA COPA DO MUNDO (${myNat.name})!`;
+      bonusPrize = 1200000;
+      state.cash += bonusPrize;
+      state.members += 600;
+      state.morale = 100;
+      recordTrophy(`🌍 Copa do Mundo — ${myNat.name} (T${state.season})`);
+
+      myClubCallups.forEach(c => {
+        const p = state.squad.find(x => x.id === c.id);
+        if (p && !p.isLegend) {
+          p.ovr = Math.min(GAME_CONFIG.MAX_PLAYER_OVR, p.ovr + 1);
+          p.pot = Math.max(p.pot, p.ovr);
+          p.isStar = true;
+          adjustPlayerSalaryForOvr(p, false);
+        }
+      });
+
+      addNews(`🌍🏆 CAMPEÃO DO MUNDO! Sob seu comando, ${myNat.name} conquistou a Copa do Mundo (+${formatMoney(bonusPrize)} e +600 sócios)!`);
+      addWorldNews({
+        title: `🌍 ${myNat.name} É CAMPEÃ DA COPA DO MUNDO!`,
+        desc: `Comandada por ${state.managerName}, venceu a Grande Final e eternizou a Taça na Sala de Troféus!`,
+        club: myNat,
+        showAvatar: false
+      });
+    }
+  } else {
+    wc.eliminated = true;
+    wc.playerStatus = stage === 3 ? `🥈 Vice da Copa do Mundo (${myNat.name})` : `Eliminado nas ${stageName} (${myNat.name})`;
+    for (let s = stage + 1; s <= 3; s++) {
+      const rem = wc.rounds[s] || [];
+      const wList = [];
+      rem.forEach(m => {
+        const h = getNat(m.home), a = getNat(m.away);
+        const r = simulateMatchResult(h.ovr, a.ovr, h.style, a.style);
+        m.homeGoals = r.homeGoals; m.awayGoals = r.awayGoals; m.played = true;
+        if (r.homeGoals === r.awayGoals) {
+          m.penalties = simulatePenalties();
+          m.winner = m.penalties.home > m.penalties.away ? m.home : m.away;
+        } else {
+          m.winner = r.homeGoals > r.awayGoals ? m.home : m.away;
+        }
+        wList.push(m.winner);
+      });
+      if (s < 3 && wList.length >= 2) {
+        const nxt = [];
+        for (let i = 0; i < wList.length; i += 2) {
+          nxt.push({ home: wList[i], away: wList[i + 1], homeGoals: null, awayGoals: null, penalties: null, played: false, winner: null });
+        }
+        wc.rounds[s + 1] = nxt;
+      }
+      if (s === 3 && wList[0]) {
+        wc.championId = wList[0];
+        wc.finished = true;
+      }
+    }
+  }
+
+  const dreEntry = {
+    round: `Copa ${stageName}`,
+    ticketRevenue: 0,
+    attendance: 0,
+    memberRevenue: 0,
+    sponsorAndPrizes: bonusPrize,
+    transferNet: 0,
+    fixedCosts: 0,
+    interestExpense: 0,
+    netResult: bonusPrize,
+    operationalNet: bonusPrize,
+    endingCash: state.cash,
+    isCup: true,
+    isWorldCup: true
+  };
+
+  saveState();
+  openMatchModal({
+    modalTitle: `🌍 Copa do Mundo — ${stageName}`,
+    homeClub: myHomeClub,
+    awayClub: myAwayClub,
+    homeGoals: myRes.homeGoals,
+    awayGoals: myRes.awayGoals,
+    penalties: myMatch.penalties,
+    isHome: false,
+    dreEntry
+  });
+}
+
+function renderFifaWorldCupBracket() {
+  const card = document.getElementById("fifa-wc-card");
+  if (!card) return;
+  const wc = state.fifaWorldCup;
+  if (!wc) {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+  const getNat = id => wc.nations.find(n => n.id === id);
+  const myNat = getNat(wc.managedNationId);
+
+  const badge = document.getElementById("fifa-wc-status-badge");
+  if (badge) badge.textContent = wc.playerStatus;
+
+  const callupsEl = document.getElementById("fifa-wc-callups");
+  if (callupsEl) {
+    const list = wc.callups || [];
+    callupsEl.innerHTML = list.length === 0
+      ? `<div class="muted" style="font-size:0.84rem;">Nenhum jogador atual (OVR 76+, sem Lendas) do seu clube foi convocado nesta edição. Você ainda pode comandar sua Seleção!</div>`
+      : `
+        <div style="font-size:0.84rem;">
+          <strong>✈️ Convocados do seu clube (sem Lendas): ${list.length} atleta(s)</strong> &bull;
+          Bônus FIFA recebido: <strong class="pos-val">+${formatMoney(wc.fifaBonusTotal || 0)}</strong>
+        </div>
+        <div class="wc-callup-pills">
+          ${list.map(c => `<span class="wc-callup-pill">${renderFlagSVG(c.nat)} <strong>${c.name}</strong> (${c.role} • OVR ${c.ovr})</span>`).join("")}
+        </div>
+      `;
+  }
+
+  const pickerEl = document.getElementById("fifa-wc-picker");
+  if (pickerEl) {
+    const canPick = wc.currentStage === 0 && !wc.finished && !wc.eliminated;
+    pickerEl.innerHTML = canPick
+      ? `
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <label for="fifa-wc-nation-select" style="font-size:0.84rem;font-weight:700;">🌍 Escolha a Seleção para comandar:</label>
+          <select id="fifa-wc-nation-select" class="select-input" style="font-size:0.84rem;padding:6px 10px;" onchange="selectFifaNation(this.value)">
+            ${wc.nations.map(n => `<option value="${n.id}" ${n.id === wc.managedNationId ? "selected" : ""}>${n.name} (OVR ${n.ovr})</option>`).join("")}
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" onclick="playFifaWorldCupStage()">🌍 Jogar ${FIFA_WC_STAGE_NAMES[0]} ▶</button>
+        </div>
+      `
+      : `
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <span class="badge badge-info">Comandando: ${myNat ? myNat.name : "—"}</span>
+          ${!wc.finished && !wc.eliminated ? `<button type="button" class="btn btn-primary btn-sm" onclick="playFifaWorldCupStage()">🌍 Jogar ${FIFA_WC_STAGE_NAMES[wc.currentStage]} ▶</button>` : ""}
+        </div>
+      `;
+  }
+
+  const bracketEl = document.getElementById("fifa-wc-bracket");
+  if (bracketEl) {
+    bracketEl.innerHTML = FIFA_WC_STAGE_NAMES.map((stageName, sIdx) => {
+      const matches = wc.rounds[sIdx] || [];
+      if (matches.length === 0) {
+        return `<div class="cup-stage-col"><h4>${stageName}</h4><div class="muted" style="font-size:0.78rem;">Aguardando classificados...</div></div>`;
+      }
+      return `
+        <div class="cup-stage-col">
+          <h4>${stageName}</h4>
+          ${matches.map(m => {
+            const h = getNat(m.home), a = getNat(m.away);
+            const isMine = m.home === wc.managedNationId || m.away === wc.managedNationId;
+            return `
+              <div class="cup-match-box ${isMine ? "is-player" : ""}">
+                <div class="cup-team-row ${m.winner === m.home ? "winner" : ""}">
+                  <span>${renderFlagSVG(h.nat)} ${h.name}</span>
+                  <strong>${m.played ? m.homeGoals : "–"}</strong>
+                </div>
+                <div class="cup-team-row ${m.winner === m.away ? "winner" : ""}">
+                  <span>${renderFlagSVG(a.nat)} ${a.name}</span>
+                  <strong>${m.played ? m.awayGoals : "–"}</strong>
+                </div>
+                ${m.penalties ? `<div class="cup-pen-note">Pênaltis: ${m.penalties.home} x ${m.penalties.away}</div>` : ""}
+              </div>
+            `;
+          }).join("")}
+          ${sIdx === 3 && wc.championId ? `<div class="cup-champion-banner">🌍🏆 CAMPEÃ MUNDIAL: ${getNat(wc.championId).name}</div>` : ""}
+        </div>
+      `;
+    }).join("");
+  }
 }
 
 function renderWorldCupBracket() {
@@ -5741,11 +6075,11 @@ function debugAction(action, arg = null) {
       break;
     case "boostSquad":
       state.squad.forEach(p => {
-        p.ovr = Math.min(95, p.ovr + 5);
+        p.ovr = Math.min(GAME_CONFIG.DEBUG_MAX_PLAYER_OVR, p.ovr + 5);
         p.pot = Math.max(p.pot, p.ovr);
         adjustPlayerSalaryForOvr(p, false);
       });
-      showToast("🛠️ +5 OVR aplicado em todo o elenco (com reajuste salarial).");
+      showToast(`🛠️ +5 OVR aplicado em todo o elenco (teto Debug: ${GAME_CONFIG.DEBUG_MAX_PLAYER_OVR}).`);
       break;
     case "openWindow":
       state.round = 7;
@@ -5846,6 +6180,11 @@ function debugAction(action, arg = null) {
       const pClub = getClubById("player");
       state.worldCup = createClubWorldCup(pClub, state.seed, state.season || 1);
       showToast(`🛠️ Mundial de Clubes ativado! Final europeia aguarda: ${state.worldCup.euroChampion.name}!`);
+      break;
+    }
+    case "enableFifaWorldCup": {
+      createFifaWorldCup("nat_BR");
+      showToast("🛠️ 🌍 Copa do Mundo de Seleções ATIVADA! Veja o botão verde/ouro no topo e a aba Tabela & Jogos.");
       break;
     }
     case "makeStar": {

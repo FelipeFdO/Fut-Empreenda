@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=37" />
+  <link rel="stylesheet" href="styles.css?v=38" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -729,6 +729,19 @@
           </div>
           <div id="cwc-bracket" class="cup-bracket"></div>
         </div>
+
+        <div class="card mt-16 hidden" id="fifa-wc-card">
+          <div class="card-header">
+            <div>
+              <h2>🌍 Copa do Mundo de Seleções (Evento T4 / Múltiplos de 4)</h2>
+              <small class="muted">Seus jogadores atuais (OVR 76+, sem Lendas) são convocados gerando bônus FIFA (+R$ 150k/atleta) e você pode comandar uma Seleção no mata-mata!</small>
+            </div>
+            <span class="badge badge-success" id="fifa-wc-status-badge">Ano de Copa!</span>
+          </div>
+          <div id="fifa-wc-callups" style="margin-bottom:12px;"></div>
+          <div id="fifa-wc-picker" style="margin-bottom:12px;"></div>
+          <div id="fifa-wc-bracket" class="cup-bracket"></div>
+        </div>
       </div>
 
       <!-- ABA 7: ESTATÍSTICAS & COMPRA DE RIVAIS -->
@@ -1063,7 +1076,7 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('maxMorale')">Moral 100%</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('maxEnergy')">Energia 100% + Curar DM</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="debugAction('maxInfra')">Maximizar Infra (Nível 4)</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('boostSquad')">+5 OVR no Elenco</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('boostSquad')">+5 OVR no Elenco (até 120)</button>
           </div>
         </div>
 
@@ -1079,6 +1092,7 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('setDiv', 3)">Ir p/ Série A</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('enableLib')">🌎 Ativar Libertadores</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="debugAction('enableWorldCup')">🏆 Ativar Mundial de Clubes</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="debugAction('enableFifaWorldCup')">🌍 Ativar Copa do Mundo (Seleções)</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('makeStar')">⭐ Promover Estrela</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('addTestTrophy')">🏆 Adicionar Troféu Teste</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('toggleSquadLimit')">🔓 Liberar/Restaurar Limite de Elenco (30)</button>
@@ -1110,7 +1124,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=37"></script>
-  <script src="game.js?v=37"></script>
+  <script src="game-data.js?v=38"></script>
+  <script src="game.js?v=38"></script>
 </body>
 </html>

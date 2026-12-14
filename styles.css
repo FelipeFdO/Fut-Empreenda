@@ -2478,3 +2478,27 @@ body[data-theme="prancheta"] .btn-primary {
   border-color: rgba(250, 204, 21, 0.55);
   background: rgba(250, 204, 21, 0.1);
 }
+
+
+/* Copa do Mundo de Seleções */
+.btn-play.fifa-wc-mode {
+  background: linear-gradient(135deg, #16a34a, #eab308);
+  color: #052e16;
+  font-weight: 800;
+}
+.wc-callup-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.wc-callup-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  font-size: 0.8rem;
+}
