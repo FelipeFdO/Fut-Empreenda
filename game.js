@@ -952,8 +952,8 @@ function applyCoachAutonomyBeforeMatch(opponent) {
     else if (opponent.style === "offensive" && (opponent.ovr || 68) > getTeamEffectiveOvr() + 2) state.tactic = "defensive";
     else state.tactic = "balanced";
   }
-  // 3. Na janela aberta, se caixa > R$ 1,2M e houver jogador melhor que a média, contrata 1 reforço acessível
-  if (isTransferWindowOpen() && state.cash >= 1200000 && state.market.length > 0) {
+  // 3. Na janela aberta, se caixa > R$ 1,2M e houver espaço no elenco (<30) e jogador melhor que a média, contrata 1 reforço acessível
+  if (isTransferWindowOpen() && state.squad.length < GAME_CONFIG.MAX_SQUAD_SIZE && state.cash >= 1200000 && state.market.length > 0) {
     const avgOvr = getTeamEffectiveOvr();
     const target = state.market.find(p => p.ovr > avgOvr && getEffectiveMarketPrice(p) <= 450000 && checkPlayerNegotiationRequirements(p).ok);
     if (target) {
@@ -1035,8 +1035,27 @@ function estimateTicketDemand(price, opponent) {
 // Exigências realistas de estrutura (CT) e divisão para contratar grandes jogadores
 function checkPlayerNegotiationRequirements(player) {
   const ctLevel = state.infra.training || 1;
+  const stadiumLevel = state.infra.stadium || 1;
   const isCareer = state.mode === "career";
   const divIdx = state.divisionIndex || 0; // 0=D, 1=C, 2=B, 3=A
+  const trophiesCount = Array.isArray(state.trophies) ? state.trophies.length : 0;
+
+  // Lendas do Futebol (Hall da Fama): acesso exclusivo a clubes de elite campeões!
+  if (player.isLegend) {
+    if (isCareer && divIdx < 3) {
+      return { ok: false, msg: `🏛️ ${player.name} (Lenda) recusou! Lendas só aceitam atuar na Série A.` };
+    }
+    if (ctLevel < 4 || stadiumLevel < 4) {
+      return { ok: false, msg: `🏛️ ${player.name} (Lenda) recusou! Exige Estádio Nível 4+ e CT Geral Nível 4+.` };
+    }
+    if (trophiesCount < 1) {
+      return { ok: false, msg: `🏛️ ${player.name} (Lenda) recusou! Exige pelo menos 1 título conquistado na história do clube.` };
+    }
+    if (state.morale < 80) {
+      return { ok: false, msg: `🏛️ ${player.name} (Lenda) recusou! Exige moral da torcida ≥ 80% (atual: ${state.morale}%).` };
+    }
+    return { ok: true };
+  }
 
   if (player.ovr >= 85) {
     if (isCareer && divIdx < 3) {
@@ -1247,6 +1266,10 @@ function buyPlayer(marketId) {
       : "🔒 Janela de transferências encerrada nesta temporada! (Use a Base!)");
     return;
   }
+  if (state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE) {
+    showToast(`🚫 Limite de ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores no elenco atingido! Venda alguém antes de contratar.`);
+    return;
+  }
   const idx = state.market.findIndex(p => p.id === marketId);
   if (idx === -1) return;
   const p = state.market[idx];
@@ -1288,13 +1311,23 @@ function sellPlayer(playerId) {
   }
 
   const salePrice = Math.round(p.value * 0.9); // 10% taxa de intermediação/mercado
+  const moraleLoss = (p.isStar || p.isLegend) ? 10 : (p.starter || p.ovr >= 75) ? 5 : p.ovr >= 68 ? 2 : 0;
+  if (moraleLoss >= 5) {
+    const okSell = confirm(`Vender ${p.name} (OVR ${p.ovr}) por ${formatMoney(salePrice)}?\n\n⚠️ Atenção: vender um jogador importante/estrela reduzirá a moral da torcida e do vestiário em -${moraleLoss}%!`);
+    if (!okSell) return;
+  }
+
   state.cash += salePrice;
   state.transferNetRound += salePrice;
   state.squad.splice(idx, 1);
-  if (p.starter) autoSelectLineup();
+  if (moraleLoss > 0) {
+    state.morale = clamp(state.morale - moraleLoss, 15, 100);
+  }
+  if (p.starter) autoSelectLineup(state, Boolean(state.coachAutonomy));
 
-  addNews(`Venda concluída: ${p.name} negociado por ${formatMoney(salePrice)}.`);
-  showToast(`${p.name} vendido por ${formatMoney(salePrice)}!`);
+  const moraleTxt = moraleLoss > 0 ? ` (Moral -${moraleLoss}%)` : "";
+  addNews(`Venda concluída: ${p.name} negociado por ${formatMoney(salePrice)}${moraleTxt}.`);
+  showToast(`${p.name} vendido por ${formatMoney(salePrice)}!${moraleTxt}`);
   saveState();
   renderAll();
 }
@@ -1323,6 +1356,10 @@ function scoutYouth() {
 
 function promoteYouth() {
   if (!state.youthCandidate) return;
+  if (state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE) {
+    showToast(`🚫 Limite de ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores no elenco atingido! Venda alguém ou negocie a promessa.`);
+    return;
+  }
   const y = state.youthCandidate;
   state.squad.push(y);
   state.youthCandidate = null;
@@ -1640,8 +1677,30 @@ function playCurrentRound() {
   state.transferNetRound = 0;
 
   // ===================== MORAL, SÓCIOS, ENERGIA & EVOLUÇÃO =====================
-  const outcomeMorale = outcome === "W" ? 6 : outcome === "D" ? 0 : -6;
-  state.morale = clamp(state.morale + outcomeMorale + ticketMoraleDelta, 15, 100);
+  const ovrGap = playerOvr - (opponent.ovr || 65);
+  let outcomeMorale = 0;
+  if (outcome === "W") {
+    outcomeMorale = ovrGap <= -2 ? 5 : 4;
+  } else if (outcome === "D") {
+    if (isHome && ovrGap >= 6) {
+      outcomeMorale = -4;
+      addNews(`😒 Cobrança nas arquibancadas! Empate em casa contra rival mais fraco derrubou a moral (-4%).`);
+    }
+  } else {
+    outcomeMorale = ovrGap >= 4 ? -10 : -7;
+    if (ovrGap >= 4) {
+      addNews(`🔥 Crise no vestiário! Derrota para adversário inferior irritou a torcida (-10% moral).`);
+    }
+  }
+  // Desgaste natural de expectativa quando a moral já está muito alta (>80%)
+  const highExpectationDecay = state.morale > 80 ? -2 : 0;
+  // Vestiário insatisfeito se muitos reservas ficarem encostados sem jogar a partir da R5
+  const unusedReserves = state.round >= 5 ? state.squad.filter(p => !p.starter && (p.matchesPlayed || 0) === 0).length : 0;
+  const benchUnrest = unusedReserves >= 5 ? -3 : 0;
+  if (benchUnrest < 0) {
+    addNews(`😕 Clima pesado no banco: ${unusedReserves} reservas ainda não jogaram (-3% moral). Considere rodar ou enxugar o elenco.`);
+  }
+  state.morale = clamp(state.morale + outcomeMorale + ticketMoraleDelta + highExpectationDecay + benchUnrest, 15, 100);
 
   if (outcome === "W") {
     const starStarters = getStarters().filter(p => p.isStar).length;
@@ -2462,6 +2521,8 @@ function startNextCareerSeason() {
   state.dreHistory = [];
   state.marketingUsedThisRound = false;
   state.youthCooldown = 0;
+  // Nova temporada renova a cobrança da torcida (evita carregar 100% infinito)
+  if (state.morale > 78) state.morale = 78;
 
   // Pré-temporada do elenco: +1 ano, energia 98%, zera gols/lesões, jovens evoluem e salários acompanham o nível
   const wasPromoted = newDivIdx > prevDivIdx;
@@ -3436,6 +3497,7 @@ function renderSquad() {
   const coach = getCurrentCoach();
   document.getElementById("squad-summary-box").innerHTML = `
     <div class="line-item"><span>Esquema / Titulares</span><strong>${state.formation} (${counts.GOL}-${counts.DEF}-${counts.MEI}-${counts.ATA})</strong></div>
+    <div class="line-item"><span>Tamanho do Elenco</span><strong class="${state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE ? "neg-val" : ""}">${state.squad.length} / ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores</strong></div>
     <div class="line-item"><span>Técnico Atual</span><strong>${coach.name.split(" (")[0]}</strong></div>
     <div class="line-item"><span>Força Efetiva do Time</span><strong>${getTeamEffectiveOvr().toFixed(1)} OVR</strong></div>
     <div class="line-item"><span>Folha Elenco + Comissão</span><strong class="neg-val">${formatMoney(getTotalPayroll())}/rod.</strong></div>
@@ -4319,7 +4381,7 @@ function renderStats() {
       return `
         <tr class="${item.isMine ? "is-player-row" : ""}">
           <td><strong>${idx + 1}º</strong></td>
-          <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<button type="button" class="player-link" onclick="${detailCall}">${p.name}</button>${item.isWorldStar ? ' <span class="badge badge-warning">⭐ Craque</span>' : ""}</span></td>
+          <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<button type="button" class="player-link" onclick="${detailCall}">${p.name}</button>${p.isLegend ? ' <span class="badge badge-warning">🏛️ Lenda</span>' : item.isWorldStar ? ' <span class="badge badge-warning">⭐ Craque</span>' : ""}</span></td>
           <td><span class="club-cell">${renderCrestSVG(c.crest, c.short, 20)}<span>${c.name}</span></span></td>
           <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
           <td>${p.age}</td>
@@ -4335,6 +4397,10 @@ function renderStats() {
 function makeWorldOffer(encodedKey) {
   if (!isTransferWindowOpen()) {
     showToast("🔒 Janela de transferências fechada! Aguarde a próxima janela.");
+    return;
+  }
+  if (state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE) {
+    showToast(`🚫 Limite de ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores no elenco atingido! Venda alguém antes de contratar.`);
     return;
   }
   const key = decodeURIComponent(encodedKey);
@@ -4403,6 +4469,10 @@ function makeWorldOffer(encodedKey) {
 function makeRivalOffer(clubId, playerId) {
   if (!isTransferWindowOpen()) {
     showToast("🔒 Janela de transferências fechada! Aguarde a próxima janela.");
+    return;
+  }
+  if (state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE) {
+    showToast(`🚫 Limite de ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores no elenco atingido! Venda alguém antes de contratar.`);
     return;
   }
   const rival = getClubById(clubId);

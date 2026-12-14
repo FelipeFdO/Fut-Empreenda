@@ -10,6 +10,7 @@ const GAME_CONFIG = {
   LOAN_INTEREST_RATE: 0.08,     // 8% por rodada sobre saldo devedor
   MAX_LOAN_LIMIT: 1500000,
   MIN_SQUAD_SIZE: 13,
+  MAX_SQUAD_SIZE: 30,
   JUDICIAL_RECOVERY_THRESHOLD: -500000,
   BANKRUPTCY_IMMEDIATE_THRESHOLD: -800000,
   MAX_RECOVERY_ROUNDS: 2,
@@ -132,6 +133,16 @@ const NATIONALITIES_CATALOG = {
     code: "NO", name: "Noruega",
     first: ["Erling", "Martin", "Alexander"],
     last: ["Haaland", "Ødegaard", "Sørloth"]
+  },
+  BE: {
+    code: "BE", name: "Bélgica",
+    first: ["Thibaut", "Kevin", "Romelu", "Jeremy"],
+    last: ["Courtois", "De Bruyne", "Lukaku", "Doku"]
+  },
+  HR: {
+    code: "HR", name: "Croácia",
+    first: ["Luka", "Mateo", "Joško", "Ivan"],
+    last: ["Modrić", "Kovačić", "Gvardiol", "Perišić"]
   }
 };
 
@@ -190,6 +201,12 @@ function renderFlagSVG(code = "BR") {
       break;
     case "NO":
       inner = `<rect width="18" height="12" fill="#ba0c2f"/><rect x="5" width="3.4" height="12" fill="#ffffff"/><rect y="4.3" width="18" height="3.4" fill="#ffffff"/><rect x="5.9" width="1.6" height="12" fill="#00205b"/><rect y="5.2" width="18" height="1.6" fill="#00205b"/>`;
+      break;
+    case "BE":
+      inner = `<rect width="6" height="12" fill="#000000"/><rect x="6" width="6" height="12" fill="#fae042"/><rect x="12" width="6" height="12" fill="#ed2939"/>`;
+      break;
+    case "HR":
+      inner = `<rect width="18" height="4" fill="#ff0000"/><rect y="4" width="18" height="4" fill="#ffffff"/><rect y="8" width="18" height="4" fill="#171796"/><rect x="7.5" y="4.2" width="3" height="3.6" fill="#ff0000"/>`;
       break;
     default:
       inner = `<rect width="18" height="12" fill="#009c3b"/>`;
@@ -663,6 +680,8 @@ const WORLD_SUPERSTARS_CLUBS = [
       { id: "ws_vini", name: "Vinícius Jr", nat: "BR", pos: "ATA", role: "PON", age: 24, ovr: 91, pot: 93, value: 4800000, salary: 175000 },
       { id: "ws_mbappe", name: "Kylian Mbappé", nat: "FR", pos: "ATA", role: "CA", age: 26, ovr: 91, pot: 93, value: 4900000, salary: 180000 },
       { id: "ws_bell", name: "Jude Bellingham", nat: "EN", pos: "MEI", role: "MEI-A", age: 21, ovr: 90, pot: 94, value: 4600000, salary: 165000 },
+      { id: "ws_courtois", name: "Thibaut Courtois", nat: "BE", pos: "GOL", role: "GOL", age: 32, ovr: 89, pot: 89, value: 3300000, salary: 125000 },
+      { id: "ws_modric", name: "Luka Modrić", nat: "HR", pos: "MEI", role: "MC", age: 39, ovr: 86, pot: 86, value: 2100000, salary: 110000 },
       { id: "ws_endrick", name: "Endrick", nat: "BR", pos: "ATA", role: "CA", age: 18, ovr: 81, pot: 91, value: 2400000, salary: 85000 }
     ]
   },
@@ -727,6 +746,7 @@ const WORLD_SUPERSTARS_CLUBS = [
     players: [
       { id: "ws_kane", name: "Harry Kane", nat: "EN", pos: "ATA", role: "CA", age: 31, ovr: 90, pot: 90, value: 4200000, salary: 160000 },
       { id: "ws_musiala", name: "Jamal Musiala", nat: "DE", pos: "MEI", role: "MEI-A", age: 22, ovr: 88, pot: 93, value: 4200000, salary: 145000 },
+      { id: "ws_neuer", name: "Manuel Neuer", nat: "DE", pos: "GOL", role: "GOL", age: 38, ovr: 87, pot: 87, value: 2400000, salary: 115000 },
       { id: "ws_kimmich", name: "Joshua Kimmich", nat: "DE", pos: "DEF", role: "LAT", age: 30, ovr: 87, pot: 87, value: 3200000, salary: 125000 }
     ]
   },
@@ -813,6 +833,35 @@ const WORLD_SUPERSTARS_CLUBS = [
     players: [
       { id: "ws_mastantuono", name: "Franco Mastantuono", nat: "AR", pos: "MEI", role: "MEI-A", age: 17, ovr: 79, pot: 90, value: 2100000, salary: 65000 },
       { id: "ws_borja", name: "Miguel Borja", nat: "CO", pos: "ATA", role: "CA", age: 32, ovr: 81, pot: 81, value: 1750000, salary: 78000 }
+    ]
+  },
+  // 🏛️ LENDAS DO FUTEBOL (Hall da Fama — acesso restrito a clubes campeões de elite!)
+  {
+    id: "world_legends_br", league: "🏛️ Lendas do Futebol (Hall da Fama)", name: "Seleção Lendas Brasil", short: "LBR", color: "#eab308", ovr: 95, style: "offensive",
+    crest: { shape: "classic", pattern: "diagonal", icon: "crown", primary: "#facc15", secondary: "#16a34a", iconColor: "#1d4ed8" },
+    players: [
+      { id: "leg_pele", name: "Pelé", nat: "BR", pos: "ATA", role: "CA", age: 24, ovr: 96, pot: 96, value: 8500000, salary: 260000, isLegend: true },
+      { id: "leg_r9", name: "Ronaldo Nazário", nat: "BR", pos: "ATA", role: "CA", age: 23, ovr: 95, pot: 95, value: 7800000, salary: 240000, isLegend: true },
+      { id: "leg_r10", name: "Ronaldinho Gaúcho", nat: "BR", pos: "MEI", role: "MEI-A", age: 25, ovr: 94, pot: 94, value: 7400000, salary: 230000, isLegend: true },
+      { id: "leg_zico", name: "Zico", nat: "BR", pos: "MEI", role: "MEI-A", age: 26, ovr: 93, pot: 93, value: 6800000, salary: 215000, isLegend: true },
+      { id: "leg_romario", name: "Romário", nat: "BR", pos: "ATA", role: "CA", age: 27, ovr: 93, pot: 93, value: 6800000, salary: 215000, isLegend: true },
+      { id: "leg_kaka", name: "Kaká", nat: "BR", pos: "MEI", role: "MEI-A", age: 25, ovr: 92, pot: 92, value: 6400000, salary: 205000, isLegend: true },
+      { id: "leg_rivaldo", name: "Rivaldo", nat: "BR", pos: "ATA", role: "PON", age: 27, ovr: 92, pot: 92, value: 6200000, salary: 200000, isLegend: true },
+      { id: "leg_rcarlos", name: "Roberto Carlos", nat: "BR", pos: "DEF", role: "LAT", age: 26, ovr: 92, pot: 92, value: 6100000, salary: 195000, isLegend: true },
+      { id: "leg_cafu", name: "Cafu", nat: "BR", pos: "DEF", role: "LAT", age: 27, ovr: 92, pot: 92, value: 6000000, salary: 195000, isLegend: true },
+      { id: "leg_adriano", name: "Adriano Imperador", nat: "BR", pos: "ATA", role: "CA", age: 24, ovr: 91, pot: 91, value: 5800000, salary: 190000, isLegend: true }
+    ]
+  },
+  {
+    id: "world_legends_eu", league: "🏛️ Lendas do Futebol (Hall da Fama)", name: "Seleção Lendas Europa", short: "LEU", color: "#1e3a8a", ovr: 94, style: "balanced",
+    crest: { shape: "modern", pattern: "half", icon: "star", primary: "#1e3a8a", secondary: "#facc15", iconColor: "#ffffff" },
+    players: [
+      { id: "leg_zidane", name: "Zinedine Zidane", nat: "FR", pos: "MEI", role: "MEI-A", age: 27, ovr: 95, pot: 95, value: 7600000, salary: 235000, isLegend: true },
+      { id: "leg_maldini", name: "Paolo Maldini", nat: "IT", pos: "DEF", role: "ZAG", age: 27, ovr: 94, pot: 94, value: 7200000, salary: 225000, isLegend: true },
+      { id: "leg_puyol", name: "Carles Puyol", nat: "ES", pos: "DEF", role: "ZAG", age: 28, ovr: 92, pot: 92, value: 6200000, salary: 200000, isLegend: true },
+      { id: "leg_ramos", name: "Sergio Ramos", nat: "ES", pos: "DEF", role: "ZAG", age: 28, ovr: 92, pot: 92, value: 6300000, salary: 205000, isLegend: true },
+      { id: "leg_kroos", name: "Toni Kroos", nat: "DE", pos: "MEI", role: "MC", age: 28, ovr: 92, pot: 92, value: 6200000, salary: 200000, isLegend: true },
+      { id: "leg_beckham", name: "David Beckham", nat: "EN", pos: "MEI", role: "MC", age: 26, ovr: 91, pot: 91, value: 6000000, salary: 195000, isLegend: true }
     ]
   }
 ];
@@ -1056,6 +1105,97 @@ const COACHES_CATALOG = [
     careerWins: 312,
     desc: "Treinador de calibre mundial: máximo impacto técnico e tático para brigar pelo Mundial!",
     hireCost: 520000, salary: 78000, ovrBonus: 3.3, atkBonus: 1.6, defBonus: 1.6, growthBonus: 0.28
+  },
+  // Técnicos Reais (adicionados ao catálogo!)
+  {
+    id: "coach_filipeluis",
+    name: "Filipe Luís (Real • BR)",
+    style: "Moderno & Pressão",
+    temperament: "🧠 Estudioso",
+    prevClubs: "Flamengo Sub-20, Flamengo",
+    careerWins: 48,
+    desc: "Nova geração brasileira: transição rápida, posse agressiva e excelente evolução de jovens.",
+    hireCost: 195000, salary: 38000, ovrBonus: 1.5, atkBonus: 1.1, defBonus: 0.8, growthBonus: 0.26
+  },
+  {
+    id: "coach_diniz",
+    name: "Fernando Diniz (Real • BR)",
+    style: "Dinizismo / Posse",
+    temperament: "🔥 Intenso",
+    prevClubs: "Fluminense, São Paulo, Cruzeiro",
+    careerWins: 162,
+    desc: "Futebol envolvente de muita posse e ataque (+2.3 ataque), mas deixa espaços na defesa.",
+    hireCost: 210000, salary: 42000, ovrBonus: 1.5, atkBonus: 2.3, defBonus: -0.6, growthBonus: 0.18
+  },
+  {
+    id: "coach_dorival",
+    name: "Dorival Júnior (Real • BR)",
+    style: "Equilibrado & Copeiro",
+    temperament: "🤝 Conciliador",
+    prevClubs: "Flamengo, São Paulo, Seleção Brasileira",
+    careerWins: 278,
+    desc: "Especialista em mata-mata e gestão de elenco: sólido nos dois lados e bom controle de vestiário.",
+    hireCost: 290000, salary: 52000, ovrBonus: 2.2, atkBonus: 1.1, defBonus: 1.2, growthBonus: 0.16
+  },
+  {
+    id: "coach_abel",
+    name: "Abel Ferreira (Real • PT)",
+    style: "Mentalidade Vencedora",
+    temperament: "⚡ Competitivo",
+    prevClubs: "Braga, PAOK, Palmeiras",
+    careerWins: 265,
+    desc: "Bicampeão da Libertadores: defesa fortíssima, transições mortais e foco total em resultados.",
+    hireCost: 390000, salary: 64000, ovrBonus: 2.8, atkBonus: 1.3, defBonus: 1.8, growthBonus: 0.22
+  },
+  {
+    id: "coach_simeone",
+    name: "Diego Simeone (Real • ARG)",
+    style: "Cholismo / Retranca",
+    temperament: "🛡️ Guerreiro",
+    prevClubs: "Estudiantes, River Plate, Atlético de Madrid",
+    careerWins: 445,
+    desc: "Mestre da disciplina tática e marcação implacável (+2.6 defesa). Difícil sofrer gols!",
+    hireCost: 480000, salary: 76000, ovrBonus: 3.1, atkBonus: 0.7, defBonus: 2.6, growthBonus: 0.18
+  },
+  {
+    id: "coach_mourinho",
+    name: "José Mourinho (Real • PT)",
+    style: "The Special One",
+    temperament: "👑 Provocador",
+    prevClubs: "Porto, Chelsea, Inter de Milão, Real Madrid",
+    careerWins: 620,
+    desc: "Estrategista lendário de finais: forte sistema defensivo e contra-ataques letais.",
+    hireCost: 540000, salary: 84000, ovrBonus: 3.3, atkBonus: 1.4, defBonus: 2.2, growthBonus: 0.18
+  },
+  {
+    id: "coach_klopp",
+    name: "Jürgen Klopp (Real • ALE)",
+    style: "Gegenpressing",
+    temperament: "🔥 Carismático",
+    prevClubs: "Mainz, Borussia Dortmund, Liverpool",
+    careerWins: 560,
+    desc: "Pressão total e futebol rock'n'roll: ataque avassalador (+2.4) e rápida evolução de talentos.",
+    hireCost: 620000, salary: 94000, ovrBonus: 3.6, atkBonus: 2.4, defBonus: 1.3, growthBonus: 0.30
+  },
+  {
+    id: "coach_ancelotti",
+    name: "Carlo Ancelotti (Real • ITA)",
+    style: "Mestre da Champions",
+    temperament: "😌 Frio & Sábio",
+    prevClubs: "AC Milan, Chelsea, Bayern, Real Madrid",
+    careerWins: 710,
+    desc: "Maior campeão da Champions: equilíbrio supremo, leitura de jogo impecável e paz no vestiário.",
+    hireCost: 690000, salary: 105000, ovrBonus: 3.9, atkBonus: 2.0, defBonus: 2.0, growthBonus: 0.24
+  },
+  {
+    id: "coach_guardiola",
+    name: "Pep Guardiola (Real • ESP)",
+    style: "Tiki-Taka / Domínio",
+    temperament: "📐 Gênio Obsessivo",
+    prevClubs: "Barcelona, Bayern de Munique, Manchester City",
+    careerWins: 660,
+    desc: "O maior revolucionário tático da era moderna: domínio total de jogo e máxima evolução do elenco!",
+    hireCost: 760000, salary: 118000, ovrBonus: 4.2, atkBonus: 2.5, defBonus: 1.9, growthBonus: 0.34
   }
 ];
 
