@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=29" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -240,6 +240,7 @@
                 <label class="inline-label">Ingresso:</label>
                 <strong id="dash-ticket-price">R$ 50</strong>
               </div>
+              <button class="btn btn-secondary btn-sm" id="btn-dash-scout-opp">🔍 Investigar Rival</button>
               <button class="btn btn-secondary btn-sm" data-goto-tab="squad">Ajustar Escalação</button>
             </div>
           </div>
@@ -277,6 +278,14 @@
             <div id="dash-top-scorer" class="top-scorer-pill hidden"></div>
             <ul id="dash-news" class="news-list"></ul>
           </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <h3>📰 Boletim Esportivo — Mercado &amp; Destaques do Mundo</h3>
+            <span class="badge badge-info">Ao Vivo</span>
+          </div>
+          <div id="world-news-feed" class="world-news-grid"></div>
         </div>
 
         <div class="card mt-16">
@@ -404,8 +413,15 @@
               <span class="badge badge-success" id="current-coach-badge">Interino</span>
             </div>
             <p class="muted">
-              O treinador define a identidade tática e o ritmo de evolução do elenco. Atenção ao custo de contratação e ao salário fixo por rodada!
+              O treinador define a identidade tática e o ritmo de evolução do elenco. Atenção ao custo de contratação, temperamento e salário fixo por rodada!
             </p>
+            <div class="autonomy-box">
+              <label class="checkbox-toggle">
+                <input type="checkbox" id="coach-autonomy-toggle" />
+                <span>🤖 Dar Autonomia ao Técnico (Delegar Gestão Esportiva)</span>
+              </label>
+              <small class="hint">Quando ativo, o técnico automaticamente roda titulares cansados, escolhe a melhor postura tática contra o adversário e pode contratar 1 reforço acessível na janela se o caixa passar de R$ 1,2M.</small>
+            </div>
             <div id="coaches-list" class="sponsors-list"></div>
           </div>
 
@@ -635,6 +651,17 @@
           </div>
           <div id="lib-bracket" class="cup-bracket"></div>
         </div>
+
+        <div class="card mt-16 hidden" id="worldcup-card">
+          <div class="card-header">
+            <div>
+              <h2>🏆 Mundial de Clubes — Final da Temporada</h2>
+              <small class="muted">Conquistou a Libertadores! Dispute a Semifinal intercontinental e a Grande Final contra o Campeão Europeu!</small>
+            </div>
+            <span class="badge badge-warning" id="cwc-status-badge">Classificado</span>
+          </div>
+          <div id="cwc-bracket" class="cup-bracket"></div>
+        </div>
       </div>
 
       <!-- ABA 7: ESTATÍSTICAS & COMPRA DE RIVAIS -->
@@ -655,7 +682,8 @@
           </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
-            <input type="text" id="stats-search-input" class="select-input" placeholder="🔍 Buscar jogador ou clube (ex: Neymar, Messi, CR7...)" style="flex:1;min-width:220px;" />
+            <input type="text" id="stats-search-input" class="select-input" placeholder="🔍 Buscar jogador ou clube (ex: Neymar, Messi, CR7...)" style="flex:1;min-width:200px;" />
+            <select id="stats-league-filter" class="select-input hidden"></select>
             <select id="stats-club-filter" class="select-input"></select>
             <select id="stats-pos-filter" class="select-input">
               <option value="ALL">Todas Posições</option>
@@ -976,16 +1004,37 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('setDiv', 2)">Ir p/ Série B</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('setDiv', 3)">Ir p/ Série A</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('enableLib')">🌎 Ativar Libertadores</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="debugAction('enableWorldCup')">🏆 Ativar Mundial de Clubes</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('makeStar')">⭐ Promover Estrela</button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- MODAL: DOSSIÊ / INVESTIGAR TIME RIVAL -->
+  <div id="rival-dossier-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div id="rd-crest"></div>
+          <div>
+            <span class="badge badge-info" id="rd-meta">Dossiê do Adversário</span>
+            <h2 id="rd-name">Clube Rival</h2>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-rd">✕</button>
+      </div>
+      <div class="modal-body" id="rd-body"></div>
+      <div class="modal-footer" id="rd-footer"></div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=28"></script>
-  <script src="game.js?v=28"></script>
+  <script src="game-data.js?v=29"></script>
+  <script src="game.js?v=29"></script>
 </body>
 </html>

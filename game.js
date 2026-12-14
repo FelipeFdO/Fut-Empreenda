@@ -395,6 +395,10 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     formation: "4-4-2",
     training: "balanced",
     coachId: "coach_base",
+    coachAutonomy: false,
+    coachWins: {},
+    scoutedClubs: {},
+    worldNews: [],
     staff: { fitness: false, analyst: false, scout: false },
     infra: {
       stadium: 1,
@@ -416,6 +420,7 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     worldDivisions,
     cup: createCupBracket(all32Ids, seedNorm),
     libertadores: null,
+    worldCup: null,
     squad,
     market: [],
     dreHistory: [],
@@ -500,6 +505,11 @@ function loadState() {
       if (!Array.isArray(parsed.trophies)) parsed.trophies = [];
       if (!Array.isArray(parsed.classOpponentsCache)) parsed.classOpponentsCache = [];
       if (typeof parsed.libertadores === "undefined") parsed.libertadores = null;
+      if (typeof parsed.worldCup === "undefined") parsed.worldCup = null;
+      if (typeof parsed.coachAutonomy !== "boolean") parsed.coachAutonomy = false;
+      if (!parsed.coachWins || typeof parsed.coachWins !== "object") parsed.coachWins = {};
+      if (!parsed.scoutedClubs || typeof parsed.scoutedClubs !== "object") parsed.scoutedClubs = {};
+      if (!Array.isArray(parsed.worldNews)) parsed.worldNews = [];
       if (!Array.isArray(parsed.worldDivisions) || parsed.worldDivisions.length !== 4) {
         const pClub = (parsed.clubs || []).find(c => c.isPlayer) || {
           id: "player", name: parsed.clubName, short: getInitials(parsed.clubName),
@@ -824,9 +834,112 @@ function getClubById(id) {
     }
   }
   if (state.libertadores && Array.isArray(state.libertadores.clubs)) {
-    return state.libertadores.clubs.find(c => c.id === id) || null;
+    const lc = state.libertadores.clubs.find(c => c.id === id);
+    if (lc) return lc;
+  }
+  if (state.worldCup && Array.isArray(state.worldCup.clubs)) {
+    const wc = state.worldCup.clubs.find(c => c.id === id);
+    if (wc) return wc;
   }
   return null;
+}
+
+function addWorldNews({ title, desc, club = null, showAvatar = true }) {
+  if (!state) return;
+  if (!Array.isArray(state.worldNews)) state.worldNews = [];
+  const item = {
+    round: Math.min(state.round || 1, GAME_CONFIG.TOTAL_ROUNDS),
+    title,
+    desc,
+    clubName: club ? club.name : state.clubName,
+    clubShort: club ? club.short : getInitials(state.clubName),
+    crest: club ? club.crest : state.clubCrest,
+    shirtColor: (club && club.color) || state.clubColor || "#10b981",
+    accentColor: (club && club.crest && club.crest.secondary) || "#ffffff",
+    showAvatar
+  };
+  state.worldNews.unshift(item);
+  if (state.worldNews.length > 10) state.worldNews.pop();
+}
+
+function checkPlayerStarPromotions() {
+  state.squad.forEach(p => {
+    if (p.isStar) return;
+    if (p.ovr >= 80 || (p.goals || 0) >= 8 || (p.fromYouth && p.ovr >= 73)) {
+      p.isStar = true;
+      p.value = Math.round((p.value * 1.25) / 10000) * 10000;
+      state.members += 200;
+      state.morale = clamp(state.morale + 5, 15, 100);
+      addNews(`⭐ NOVA ESTRELA! ${p.name} atingiu status de Craque do Clube (+25% valor e +200 sócios)!`);
+      addWorldNews({
+        title: `⭐ ${p.name} virou Estrela!`,
+        desc: `Brilhando no ${state.clubName} (OVR ${p.ovr}, ${p.goals || 0} gols), valorizou +25% e atraiu +200 sócios!`,
+        club: getClubById("player"),
+        showAvatar: true
+      });
+    }
+  });
+}
+
+function simulateAiAutonomousRound() {
+  if (!Array.isArray(state.worldDivisions)) return;
+  const isWin = GAME_CONFIG.TRANSFER_WINDOW_ROUNDS.includes(state.round);
+  if (!isWin) return;
+
+  // 2 clubes rivais autônomos fazem contratações reais na janela e aparecem no Boletim!
+  const aiPool = [];
+  state.worldDivisions.forEach((div, dIdx) => {
+    div.clubs.forEach(c => { if (!c.isPlayer) aiPool.push({ club: c, divIdx: dIdx, divName: div.name }); });
+  });
+  if (aiPool.length === 0) return;
+
+  for (let k = 0; k < 2; k++) {
+    const picked = aiPool[randInt(0, aiPool.length - 1)];
+    const c = picked.club;
+    const posList = ["DEF", "MEI", "ATA"];
+    const pos = posList[randInt(0, posList.length - 1)];
+    const minOvr = clamp((c.ovr || 65) - 1, 56, 82);
+    const maxOvr = clamp((c.ovr || 65) + 4, 62, 86);
+    const signing = makePlayer(pos, minOvr, maxOvr, 20, 29, false);
+    if (!Array.isArray(c.roster)) c.roster = [];
+    c.roster.push(signing);
+    if (c.roster.length > 9) c.roster.shift();
+    c.ovr = Math.min(84, Math.round(((c.ovr || 65) + 0.4) * 10) / 10);
+
+    addWorldNews({
+      title: `💣 Mercado: ${c.name} fecha reforço!`,
+      desc: `Contratou ${signing.name} (${getPlayerRole(signing)}, OVR ${signing.ovr}) por ${formatMoney(signing.value)} na ${picked.divName}.`,
+      club: c,
+      showAvatar: true
+    });
+  }
+}
+
+function applyCoachAutonomyBeforeMatch(opponent) {
+  if (!state.coachAutonomy) return;
+  const coach = getCurrentCoach();
+  // 1. Auto-escala rodando titulares cansados
+  autoSelectLineup();
+  // 2. Ajusta postura tática baseado no estilo do adversário
+  if (opponent) {
+    if (opponent.style === "defensive") state.tactic = "offensive";
+    else if (opponent.style === "offensive" && (opponent.ovr || 68) > getTeamEffectiveOvr() + 2) state.tactic = "defensive";
+    else state.tactic = "balanced";
+  }
+  // 3. Na janela aberta, se caixa > R$ 1,2M e houver jogador melhor que a média, contrata 1 reforço acessível
+  if (isTransferWindowOpen() && state.cash >= 1200000 && state.market.length > 0) {
+    const avgOvr = getTeamEffectiveOvr();
+    const target = state.market.find(p => p.ovr > avgOvr && getEffectiveMarketPrice(p) <= 450000 && checkPlayerNegotiationRequirements(p).ok);
+    if (target) {
+      const price = getEffectiveMarketPrice(target);
+      state.cash -= price;
+      state.transferNetRound -= price;
+      state.market = state.market.filter(x => x.id !== target.id);
+      state.squad.push({ ...target, starter: false });
+      autoSelectLineup();
+      addNews(`🤖 ${coach.name.split(" (")[0]} (Autonomia) contratou ${target.name} (OVR ${target.ovr}) por ${formatMoney(price)}!`);
+    }
+  }
 }
 
 function simulateOtherDivisionsRound(roundIdx) {
@@ -1388,7 +1501,10 @@ function playCurrentRound() {
   const isHome = playerMatch.home === "player";
   const opponent = getClubById(isHome ? playerMatch.away : playerMatch.home);
 
-  // Calcula força do jogador + bônus táticos de formação, técnico e setores do CT
+  // Se o aluno delegou autonomia ao técnico, o treinador ajusta escalação/tática automaticamente
+  applyCoachAutonomyBeforeMatch(opponent);
+
+  // Calcula força do jogador + bônus táticos de formação, técnico, setores do CT e Dossiê Investigado
   const playerOvr = getTeamEffectiveOvr();
   const form = FORMATIONS_CATALOG[state.formation] || FORMATIONS_CATALOG["4-4-2"];
   const coach = getCurrentCoach();
@@ -1400,9 +1516,13 @@ function playCurrentRound() {
   const roleAtk = startersNow.filter(p => ["LAT", "MEI-A", "PON"].includes(getPlayerRole(p))).length * 0.22;
   const roleDef = startersNow.filter(p => ["ZAG", "VOL"].includes(getPlayerRole(p))).length * 0.22;
 
+  // Bônus de Inteligência / Investigação do Rival (+1.8 atk/def se seguiu a contra-tática recomendada!)
+  const scoutInfo = state.scoutedClubs && state.scoutedClubs[opponent.id];
+  const scoutBonus = (scoutInfo && scoutInfo.recommendedTactic === state.tactic) ? 1.8 : 0;
+
   const playerExtra = {
-    atk: form.atkBonus + coach.atkBonus + ctAtkBonus + ctMidBonus * 0.5 + roleAtk,
-    def: form.defBonus + coach.defBonus + ctDefBonus + ctMidBonus * 0.5 + roleDef
+    atk: form.atkBonus + coach.atkBonus + ctAtkBonus + ctMidBonus * 0.5 + roleAtk + scoutBonus,
+    def: form.defBonus + coach.defBonus + ctDefBonus + ctMidBonus * 0.5 + roleDef + scoutBonus
   };
 
   // Simula o jogo do jogador
@@ -1498,7 +1618,11 @@ function playCurrentRound() {
   state.morale = clamp(state.morale + outcomeMorale + ticketMoraleDelta, 15, 100);
 
   if (outcome === "W") {
-    state.members += randInt(40, 110);
+    const starStarters = getStarters().filter(p => p.isStar).length;
+    state.members += randInt(40, 110) + starStarters * 25;
+    if (!state.coachWins) state.coachWins = {};
+    state.coachWins[coach.id] = (state.coachWins[coach.id] || 0) + 1;
+    if (coach.id === "coach_father") state.morale = clamp(state.morale + 2, 15, 100);
   } else if (outcome === "L") {
     state.members = Math.max(300, state.members - randInt(25, 70));
   }
@@ -1570,7 +1694,11 @@ function playCurrentRound() {
   const resText = outcome === "W" ? "Vitória" : outcome === "D" ? "Empate" : "Derrota";
   addNews(`${resText}: ${homeClub.name} ${pResult.homeGoals} x ${pResult.awayGoals} ${awayClub.name}.`);
 
-  // Prepara próxima rodada e verifica se há fase da Copa do Brasil agendada
+  // Promoção a Estrelas do Clube e movimentação autônoma dos rivais
+  checkPlayerStarPromotions();
+  simulateAiAutonomousRound();
+
+  // Prepara próxima rodada e verifica se há fase da Copa do Brasil / Libertadores / Mundial agendada
   state.marketingUsedThisRound = false;
   if (state.youthCooldown > 0) state.youthCooldown--;
   const completedRound = state.round;
@@ -1579,7 +1707,19 @@ function playCurrentRound() {
     if (state.round <= GAME_CONFIG.TOTAL_ROUNDS) {
       refreshMarket();
     } else {
-      state.finished = true;
+      // Se venceu a Libertadores nesta temporada, desbloqueia o Mundial de Clubes antes de encerrar!
+      if (state.libertadores && state.libertadores.championId === "player" && !state.worldCup) {
+        state.worldCup = createClubWorldCup(getClubById("player"), state.seed, state.season || 1);
+        addNews("🏆 MUNDIAL DE CLUBES! Como Campeão da Libertadores, você avançou ao Mundial no fim da temporada!");
+        addWorldNews({
+          title: `🏆 ${state.clubName} no Mundial de Clubes!`,
+          desc: `Campeão da Libertadores encara a Semifinal intercontinental em busca da Final contra ${state.worldCup.euroChampion.name}!`,
+          club: getClubById("player"),
+          showAvatar: false
+        });
+      } else {
+        state.finished = true;
+      }
     }
     checkAndScheduleCupStage(completedRound);
     checkAndScheduleLibertadoresStage(completedRound);
@@ -1781,6 +1921,12 @@ function playCupStage() {
       state.cup.playerStatus = cupSched[stageIdx + 1].name;
     } else {
       state.cup.playerStatus = "🏆 Campeão da Copa do Brasil";
+      addWorldNews({
+        title: `🏆 ${state.clubName} Campeão da Copa do Brasil!`,
+        desc: `Título nacional conquistado com premiação de ${formatMoney(meta.prizeWin)}!`,
+        club: getClubById("player"),
+        showAvatar: false
+      });
     }
   } else {
     state.cup.playerStatus = stageIdx === lastStageIdx ? "🥈 Vice-Campeão da Copa" : `Eliminado (${meta.name})`;
@@ -2057,6 +2203,155 @@ function playLibertadoresStage() {
   });
 }
 
+// ===================== MOTOR DO MUNDIAL DE CLUBES (FIM DA TEMPORADA) =====================
+function createClubWorldCup(playerClubObj, seedStr, seasonNum) {
+  const rng = createRng(hashSeed(`${seedStr}_CWC_S${seasonNum}`));
+  const semiPick = WORLD_CUP_SEMI_CLUBS[Math.floor(rng() * WORLD_CUP_SEMI_CLUBS.length)];
+  const euroPick = WORLD_CUP_EURO_FINALISTS[Math.floor(rng() * WORLD_CUP_EURO_FINALISTS.length)];
+
+  const semiClub = { ...semiPick, crest: generateRandomCrest(rng, semiPick.color), isPlayer: false };
+  const euroClub = { ...euroPick, crest: generateRandomCrest(rng, euroPick.color), isPlayer: false };
+
+  return {
+    clubs: [semiClub, euroClub],
+    semiOpponent: semiClub,
+    euroChampion: euroClub,
+    pendingStage: 0, // 0 = Semifinal Mundial, 1 = Grande Final Mundial
+    rounds: [
+      { name: "Semifinal Mundial", home: "player", away: semiClub.id, played: false, homeGoals: null, awayGoals: null, penalties: null, winner: null, prizeWin: 800000, prizePart: 300000 },
+      { name: "Grande Final Mundial", home: null, away: euroClub.id, played: false, homeGoals: null, awayGoals: null, penalties: null, winner: null, prizeWin: 2500000, prizePart: 600000 }
+    ],
+    championId: null,
+    playerStatus: "Semifinal Mundial"
+  };
+}
+
+function getPendingWorldCupInfo() {
+  if (!state.worldCup || state.worldCup.pendingStage === null || state.worldCup.pendingStage === undefined) return null;
+  const stageIdx = state.worldCup.pendingStage;
+  const match = state.worldCup.rounds[stageIdx];
+  if (!match || match.played) return null;
+  return { stageIdx, match };
+}
+
+function playWorldCupStage() {
+  const pending = getPendingWorldCupInfo();
+  if (!pending) return;
+
+  const check = validateLineup();
+  if (!check.ok) {
+    showToast(check.msg);
+    switchTab("squad");
+    return;
+  }
+
+  const { stageIdx, match } = pending;
+  const opponent = getClubById(match.away);
+  applyCoachAutonomyBeforeMatch(opponent);
+
+  const playerOvr = getTeamEffectiveOvr();
+  const form = FORMATIONS_CATALOG[state.formation] || FORMATIONS_CATALOG["4-4-2"];
+  const coach = getCurrentCoach();
+  const ctDefBonus = INFRA_CATALOG.ct_defense.levels[(state.infra.ct_defense || 1) - 1].sectorBonus;
+  const ctMidBonus = INFRA_CATALOG.ct_midfield.levels[(state.infra.ct_midfield || 1) - 1].sectorBonus;
+  const ctAtkBonus = INFRA_CATALOG.ct_attack.levels[(state.infra.ct_attack || 1) - 1].sectorBonus;
+  const scoutInfo = state.scoutedClubs && state.scoutedClubs[opponent.id];
+  const scoutBonus = (scoutInfo && scoutInfo.recommendedTactic === state.tactic) ? 1.8 : 0;
+
+  const playerExtra = {
+    atk: form.atkBonus + coach.atkBonus + ctAtkBonus + ctMidBonus * 0.5 + scoutBonus,
+    def: form.defBonus + coach.defBonus + ctDefBonus + ctMidBonus * 0.5 + scoutBonus
+  };
+
+  const pResult = simulateMatchResult(playerOvr, opponent.ovr, state.tactic, opponent.style, playerExtra, { atk: 0, def: 0 });
+  match.homeGoals = pResult.homeGoals;
+  match.awayGoals = pResult.awayGoals;
+  match.played = true;
+
+  if (pResult.homeGoals === pResult.awayGoals) {
+    match.penalties = simulatePenalties();
+    match.winner = match.penalties.home > match.penalties.away ? "player" : opponent.id;
+  } else {
+    match.winner = pResult.homeGoals > pResult.awayGoals ? "player" : opponent.id;
+  }
+
+  const playerWon = match.winner === "player";
+  const prizeRevenue = match.prizePart + (playerWon ? match.prizeWin : 0);
+  const travelCost = 60000;
+  const operationalNet = prizeRevenue - travelCost;
+  state.cash += operationalNet;
+
+  const dreEntry = {
+    round: stageIdx === 0 ? "Mundial SF" : "Mundial FIN",
+    ticketRevenue: 0,
+    attendance: 0,
+    memberRevenue: 0,
+    sponsorAndPrizes: prizeRevenue,
+    transferNet: 0,
+    fixedCosts: travelCost,
+    interestExpense: 0,
+    netResult: operationalNet,
+    operationalNet,
+    endingCash: state.cash,
+    isCup: true,
+    isWorldCup: true
+  };
+  state.dreHistory.push(dreEntry);
+
+  if (playerWon && stageIdx === 0) {
+    state.worldCup.rounds[1].home = "player";
+    state.worldCup.pendingStage = 1;
+    state.worldCup.playerStatus = "Grande Final Mundial";
+    state.members += 400;
+    state.morale = clamp(state.morale + 8, 15, 100);
+    addNews(`🏆 FINAL DO MUNDIAL! ${state.clubName} venceu ${opponent.name} e vai encarar ${state.worldCup.euroChampion.name} pelo título mundial!`);
+  } else {
+    state.worldCup.pendingStage = null;
+    if (playerWon && stageIdx === 1) {
+      state.worldCup.championId = "player";
+      state.worldCup.playerStatus = "🏆 CAMPEÃO MUNDIAL!";
+      state.trophies.push(`🏆 Mundial de Clubes (T${state.season})`);
+      state.members += 1200;
+      state.morale = 100;
+      addNews(`🏆 O MUNDO É SEU! ${state.clubName} derrotou ${opponent.name} e conquistou o MUNDIAL DE CLUBES (+${formatMoney(prizeRevenue)})!`);
+      addWorldNews({
+        title: `🏆 ${state.clubName} É CAMPEÃO MUNDIAL!`,
+        desc: `Vitória histórica sobre ${opponent.name} na Final do Mundial de Clubes! +1.200 sócios e +${formatMoney(prizeRevenue)}!`,
+        club: getClubById("player"),
+        showAvatar: false
+      });
+    } else {
+      state.worldCup.championId = state.worldCup.euroChampion.id;
+      state.worldCup.playerStatus = stageIdx === 1 ? "🥈 Vice-Campeão Mundial" : "Eliminado (Semifinal Mundial)";
+      addNews(`Mundial de Clubes: ${state.clubName} caiu diante de ${opponent.name}.`);
+    }
+    if (state.round > GAME_CONFIG.TOTAL_ROUNDS) {
+      state.finished = true;
+    }
+  }
+
+  const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus;
+  const fitnessBonus = state.staff.fitness ? 6 : 0;
+  const netDrain = Math.max(6, 15 - Math.round((medBonus + fitnessBonus) * 0.35));
+  state.squad.forEach(p => {
+    if (p.starter) p.energy = clamp(p.energy - netDrain, 35, 100);
+    else p.energy = clamp(p.energy + 10, 45, 100);
+  });
+
+  saveState();
+  sendProgressToCloud(true);
+  openMatchModal({
+    modalTitle: `🏆 Mundial de Clubes — ${match.name}`,
+    homeClub: getClubById("player"),
+    awayClub: opponent,
+    homeGoals: pResult.homeGoals,
+    awayGoals: pResult.awayGoals,
+    penalties: match.penalties,
+    isHome: false,
+    dreEntry
+  });
+}
+
 // ===================== TRANSIÇÃO DE TEMPORADA (MODO CARREIRA — 4 DIVISÕES VIVAS) =====================
 function startNextCareerSeason() {
   if (state.mode !== "career" || state.bankrupt) return;
@@ -2160,6 +2455,8 @@ function startNextCareerSeason() {
   const all32Ids = getAllWorldClubIds(state);
   state.cup = createCupBracket(all32Ids, `${state.seed}_S${state.season}`);
   state.libertadores = qualifyLib ? createLibertadoresBracket(playerClub, state.seed, state.season) : null;
+  state.worldCup = null;
+  state.scoutedClubs = {};
 
   refreshMarket();
   addNews(seasonSummaryNews);
@@ -2297,7 +2594,7 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
       <h3 style="margin-bottom:8px;">📑 Resumo Financeiro (${dreEntry.isCup ? dreEntry.round : `Rodada ${dreEntry.round}`})</h3>
       ${isHome ? `<div class="line-item"><span>🎟️ Bilheteria (${dreEntry.attendance.toLocaleString("pt-BR")} torcedores)</span><span class="pos-val">+ ${formatMoney(dreEntry.ticketRevenue)}</span></div>` : `<div class="line-item"><span>✈️ Jogo Fora de Casa (sem bilheteria)</span><span class="muted">R$ 0</span></div>`}
       ${!dreEntry.isCup ? `<div class="line-item"><span>👥 Sócio-Torcedor (${state.members.toLocaleString("pt-BR")} sócios)</span><span class="pos-val">+ ${formatMoney(dreEntry.memberRevenue)}</span></div>` : ""}
-      <div class="line-item"><span>${dreEntry.isLib ? "🌎 Premiação da Libertadores" : dreEntry.isCup ? "🏆 Premiação da Copa do Brasil" : "🤝 Patrocínio + Cota de TV"}</span><span class="pos-val">+ ${formatMoney(dreEntry.sponsorAndPrizes)}</span></div>
+      <div class="line-item"><span>${dreEntry.isWorldCup ? "🏆 Premiação do Mundial de Clubes" : dreEntry.isLib ? "🌎 Premiação da Libertadores" : dreEntry.isCup ? "🏆 Premiação da Copa do Brasil" : "🤝 Patrocínio + Cota de TV"}</span><span class="pos-val">+ ${formatMoney(dreEntry.sponsorAndPrizes)}</span></div>
       <div class="line-item"><span>💸 ${dreEntry.isCup ? "Custos Operacionais da Partida" : "Folha Salarial + Manutenção"}</span><span class="neg-val">- ${formatMoney(dreEntry.fixedCosts)}</span></div>
       ${dreEntry.interestExpense > 0 ? `<div class="line-item"><span>🏦 Juros de Empréstimo (8%)</span><span class="neg-val">- ${formatMoney(dreEntry.interestExpense)}</span></div>` : ""}
       <div class="line-item total"><span>Resultado Operacional</span><span class="${opClass}">${dreEntry.operationalNet >= 0 ? "+" : ""}${formatMoney(dreEntry.operationalNet)}</span></div>
@@ -2625,8 +2922,13 @@ function renderTopbar() {
   const btnPlay = document.getElementById("btn-play-round");
   const pendingCup = getPendingCupInfo();
   const pendingLib = getPendingLibInfo();
-  btnPlay.classList.remove("cup-mode", "lib-mode");
-  if (pendingCup) {
+  const pendingCwc = getPendingWorldCupInfo();
+  btnPlay.classList.remove("cup-mode", "lib-mode", "cwc-mode");
+  if (pendingCwc) {
+    btnPlay.textContent = `🏆 Jogar ${pendingCwc.match.name} ▶`;
+    btnPlay.classList.add("cwc-mode");
+    btnPlay.onclick = playWorldCupStage;
+  } else if (pendingCup) {
     btnPlay.textContent = `🇧🇷 Jogar ${pendingCup.meta.name} ▶`;
     btnPlay.classList.add("cup-mode");
     btnPlay.onclick = playCupStage;
@@ -2831,20 +3133,33 @@ function buildCashChartSVG(height = 155) {
 
 function renderDashboard() {
   renderOnboardingChecklist();
-  const pendingCup = getPendingCupInfo();
-  const pendingLib = !pendingCup ? getPendingLibInfo() : null;
-  const nextMatch = pendingCup ? pendingCup.match : pendingLib ? pendingLib.match : getNextPlayerMatch();
+  const pendingCwc = getPendingWorldCupInfo();
+  const pendingCup = !pendingCwc ? getPendingCupInfo() : null;
+  const pendingLib = !pendingCwc && !pendingCup ? getPendingLibInfo() : null;
+  const nextMatch = pendingCwc ? pendingCwc.match : pendingCup ? pendingCup.match : pendingLib ? pendingLib.match : getNextPlayerMatch();
   const preview = document.getElementById("next-match-preview");
   const venueBadge = document.getElementById("next-match-venue");
+  const scoutBtn = document.getElementById("btn-dash-scout-opp");
 
   if (!nextMatch) {
     venueBadge.textContent = "Encerrado";
+    if (scoutBtn) scoutBtn.classList.add("hidden");
     preview.innerHTML = `<div style="grid-column:1/-1;text-align:center;">Temporada finalizada! Clique em <strong>Ver Relatório Final</strong>.</div>`;
   } else {
     const home = getClubById(nextMatch.home);
     const away = getClubById(nextMatch.away);
     const isHome = nextMatch.home === "player";
-    if (pendingCup) {
+    const oppClub = isHome ? away : home;
+    if (scoutBtn && oppClub) {
+      scoutBtn.classList.remove("hidden");
+      const alreadyScouted = state.scoutedClubs && state.scoutedClubs[oppClub.id];
+      scoutBtn.textContent = alreadyScouted ? `✅ Dossiê: ${oppClub.short}` : `🔍 Investigar ${oppClub.short}`;
+      scoutBtn.onclick = () => openRivalDossier(oppClub.id);
+    }
+    if (pendingCwc) {
+      venueBadge.textContent = `🏆 Mundial de Clubes — ${pendingCwc.match.name}`;
+      venueBadge.className = "badge badge-warning";
+    } else if (pendingCup) {
       venueBadge.textContent = `🇧🇷 Copa do Brasil — ${pendingCup.meta.name} (${isHome ? "Casa" : "Fora"})`;
       venueBadge.className = "badge badge-warning";
     } else if (pendingLib) {
@@ -2950,6 +3265,31 @@ function renderDashboard() {
   trendEl.textContent = `${diffCash >= 0 ? "+" : ""}${formatMoney(diffCash)} vs. início`;
   trendEl.className = `badge ${diffCash >= 0 ? "badge-success" : "badge-danger"}`;
   document.getElementById("dash-cash-chart").innerHTML = buildCashChartSVG(155);
+
+  // Boletim Esportivo Visual (Escudo + Boneco)
+  renderWorldNews();
+}
+
+function renderWorldNews() {
+  const feedEl = document.getElementById("world-news-feed");
+  if (!feedEl) return;
+  const items = Array.isArray(state.worldNews) ? state.worldNews : [];
+  if (items.length === 0) {
+    feedEl.innerHTML = `<div class="muted">As grandes transferências dos rivais, novos craques e campeões das copas aparecerão aqui com escudo e destaque visual conforme a temporada avança!</div>`;
+    return;
+  }
+  feedEl.innerHTML = items.slice(0, 6).map(it => `
+    <div class="news-visual-card">
+      <div class="news-visual-icons">
+        ${renderCrestSVG(it.crest, it.clubShort || "CG", 34)}
+        ${it.showAvatar ? renderPlayerAvatarSVG(it.shirtColor || "#10b981", it.accentColor || "#ffffff", 34) : ""}
+      </div>
+      <div class="news-visual-text">
+        <strong>${it.title}</strong>
+        <span class="muted">R${it.round} • ${it.desc}</span>
+      </div>
+    </div>
+  `).join("");
 }
 
 function renderSquad() {
@@ -3081,7 +3421,7 @@ function renderSquad() {
           <input type="checkbox" ${p.starter ? "checked" : ""} ${disableCheck ? `disabled title="${injured ? "Jogador lesionado (1 rod.)" : "Limite de 11 titulares atingido. Desmarque um titular primeiro."}"` : ""} onchange="toggleStarter('${p.id}')" />
         </td>
         <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
-        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<button type="button" class="player-link" onclick="openPlayerDetail('squad','${p.id}')">${p.name}</button>${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}${injured ? '<span class="badge badge-danger">🏥 DM</span>' : ""}</span></td>
+        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<button type="button" class="player-link" onclick="openPlayerDetail('squad','${p.id}')">${p.name}</button>${p.isStar ? '<span class="badge badge-warning">⭐ Estrela</span>' : ""}${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}${injured ? '<span class="badge badge-danger">🏥 DM</span>' : ""}</span></td>
         <td>${p.age}</td>
         <td><span class="ovr-pill">${p.ovr}</span></td>
         <td><span class="energy-pill ${energyClass}">${p.energy}%</span></td>
@@ -3101,17 +3441,24 @@ function renderSquad() {
 
 function renderStaff() {
   const currentCoach = getCurrentCoach();
-  document.getElementById("current-coach-badge").textContent = currentCoach.style;
+  document.getElementById("current-coach-badge").textContent = `${currentCoach.style} • ${currentCoach.temperament || "Calmo"}`;
   document.getElementById("staff-cost-badge").textContent = `Folha Técnica: ${formatMoney(getStaffSalaryTotal())}/rod.`;
+
+  const autoToggle = document.getElementById("coach-autonomy-toggle");
+  if (autoToggle) autoToggle.checked = Boolean(state.coachAutonomy);
 
   document.getElementById("coaches-list").innerHTML = COACHES_CATALOG.map(c => {
     const isCurrent = c.id === state.coachId;
+    const totalWins = (c.careerWins || 0) + ((state.coachWins && state.coachWins[c.id]) || 0);
     return `
       <div class="offer-card ${isCurrent ? "active" : ""}">
         <div>
-          <h4>${c.name} ${isCurrent ? '<span class="badge badge-success">Atual</span>' : `<span class="badge badge-neutral">${c.style}</span>`}</h4>
+          <h4>${c.name} ${isCurrent ? '<span class="badge badge-success">Atual</span>' : `<span class="badge badge-neutral">${c.style}</span>`} <span class="badge badge-info">${c.temperament || "Calmo"}</span></h4>
           <p>${c.desc}</p>
-          <p style="margin-top:4px;color:#e2e8f0;">
+          <p style="margin-top:3px;font-size:0.78rem;">
+            Ex-clubes: <strong>${c.prevClubs || "Base"}</strong> &bull; Vitórias na carreira: <strong>${totalWins}</strong>
+          </p>
+          <p style="margin-top:3px;color:#e2e8f0;">
             Salário: <strong class="neg-val">${formatMoney(c.salary)}/rod.</strong> &bull;
             Bônus OVR: <strong>+${c.ovrBonus.toFixed(1)}</strong>
             ${c.hireCost > 0 && !isCurrent ? ` &bull; Luvas: <strong>${formatMoney(c.hireCost)}</strong>` : ""}
@@ -3431,7 +3778,9 @@ function renderLeague() {
       <td>
         <span class="club-cell">
           ${renderCrestSVG(c.crest, c.short, 24)}
-          <span>${c.name} ${c.isPlayer ? "⭐" : c.fromClassPeer ? `<small class="muted">(${c.fromClassPeer})</small>` : ""}</span>
+          ${c.isPlayer
+            ? `<span>${c.name} ⭐</span>`
+            : `<button type="button" class="club-link" onclick="openRivalDossier('${c.id}')" title="Clique para ver o elenco ou investigar o adversário">${c.name}</button>${c.fromClassPeer ? ` <small class="muted">(${c.fromClassPeer})</small>` : ""}`}
         </span>
       </td>
       <td><strong>${c.pts}</strong></td>
@@ -3543,6 +3892,60 @@ function renderLeague() {
 
   renderCupBracket();
   renderLibertadoresBracket();
+  renderWorldCupBracket();
+}
+
+function renderWorldCupBracket() {
+  const card = document.getElementById("worldcup-card");
+  if (!card) return;
+  if (!state.worldCup) {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+  const badge = document.getElementById("cwc-status-badge");
+  const bracketEl = document.getElementById("cwc-bracket");
+  const pending = getPendingWorldCupInfo();
+
+  if (state.worldCup.championId) {
+    const champ = getClubById(state.worldCup.championId);
+    badge.textContent = `🏆 Campeão Mundial: ${champ.name}`;
+    badge.className = "badge badge-success";
+  } else if (pending) {
+    badge.textContent = `⚡ Sua vez: ${pending.match.name}!`;
+    badge.className = "badge badge-warning";
+  } else {
+    badge.textContent = state.worldCup.playerStatus;
+    badge.className = "badge badge-info";
+  }
+
+  bracketEl.innerHTML = state.worldCup.rounds.map((m, idx) => {
+    const hc = m.home ? getClubById(m.home) : null;
+    const ac = m.away ? getClubById(m.away) : null;
+    const renderRow = (club, goals, isWinner) => {
+      if (!club) return `<div class="cup-team-row"><span class="muted">Vencedor da Semifinal</span><span>-</span></div>`;
+      return `
+        <div class="cup-team-row ${isWinner ? "winner" : ""}">
+          <span class="club-cell">${renderCrestSVG(club.crest, club.short, 20)}<span>${club.name}${club.isPlayer ? " ⭐" : ""}</span></span>
+          <strong>${m.played ? goals : "-"}</strong>
+        </div>
+      `;
+    };
+    return `
+      <div class="cup-round-col">
+        <div class="cup-round-title" style="color:#f472b6;">
+          <span>${m.name}</span>
+          <span>Prêmio: ${formatMoney(m.prizeWin)}</span>
+        </div>
+        <div class="cup-match-card is-player-match">
+          ${renderRow(hc, m.homeGoals, m.played && m.winner === m.home)}
+          ${renderRow(ac, m.awayGoals, m.played && m.winner === m.away)}
+          ${m.penalties ? `<div class="cup-pen-note">Pênaltis: ${m.penalties.home} x ${m.penalties.away}</div>` : ""}
+        </div>
+        ${idx === 1 && state.worldCup.championId ? `<div class="cup-champion-banner">🏆 CAMPEÃO MUNDIAL: ${getClubById(state.worldCup.championId).name}</div>` : ""}
+      </div>
+    `;
+  }).join("");
 }
 
 function renderLibertadoresBracket() {
@@ -3686,15 +4089,16 @@ function buildWorldCatalogEntries() {
   const currentLeagueByName = new Map();
   state.clubs.forEach(c => { if (!c.isPlayer) currentLeagueByName.set(c.name, c); });
 
-  // 1. Clubes e Craques Mundiais (Europa / EUA / Arábia)
+  // 1. Clubes e Craques Mundiais por País / Liga (Europa / EUA / Arábia / América do Sul)
   WORLD_SUPERSTARS_CLUBS.forEach(wc => {
     wc.players.forEach(p => {
       entries.push({
         key: `world|${wc.id}|${p.id}`,
+        league: wc.league || "🌎 Mundo",
         player: { ...p, goals: 0 },
-        club: { id: wc.id, name: wc.name, short: wc.short, crest: wc.crest, divisionTag: "🌎 Mundial" },
+        club: { id: wc.id, name: wc.name, short: wc.short, crest: wc.crest, divisionTag: wc.league || "🌎 Mundial" },
         isMine: ownedNames.has(p.name.toLowerCase()),
-        isWorldStar: true,
+        isWorldStar: p.ovr >= 84,
         leagueClubId: null
       });
     });
@@ -3711,6 +4115,7 @@ function buildWorldCatalogEntries() {
         c.roster.forEach(p => {
           entries.push({
             key: `div|${div.id}|${c.name}|${p.name}`,
+            league: `🇧🇷 Brasil (${div.name})`,
             player: p,
             club: { id: c.id, name: `${c.name} (${div.name})`, rawName: c.name, short: c.short, crest: c.crest },
             isMine: ownedNames.has(p.name.toLowerCase()),
@@ -3756,6 +4161,7 @@ function buildWorldCatalogEntries() {
 let _lastWorldEntriesCache = [];
 
 function renderStats() {
+  const leagueSel = document.getElementById("stats-league-filter");
   const clubSel = document.getElementById("stats-club-filter");
   const posSel = document.getElementById("stats-pos-filter");
   const sortSel = document.getElementById("stats-sort-filter");
@@ -3779,10 +4185,23 @@ function renderStats() {
   if (statsScope === "world") {
     _lastWorldEntriesCache = buildWorldCatalogEntries();
     allPlayers = _lastWorldEntriesCache;
+
+    if (leagueSel) {
+      leagueSel.classList.remove("hidden");
+      const prevLeague = leagueSel.value || "ALL";
+      const leagues = Array.from(new Set(allPlayers.map(it => it.league || "🌎 Mundo")));
+      leagueSel.innerHTML = `<option value="ALL">🌍 Todas as Ligas (${leagues.length})</option>` +
+        leagues.map(lg => `<option value="${lg}">${lg}</option>`).join("");
+      if ([...leagueSel.options].some(o => o.value === prevLeague)) leagueSel.value = prevLeague;
+      const selLg = leagueSel.value;
+      if (selLg !== "ALL") allPlayers = allPlayers.filter(it => (it.league || "🌎 Mundo") === selLg);
+    }
+
     const clubMap = new Map();
     allPlayers.forEach(it => { if (!clubMap.has(it.club.id)) clubMap.set(it.club.id, it.club.name); });
     clubOptions = Array.from(clubMap.entries()).map(([id, name]) => ({ id, name }));
   } else {
+    if (leagueSel) leagueSel.classList.add("hidden");
     const playerClub = getClubById("player");
     state.squad.forEach(p => {
       allPlayers.push({ player: p, club: playerClub, isMine: true, leagueClubId: "player" });
@@ -4269,9 +4688,27 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Filtros da aba Estatísticas & Guia Mundial
-  ["stats-club-filter", "stats-pos-filter", "stats-sort-filter"].forEach(id => {
+  ["stats-league-filter", "stats-club-filter", "stats-pos-filter", "stats-sort-filter"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener("change", renderStats);
+  });
+
+  // Autonomia do Técnico
+  const autoToggleEl = document.getElementById("coach-autonomy-toggle");
+  if (autoToggleEl) {
+    autoToggleEl.addEventListener("change", e => {
+      state.coachAutonomy = e.target.checked;
+      saveState();
+      showToast(state.coachAutonomy
+        ? "🤖 Autonomia do Técnico ATIVADA! Ele cuidará da escalação e tática."
+        : "✋ Autonomia DESATIVADA! Você retomou o controle total.");
+      renderAll();
+    });
+  }
+
+  // Modal Dossiê do Rival
+  document.getElementById("btn-close-rd").addEventListener("click", () => {
+    document.getElementById("rival-dossier-modal").classList.add("hidden");
   });
   const searchStatsEl = document.getElementById("stats-search-input");
   if (searchStatsEl) searchStatsEl.addEventListener("input", renderStats);
@@ -4979,10 +5416,145 @@ function debugAction(action, arg = null) {
       showToast("🛠️ Copa Libertadores ativada (Quartas prontas para jogar)!");
       break;
     }
+    case "enableWorldCup": {
+      const pClub = getClubById("player");
+      state.worldCup = createClubWorldCup(pClub, state.seed, state.season || 1);
+      showToast(`🛠️ Mundial de Clubes ativado! Final europeia aguarda: ${state.worldCup.euroChampion.name}!`);
+      break;
+    }
+    case "makeStar": {
+      const cand = state.squad.find(p => !p.isStar && p.pos === "ATA") || state.squad.find(p => !p.isStar);
+      if (cand) {
+        cand.ovr = Math.max(cand.ovr, 81);
+        cand.pot = Math.max(cand.pot, cand.ovr);
+        checkPlayerStarPromotions();
+      }
+      break;
+    }
   }
 
   saveState();
   renderAll();
+}
+
+// ===================== DOSSIÊ & INVESTIGAÇÃO DE TIME RIVAL =====================
+function getScoutCost() {
+  return state.staff && state.staff.analyst ? 15000 : 35000;
+}
+
+function openRivalDossier(clubId) {
+  const club = getClubById(clubId);
+  if (!club || club.isPlayer) return;
+
+  const scoutData = state.scoutedClubs && state.scoutedClubs[club.id];
+  const cost = getScoutCost();
+
+  document.getElementById("rd-crest").innerHTML = renderCrestSVG(club.crest, club.short, 44);
+  document.getElementById("rd-name").textContent = club.name;
+  document.getElementById("rd-meta").textContent = `OVR ${club.ovr} • Prestígio ${club.prestige || 70}`;
+
+  const tacticLabels = { offensive: "🔥 Ofensiva", balanced: "⚖️ Equilibrada", defensive: "🛡️ Defensiva" };
+  let intelHtml = "";
+  if (scoutData) {
+    intelHtml = `
+      <div class="profile-banner" style="margin-bottom:14px;">
+        <strong>✅ Relatório de Inteligência Desbloqueado!</strong>
+        <div style="margin-top:6px;font-size:0.88rem;">
+          • <strong>Postura do Adversário:</strong> ${tacticLabels[club.style] || "Equilibrada"}<br/>
+          • <strong>Ponto Fraco Detectado:</strong> ${scoutData.weakness}<br/>
+          • <strong>Contra-Tática Recomendada:</strong> <span class="badge badge-success">${tacticLabels[scoutData.recommendedTactic]}</span>
+          <em>(usar esta postura contra o ${club.name} dá <strong>+1.8 de vantagem tática</strong>!)</em>
+        </div>
+      </div>
+    `;
+  } else {
+    intelHtml = `
+      <div class="challenge-info-box" style="margin-bottom:14px;">
+        <strong>🔒 Análise Tática Confidencial</strong>
+        <p style="margin-top:4px;">Envie um olheiro para investigar os defeitos do <strong>${club.name}</strong> e descobrir a contra-tática ideal (+1.8 de vantagem em campo!).</p>
+        <button type="button" class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="investigateRival('${club.id}')" ${state.cash < cost ? "disabled" : ""}>
+          🔍 Investigar Adversário (${formatMoney(cost)}${state.staff && state.staff.analyst ? " — desconto Analista!" : ""})
+        </button>
+      </div>
+    `;
+  }
+
+  const roster = Array.isArray(club.roster) ? club.roster : [];
+  const rosterHtml = roster.length === 0
+    ? `<p class="muted">Elenco completo indisponível para clubes convidados internacionais.</p>`
+    : `
+      <h3 style="margin-bottom:8px;">👥 Principais Jogadores do ${club.name}</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Jogador</th><th>Pos</th><th>Idade</th><th>OVR</th><th>⚽ Gols</th><th>Valor</th></tr></thead>
+          <tbody>
+            ${roster.map(p => `
+              <tr>
+                <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<strong>${p.name}</strong></span></td>
+                <td><span class="pos-tag pos-${p.pos}">${getPlayerRole(p)}</span></td>
+                <td>${p.age}</td>
+                <td><span class="ovr-pill">${p.ovr}</span></td>
+                <td><strong>${p.goals || 0}</strong></td>
+                <td>${formatMoney(p.value)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+  document.getElementById("rd-body").innerHTML = `
+    <div class="squad-summary-box" style="margin-bottom:12px;">
+      <div class="line-item"><span>Campanha Atual</span><strong>${club.pts || 0} pts (${club.w || 0}V ${club.d || 0}E ${club.l || 0}D) • SG ${(club.gf || 0) - (club.ga || 0)}</strong></div>
+    </div>
+    ${intelHtml}
+    ${rosterHtml}
+  `;
+
+  document.getElementById("rd-footer").innerHTML = `
+    <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('rival-dossier-modal').classList.add('hidden');">Fechar</button>
+  `;
+  document.getElementById("rival-dossier-modal").classList.remove("hidden");
+}
+
+function investigateRival(clubId) {
+  const club = getClubById(clubId);
+  if (!club) return;
+  const cost = getScoutCost();
+  if (state.cash < cost) {
+    showToast("Caixa insuficiente para investigar este adversário!");
+    return;
+  }
+  state.cash -= cost;
+  state.transferNetRound -= cost;
+
+  const map = {
+    offensive: {
+      weakness: "Linha defensiva muito adiantada — deixa espaço nas costas para contra-ataques rápidos!",
+      recommendedTactic: "defensive"
+    },
+    defensive: {
+      weakness: "Time recuado demais — sofre quando pressionado com posse e ataque constante!",
+      recommendedTactic: "offensive"
+    },
+    balanced: {
+      weakness: "Meio-campo oscila sob marcação forte — manter equilíbrio e controle de jogo neutraliza o rival!",
+      recommendedTactic: "balanced"
+    }
+  };
+  const intel = map[club.style] || map.balanced;
+  if (!state.scoutedClubs) state.scoutedClubs = {};
+  state.scoutedClubs[club.id] = {
+    season: state.season || 1,
+    weakness: intel.weakness,
+    recommendedTactic: intel.recommendedTactic
+  };
+
+  addNews(`🔍 Inteligência: Dossiê do ${club.name} concluído por ${formatMoney(cost)}! Contra-tática revelada.`);
+  showToast(`✅ Dossiê do ${club.name} desbloqueado!`);
+  saveState();
+  renderAll();
+  openRivalDossier(club.id);
 }
 
 function openQrModal() {

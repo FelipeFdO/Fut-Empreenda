@@ -112,6 +112,26 @@ const NATIONALITIES_CATALOG = {
     code: "MX", name: "México",
     first: ["Diego", "Santiago", "Emilio", "Hirving", "Raúl", "Carlos"],
     last: ["Hernández", "Jiménez", "Lozano", "Guardado", "Vega", "Pineda"]
+  },
+  EN: {
+    code: "EN", name: "Inglaterra",
+    first: ["Jude", "Phil", "Bukayo", "Cole", "Harry", "Declan", "Trent"],
+    last: ["Bellingham", "Foden", "Saka", "Palmer", "Kane", "Rice", "Alexander"]
+  },
+  DE: {
+    code: "DE", name: "Alemanha",
+    first: ["Jamal", "Florian", "Joshua", "Kai", "Leroy", "Antonio"],
+    last: ["Musiala", "Wirtz", "Kimmich", "Havertz", "Sané", "Rüdiger"]
+  },
+  EG: {
+    code: "EG", name: "Egito",
+    first: ["Mohamed", "Omar", "Tarek", "Mostafa"],
+    last: ["Salah", "Marmoush", "Hamed", "Mohamed"]
+  },
+  NO: {
+    code: "NO", name: "Noruega",
+    first: ["Erling", "Martin", "Alexander"],
+    last: ["Haaland", "Ødegaard", "Sørloth"]
   }
 };
 
@@ -159,10 +179,35 @@ function renderFlagSVG(code = "BR") {
     case "MX":
       inner = `<rect width="6" height="12" fill="#006847"/><rect x="6" width="6" height="12" fill="#ffffff"/><rect x="12" width="6" height="12" fill="#ce1126"/><circle cx="9" cy="6" r="1.1" fill="#8b5a2b"/>`;
       break;
+    case "EN":
+      inner = `<rect width="18" height="12" fill="#ffffff"/><rect x="7.5" width="3" height="12" fill="#ce1124"/><rect y="4.5" width="18" height="3" fill="#ce1124"/>`;
+      break;
+    case "DE":
+      inner = `<rect width="18" height="4" fill="#000000"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/>`;
+      break;
+    case "EG":
+      inner = `<rect width="18" height="4" fill="#ce1126"/><rect y="4" width="18" height="4" fill="#ffffff"/><rect y="8" width="18" height="4" fill="#000000"/><circle cx="9" cy="6" r="1.2" fill="#c09300"/>`;
+      break;
+    case "NO":
+      inner = `<rect width="18" height="12" fill="#ba0c2f"/><rect x="5" width="3.4" height="12" fill="#ffffff"/><rect y="4.3" width="18" height="3.4" fill="#ffffff"/><rect x="5.9" width="1.6" height="12" fill="#00205b"/><rect y="5.2" width="18" height="1.6" fill="#00205b"/>`;
+      break;
     default:
       inner = `<rect width="18" height="12" fill="#009c3b"/>`;
   }
   return `<svg viewBox="0 0 18 12" width="18" height="12" class="flag-svg" title="${nat.name}" aria-label="${nat.name}"><title>${nat.name}</title>${inner}</svg>`;
+}
+
+// Avatar estilizado ("boneco" do jogador com camisa na cor do clube)
+function renderPlayerAvatarSVG(shirtColor = "#10b981", accentColor = "#ffffff", size = 34) {
+  return `
+    <svg viewBox="0 0 40 40" width="${size}" height="${size}" class="player-avatar-svg" aria-hidden="true">
+      <circle cx="20" cy="20" r="19" fill="#0f172a" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+      <circle cx="20" cy="14" r="6" fill="#f1c27d"/>
+      <path d="M14,12 C14,8 26,8 26,12 C24,10 16,10 14,12 Z" fill="#1e293b"/>
+      <path d="M8,35 C9,25 14,22 20,22 C26,22 31,25 32,35 Z" fill="${shirtColor}"/>
+      <path d="M17,22 L20,27 L23,22 Z" fill="${accentColor}"/>
+    </svg>
+  `;
 }
 
 // ===================== CRIADOR DE ESCUDOS (SVG) =====================
@@ -608,35 +653,21 @@ const REAL_CLUB_STARS = {
   ]
 };
 
-// Clubes e Craques Internacionais (disponíveis no Guia Mundial para contratação galáctica!)
+// Clubes e Craques Internacionais organizados por País / Liga!
 const WORLD_SUPERSTARS_CLUBS = [
+  // 🇪🇸 ESPANHA — La Liga
   {
-    id: "world_miami", name: "Inter Miami (EUA)", short: "MIA", color: "#db2777",
-    crest: { shape: "circle", pattern: "solid", icon: "star", primary: "#db2777", secondary: "#0f172a", iconColor: "#ffffff" },
-    players: [
-      { id: "ws_messi", name: "Lionel Messi", nat: "AR", pos: "ATA", role: "PON", age: 37, ovr: 90, pot: 90, value: 4200000, salary: 165000 },
-      { id: "ws_suarez", name: "Luis Suárez", nat: "UY", pos: "ATA", role: "CA", age: 37, ovr: 84, pot: 84, value: 2100000, salary: 95000 }
-    ]
-  },
-  {
-    id: "world_nassr", name: "Al-Nassr (ARA)", short: "ALN", color: "#eab308",
-    crest: { shape: "classic", pattern: "half", icon: "crown", primary: "#eab308", secondary: "#1d4ed8", iconColor: "#ffffff" },
-    players: [
-      { id: "ws_cr7", name: "Cristiano Ronaldo", nat: "PT", pos: "ATA", role: "CA", age: 39, ovr: 89, pot: 89, value: 4000000, salary: 160000 },
-      { id: "ws_mane", name: "Sadio Mané", nat: "NG", pos: "ATA", role: "PON", age: 32, ovr: 83, pot: 83, value: 1950000, salary: 90000 }
-    ]
-  },
-  {
-    id: "world_real", name: "Real Madrid (ESP)", short: "RMA", color: "#e2e8f0",
+    id: "world_real", league: "🇪🇸 Espanha (La Liga)", name: "Real Madrid (ESP)", short: "RMA", color: "#e2e8f0", ovr: 89, style: "offensive",
     crest: { shape: "classic", pattern: "diagonal", icon: "crown", primary: "#ffffff", secondary: "#1d4ed8", iconColor: "#eab308" },
     players: [
       { id: "ws_vini", name: "Vinícius Jr", nat: "BR", pos: "ATA", role: "PON", age: 24, ovr: 91, pot: 93, value: 4800000, salary: 175000 },
       { id: "ws_mbappe", name: "Kylian Mbappé", nat: "FR", pos: "ATA", role: "CA", age: 26, ovr: 91, pot: 93, value: 4900000, salary: 180000 },
+      { id: "ws_bell", name: "Jude Bellingham", nat: "EN", pos: "MEI", role: "MEI-A", age: 21, ovr: 90, pot: 94, value: 4600000, salary: 165000 },
       { id: "ws_endrick", name: "Endrick", nat: "BR", pos: "ATA", role: "CA", age: 18, ovr: 81, pot: 91, value: 2400000, salary: 85000 }
     ]
   },
   {
-    id: "world_barca", name: "Barcelona (ESP)", short: "BAR", color: "#1d4ed8",
+    id: "world_barca", league: "🇪🇸 Espanha (La Liga)", name: "Barcelona (ESP)", short: "BAR", color: "#1d4ed8", ovr: 88, style: "offensive",
     crest: { shape: "modern", pattern: "vstripes", icon: "ball", primary: "#1d4ed8", secondary: "#dc2626", iconColor: "#facc15" },
     players: [
       { id: "ws_yamal", name: "Lamine Yamal", nat: "ES", pos: "ATA", role: "PON", age: 18, ovr: 87, pot: 94, value: 4300000, salary: 140000 },
@@ -645,30 +676,169 @@ const WORLD_SUPERSTARS_CLUBS = [
     ]
   },
   {
-    id: "world_city", name: "Manchester City (ING)", short: "MCI", color: "#38bdf8",
+    id: "world_atleti", league: "🇪🇸 Espanha (La Liga)", name: "Atlético de Madrid (ESP)", short: "ATM", color: "#dc2626", ovr: 85, style: "defensive",
+    crest: { shape: "classic", pattern: "vstripes", icon: "star", primary: "#dc2626", secondary: "#ffffff", iconColor: "#1d4ed8" },
+    players: [
+      { id: "ws_alvarez", name: "Julián Álvarez", nat: "AR", pos: "ATA", role: "CA", age: 25, ovr: 86, pot: 89, value: 3500000, salary: 125000 },
+      { id: "ws_griez", name: "Antoine Griezmann", nat: "FR", pos: "MEI", role: "MEI-A", age: 33, ovr: 86, pot: 86, value: 2600000, salary: 115000 }
+    ]
+  },
+  // 🏴󠁧󠁢󠁥󠁮󠁧󠁿 INGLATERRA — Premier League
+  {
+    id: "world_city", league: "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglaterra (Premier League)", name: "Manchester City (ING)", short: "MCI", color: "#38bdf8", ovr: 89, style: "offensive",
     crest: { shape: "circle", pattern: "solid", icon: "bolt", primary: "#38bdf8", secondary: "#ffffff", iconColor: "#0f172a" },
     players: [
-      { id: "ws_haaland", name: "Erling Haaland", nat: "FR", pos: "ATA", role: "CA", age: 24, ovr: 91, pot: 93, value: 4800000, salary: 175000 },
+      { id: "ws_haaland", name: "Erling Haaland", nat: "NO", pos: "ATA", role: "CA", age: 24, ovr: 91, pot: 93, value: 4800000, salary: 175000 },
       { id: "ws_rodri", name: "Rodri", nat: "ES", pos: "MEI", role: "VOL", age: 28, ovr: 90, pot: 90, value: 4100000, salary: 150000 },
+      { id: "ws_foden", name: "Phil Foden", nat: "EN", pos: "MEI", role: "MEI-A", age: 24, ovr: 88, pot: 91, value: 3900000, salary: 140000 },
       { id: "ws_ederson", name: "Ederson", nat: "BR", pos: "GOL", role: "GOL", age: 31, ovr: 87, pot: 87, value: 2800000, salary: 105000 }
     ]
   },
   {
-    id: "world_liverpool", name: "Liverpool (ING)", short: "LIV", color: "#dc2626",
+    id: "world_liverpool", league: "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglaterra (Premier League)", name: "Liverpool (ING)", short: "LIV", color: "#dc2626", ovr: 88, style: "offensive",
     crest: { shape: "classic", pattern: "solid", icon: "flame", primary: "#dc2626", secondary: "#ffffff", iconColor: "#facc15" },
     players: [
+      { id: "ws_salah", name: "Mohamed Salah", nat: "EG", pos: "ATA", role: "PON", age: 32, ovr: 89, pot: 89, value: 3800000, salary: 155000 },
       { id: "ws_alisson", name: "Alisson Becker", nat: "BR", pos: "GOL", role: "GOL", age: 32, ovr: 89, pot: 89, value: 3100000, salary: 115000 },
       { id: "ws_mac", name: "Alexis Mac Allister", nat: "AR", pos: "MEI", role: "MC", age: 26, ovr: 86, pot: 88, value: 3100000, salary: 115000 }
     ]
   },
   {
-    id: "world_psg", name: "PSG (FRA)", short: "PSG", color: "#0f172a",
+    id: "world_arsenal", league: "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglaterra (Premier League)", name: "Arsenal (ING)", short: "ARS", color: "#dc2626", ovr: 87, style: "balanced",
+    crest: { shape: "modern", pattern: "half", icon: "bolt", primary: "#dc2626", secondary: "#ffffff", iconColor: "#facc15" },
+    players: [
+      { id: "ws_saka", name: "Bukayo Saka", nat: "EN", pos: "ATA", role: "PON", age: 23, ovr: 88, pot: 91, value: 4100000, salary: 145000 },
+      { id: "ws_odegaard", name: "Martin Ødegaard", nat: "NO", pos: "MEI", role: "MEI-A", age: 26, ovr: 88, pot: 90, value: 3900000, salary: 140000 },
+      { id: "ws_gabriel", name: "Gabriel Magalhães", nat: "BR", pos: "DEF", role: "ZAG", age: 27, ovr: 86, pot: 88, value: 3100000, salary: 110000 }
+    ]
+  },
+  {
+    id: "world_chelsea", league: "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglaterra (Premier League)", name: "Chelsea (ING)", short: "CHE", color: "#2563eb", ovr: 85, style: "offensive",
+    crest: { shape: "circle", pattern: "solid", icon: "crown", primary: "#2563eb", secondary: "#ffffff", iconColor: "#facc15" },
+    players: [
+      { id: "ws_palmer", name: "Cole Palmer", nat: "EN", pos: "MEI", role: "MEI-A", age: 22, ovr: 87, pot: 91, value: 3800000, salary: 135000 },
+      { id: "ws_enzo", name: "Enzo Fernández", nat: "AR", pos: "MEI", role: "MC", age: 24, ovr: 84, pot: 88, value: 2900000, salary: 110000 }
+    ]
+  },
+  // 🇩🇪 ALEMANHA — Bundesliga
+  {
+    id: "world_bayern", league: "🇩🇪 Alemanha (Bundesliga)", name: "Bayern de Munique (ALE)", short: "BAY", color: "#dc2626", ovr: 88, style: "offensive",
+    crest: { shape: "circle", pattern: "checkered", icon: "star", primary: "#dc2626", secondary: "#ffffff", iconColor: "#1d4ed8" },
+    players: [
+      { id: "ws_kane", name: "Harry Kane", nat: "EN", pos: "ATA", role: "CA", age: 31, ovr: 90, pot: 90, value: 4200000, salary: 160000 },
+      { id: "ws_musiala", name: "Jamal Musiala", nat: "DE", pos: "MEI", role: "MEI-A", age: 22, ovr: 88, pot: 93, value: 4200000, salary: 145000 },
+      { id: "ws_kimmich", name: "Joshua Kimmich", nat: "DE", pos: "DEF", role: "LAT", age: 30, ovr: 87, pot: 87, value: 3200000, salary: 125000 }
+    ]
+  },
+  {
+    id: "world_bvb", league: "🇩🇪 Alemanha (Bundesliga)", name: "Borussia Dortmund (ALE)", short: "BVB", color: "#eab308", ovr: 84, style: "offensive",
+    crest: { shape: "circle", pattern: "half", icon: "bolt", primary: "#eab308", secondary: "#0f172a", iconColor: "#ffffff" },
+    players: [
+      { id: "ws_adeyemi", name: "Karim Adeyemi", nat: "DE", pos: "ATA", role: "PON", age: 23, ovr: 83, pot: 88, value: 2500000, salary: 95000 },
+      { id: "ws_yan", name: "Yan Couto", nat: "BR", pos: "DEF", role: "LAT", age: 22, ovr: 81, pot: 86, value: 1950000, salary: 80000 }
+    ]
+  },
+  // 🇮🇹 ITÁLIA — Serie A
+  {
+    id: "world_inter", league: "🇮🇹 Itália (Serie A)", name: "Inter de Milão (ITA)", short: "INT", color: "#1d4ed8", ovr: 87, style: "balanced",
+    crest: { shape: "circle", pattern: "vstripes", icon: "crown", primary: "#1d4ed8", secondary: "#0f172a", iconColor: "#facc15" },
+    players: [
+      { id: "ws_lautaro", name: "Lautaro Martínez", nat: "AR", pos: "ATA", role: "CA", age: 27, ovr: 89, pot: 90, value: 4200000, salary: 155000 },
+      { id: "ws_barella", name: "Nicolò Barella", nat: "IT", pos: "MEI", role: "MC", age: 28, ovr: 87, pot: 88, value: 3400000, salary: 125000 }
+    ]
+  },
+  {
+    id: "world_milan", league: "🇮🇹 Itália (Serie A)", name: "AC Milan (ITA)", short: "MIL", color: "#dc2626", ovr: 85, style: "offensive",
+    crest: { shape: "classic", pattern: "vstripes", icon: "flame", primary: "#dc2626", secondary: "#0f172a", iconColor: "#ffffff" },
+    players: [
+      { id: "ws_leao", name: "Rafael Leão", nat: "PT", pos: "ATA", role: "PON", age: 25, ovr: 86, pot: 89, value: 3600000, salary: 130000 },
+      { id: "ws_theo", name: "Théo Hernández", nat: "FR", pos: "DEF", role: "LAT", age: 27, ovr: 86, pot: 87, value: 3200000, salary: 120000 }
+    ]
+  },
+  {
+    id: "world_juve", league: "🇮🇹 Itália (Serie A)", name: "Juventus (ITA)", short: "JUV", color: "#0f172a", ovr: 84, style: "defensive",
+    crest: { shape: "modern", pattern: "vstripes", icon: "star", primary: "#0f172a", secondary: "#ffffff", iconColor: "#facc15" },
+    players: [
+      { id: "ws_bremer", name: "Bremer", nat: "BR", pos: "DEF", role: "ZAG", age: 27, ovr: 86, pot: 88, value: 3100000, salary: 115000 },
+      { id: "ws_yildiz", name: "Kenan Yildiz", nat: "DE", pos: "ATA", role: "PON", age: 19, ovr: 81, pot: 89, value: 2200000, salary: 85000 }
+    ]
+  },
+  // 🇫🇷 FRANÇA — Ligue 1
+  {
+    id: "world_psg", league: "🇫🇷 França (Ligue 1)", name: "PSG (FRA)", short: "PSG", color: "#1e3a8a", ovr: 87, style: "offensive",
     crest: { shape: "circle", pattern: "vstripes", icon: "star", primary: "#1e3a8a", secondary: "#dc2626", iconColor: "#ffffff" },
     players: [
       { id: "ws_marquinhos", name: "Marquinhos", nat: "BR", pos: "DEF", role: "ZAG", age: 30, ovr: 87, pot: 87, value: 2900000, salary: 115000 },
-      { id: "ws_dembele", name: "Ousmane Dembélé", nat: "FR", pos: "ATA", role: "PON", age: 27, ovr: 86, pot: 87, value: 3200000, salary: 120000 }
+      { id: "ws_dembele", name: "Ousmane Dembélé", nat: "FR", pos: "ATA", role: "PON", age: 27, ovr: 86, pot: 87, value: 3200000, salary: 120000 },
+      { id: "ws_vitinha", name: "Vitinha", nat: "PT", pos: "MEI", role: "MC", age: 25, ovr: 86, pot: 89, value: 3300000, salary: 120000 }
+    ]
+  },
+  // 🇸🇦 ARÁBIA SAUDITA & 🇺🇸 EUA
+  {
+    id: "world_nassr", league: "🇸🇦 Arábia Saudita & 🇺🇸 EUA", name: "Al-Nassr (ARA)", short: "ALN", color: "#eab308", ovr: 83, style: "offensive",
+    crest: { shape: "classic", pattern: "half", icon: "crown", primary: "#eab308", secondary: "#1d4ed8", iconColor: "#ffffff" },
+    players: [
+      { id: "ws_cr7", name: "Cristiano Ronaldo", nat: "PT", pos: "ATA", role: "CA", age: 39, ovr: 89, pot: 89, value: 4000000, salary: 160000 },
+      { id: "ws_mane", name: "Sadio Mané", nat: "NG", pos: "ATA", role: "PON", age: 32, ovr: 83, pot: 83, value: 1950000, salary: 90000 }
+    ]
+  },
+  {
+    id: "world_hilal", league: "🇸🇦 Arábia Saudita & 🇺🇸 EUA", name: "Al-Hilal (ARA)", short: "ALH", color: "#2563eb", ovr: 84, style: "offensive",
+    crest: { shape: "modern", pattern: "diagonal", icon: "star", primary: "#2563eb", secondary: "#ffffff", iconColor: "#facc15" },
+    players: [
+      { id: "ws_malcom", name: "Malcom", nat: "BR", pos: "ATA", role: "PON", age: 28, ovr: 84, pot: 85, value: 2500000, salary: 105000 },
+      { id: "ws_ruben", name: "Rúben Neves", nat: "PT", pos: "MEI", role: "VOL", age: 28, ovr: 84, pot: 85, value: 2600000, salary: 105000 }
+    ]
+  },
+  {
+    id: "world_miami", league: "🇸🇦 Arábia Saudita & 🇺🇸 EUA", name: "Inter Miami (EUA)", short: "MIA", color: "#db2777", ovr: 82, style: "offensive",
+    crest: { shape: "circle", pattern: "solid", icon: "star", primary: "#db2777", secondary: "#0f172a", iconColor: "#ffffff" },
+    players: [
+      { id: "ws_messi", name: "Lionel Messi", nat: "AR", pos: "ATA", role: "PON", age: 37, ovr: 90, pot: 90, value: 4200000, salary: 165000 },
+      { id: "ws_suarez", name: "Luis Suárez", nat: "UY", pos: "ATA", role: "CA", age: 37, ovr: 84, pot: 84, value: 2100000, salary: 95000 }
+    ]
+  },
+  // 🇦🇷 ARGENTINA & 🇺🇾 URUGUAI
+  {
+    id: "world_boca", league: "🇦🇷 Argentina & 🇺🇾 Uruguai", name: "Boca Juniors (ARG)", short: "BOC", color: "#1d4ed8", ovr: 81, style: "offensive",
+    crest: { shape: "classic", pattern: "hstripes", icon: "star", primary: "#1d4ed8", secondary: "#eab308", iconColor: "#ffffff" },
+    players: [
+      { id: "ws_cavani", name: "Edinson Cavani", nat: "UY", pos: "ATA", role: "CA", age: 38, ovr: 82, pot: 82, value: 1600000, salary: 85000 },
+      { id: "ws_zenon", name: "Kevin Zenón", nat: "AR", pos: "MEI", role: "MEI-A", age: 23, ovr: 80, pot: 86, value: 1850000, salary: 72000 }
+    ]
+  },
+  {
+    id: "world_river", league: "🇦🇷 Argentina & 🇺🇾 Uruguai", name: "River Plate (ARG)", short: "RIV", color: "#dc2626", ovr: 82, style: "offensive",
+    crest: { shape: "classic", pattern: "diagonal", icon: "initials", primary: "#ffffff", secondary: "#dc2626", iconColor: "#0f172a" },
+    players: [
+      { id: "ws_mastantuono", name: "Franco Mastantuono", nat: "AR", pos: "MEI", role: "MEI-A", age: 17, ovr: 79, pot: 90, value: 2100000, salary: 65000 },
+      { id: "ws_borja", name: "Miguel Borja", nat: "CO", pos: "ATA", role: "CA", age: 32, ovr: 81, pot: 81, value: 1750000, salary: 78000 }
     ]
   }
+];
+
+// Clubes para o Mundial de Clubes (Semifinal contra campeão de outro continente + Final contra um dos 12 gigantes europeus!)
+const WORLD_CUP_SEMI_CLUBS = [
+  { id: "cwc_hilal", name: "Al-Hilal (ARA)", short: "ALH", color: "#2563eb", ovr: 83, style: "offensive", prestige: 90 },
+  { id: "cwc_miami", name: "Inter Miami (EUA)", short: "MIA", color: "#db2777", ovr: 82, style: "offensive", prestige: 90 },
+  { id: "cwc_mont", name: "Monterrey (MEX)", short: "MTY", color: "#1e3a8a", ovr: 80, style: "balanced", prestige: 85 },
+  { id: "cwc_ahly", name: "Al Ahly (EGI)", short: "AHL", color: "#dc2626", ovr: 80, style: "defensive", prestige: 86 },
+  { id: "cwc_urawa", name: "Urawa Reds (JAP)", short: "URA", color: "#b91c1c", ovr: 79, style: "balanced", prestige: 83 }
+];
+
+const WORLD_CUP_EURO_FINALISTS = [
+  { id: "cwc_real", name: "Real Madrid (ESP)", short: "RMA", color: "#1d4ed8", ovr: 89, style: "offensive", prestige: 99 },
+  { id: "cwc_barca", name: "Barcelona (ESP)", short: "BAR", color: "#1d4ed8", ovr: 88, style: "offensive", prestige: 98 },
+  { id: "cwc_city", name: "Manchester City (ING)", short: "MCI", color: "#38bdf8", ovr: 89, style: "offensive", prestige: 98 },
+  { id: "cwc_liv", name: "Liverpool (ING)", short: "LIV", color: "#dc2626", ovr: 88, style: "offensive", prestige: 98 },
+  { id: "cwc_ars", name: "Arsenal (ING)", short: "ARS", color: "#dc2626", ovr: 87, style: "balanced", prestige: 96 },
+  { id: "cwc_che", name: "Chelsea (ING)", short: "CHE", color: "#2563eb", ovr: 85, style: "offensive", prestige: 95 },
+  { id: "cwc_bay", name: "Bayern de Munique (ALE)", short: "BAY", color: "#dc2626", ovr: 88, style: "offensive", prestige: 98 },
+  { id: "cwc_bvb", name: "Borussia Dortmund (ALE)", short: "BVB", color: "#eab308", ovr: 85, style: "offensive", prestige: 94 },
+  { id: "cwc_int", name: "Inter de Milão (ITA)", short: "INT", color: "#1d4ed8", ovr: 87, style: "balanced", prestige: 96 },
+  { id: "cwc_mil", name: "AC Milan (ITA)", short: "MIL", color: "#dc2626", ovr: 85, style: "offensive", prestige: 96 },
+  { id: "cwc_juv", name: "Juventus (ITA)", short: "JUV", color: "#0f172a", ovr: 85, style: "defensive", prestige: 95 },
+  { id: "cwc_psg", name: "PSG (FRA)", short: "PSG", color: "#1e3a8a", ovr: 87, style: "offensive", prestige: 96 }
 ];
 
 // Elenco inicial padronizado (16 jogadores com funções e nacionalidades, média ~67 OVR)
@@ -801,61 +971,91 @@ const COACHES_CATALOG = [
     id: "coach_base",
     name: "Prof. Sérgio Moura (Interino)",
     style: "Econômico",
+    temperament: "😌 Calmo",
+    prevClubs: "Base do Clube, Sub-20",
+    careerWins: 18,
     desc: "Técnico da casa com salário baixo. Mantém o grupo organizado sem bônus extras.",
-    hireCost: 0,
-    salary: 14000,
-    ovrBonus: 0,
-    atkBonus: 0,
-    defBonus: 0,
-    growthBonus: 0.05
+    hireCost: 0, salary: 14000, ovrBonus: 0, atkBonus: 0, defBonus: 0, growthBonus: 0.05
   },
   {
     id: "coach_youth",
     name: "Camila Duarte (Formadora)",
     style: "Desenvolvimento",
+    temperament: "🧠 Didática",
+    prevClubs: "Ponte Preta, América-MG",
+    careerWins: 64,
     desc: "Especialista em jovens: acelera muito a evolução (OVR) de atletas até 24 anos.",
-    hireCost: 110000,
-    salary: 26000,
-    ovrBonus: 0.8,
-    atkBonus: 0,
-    defBonus: 0,
-    growthBonus: 0.35
+    hireCost: 110000, salary: 26000, ovrBonus: 0.8, atkBonus: 0, defBonus: 0, growthBonus: 0.35
+  },
+  {
+    id: "coach_father",
+    name: "Mestre Zé Carlos (Paizão)",
+    style: "Gestão de Grupo",
+    temperament: "🤝 Paizão",
+    prevClubs: "Bahia, Sport, Ceará",
+    careerWins: 112,
+    desc: "Une o vestiário e eleva a moral do elenco (+2% moral extra nas vitórias).",
+    hireCost: 130000, salary: 29000, ovrBonus: 0.9, atkBonus: 0.4, defBonus: 0.4, growthBonus: 0.14
   },
   {
     id: "coach_def",
     name: "Carlos 'Muralha' Pinto",
     style: "Defensivo",
+    temperament: "🛡️ Disciplinador",
+    prevClubs: "Coritiba, Goiás, Grêmio",
+    careerWins: 138,
     desc: "Organização defensiva exemplar: forte bônus na defesa e consistência fora de casa.",
-    hireCost: 150000,
-    salary: 32000,
-    ovrBonus: 1.0,
-    atkBonus: -0.2,
-    defBonus: 2.0,
-    growthBonus: 0.1
+    hireCost: 150000, salary: 32000, ovrBonus: 1.0, atkBonus: -0.2, defBonus: 2.0, growthBonus: 0.1
   },
   {
     id: "coach_atk",
     name: "Diego Montoya (Ofensivo)",
     style: "Futebol Arte",
-    desc: "Time agressivo que encanta a torcida (+ataque e +moral por vitória).",
-    hireCost: 180000,
-    salary: 36000,
-    ovrBonus: 1.2,
-    atkBonus: 2.1,
-    defBonus: -0.3,
-    growthBonus: 0.12
+    temperament: "🔥 Explosivo",
+    prevClubs: "Santos, Fortaleza, Peñarol",
+    careerWins: 154,
+    desc: "Time agressivo que encanta a torcida (+ataque), mas temperamento quente no vestiário.",
+    hireCost: 180000, salary: 36000, ovrBonus: 1.2, atkBonus: 2.1, defBonus: -0.3, growthBonus: 0.12
+  },
+  {
+    id: "coach_tactician",
+    name: "Henrique Salgado (Inovador)",
+    style: "Posse & Pressão",
+    temperament: "📐 Obsessivo",
+    prevClubs: "RB Bragantino, Athletico-PR",
+    careerWins: 96,
+    desc: "Estudioso de dados: equilibra ataque e defesa com excelente evolução tática.",
+    hireCost: 220000, salary: 41000, ovrBonus: 1.6, atkBonus: 1.0, defBonus: 0.9, growthBonus: 0.22
+  },
+  {
+    id: "coach_portuguese",
+    name: "Nuno Tavares (Português)",
+    style: "Intensidade Europeia",
+    temperament: "⚡ Exigente",
+    prevClubs: "Braga, Botafogo, Cruzeiro",
+    careerWins: 187,
+    desc: "Mentalidade europeia de alta intensidade: grande salto competitivo no campeonato.",
+    hireCost: 270000, salary: 48000, ovrBonus: 2.1, atkBonus: 1.1, defBonus: 1.1, growthBonus: 0.18
   },
   {
     id: "coach_elite",
     name: "Ricardo Valente (Campeão)",
-    style: "Elite",
-    desc: "Treinador consagrado: eleva o nível de todo o time, mas pesa na folha salarial.",
-    hireCost: 320000,
-    salary: 54000,
-    ovrBonus: 2.6,
-    atkBonus: 1.0,
-    defBonus: 1.0,
-    growthBonus: 0.2
+    style: "Elite Nacional",
+    temperament: "🏆 Vencedor",
+    prevClubs: "Flamengo, Palmeiras, São Paulo",
+    careerWins: 245,
+    desc: "Treinador multicampeão: eleva o nível de todo o time, mas pesa na folha salarial.",
+    hireCost: 340000, salary: 56000, ovrBonus: 2.6, atkBonus: 1.2, defBonus: 1.2, growthBonus: 0.2
+  },
+  {
+    id: "coach_world",
+    name: "Peppe Lombardi (Lenda Mundial)",
+    style: "Padrão Champions",
+    temperament: "👑 Perfeccionista",
+    prevClubs: "AC Milan, Chelsea, River Plate",
+    careerWins: 312,
+    desc: "Treinador de calibre mundial: máximo impacto técnico e tático para brigar pelo Mundial!",
+    hireCost: 520000, salary: 78000, ovrBonus: 3.3, atkBonus: 1.6, defBonus: 1.6, growthBonus: 0.28
   }
 ];
 
