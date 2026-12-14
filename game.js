@@ -357,7 +357,7 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
         isPlayer: false,
         pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0
       };
-      clubObj.roster = generateRivalRoster(clubObj, euroRng);
+      clubObj.roster = buildRivalRoster(clubObj, euroRng);
       return clubObj;
     });
     clubs = [playerClub, ...euroRivals];
