@@ -953,7 +953,7 @@ function applyCoachAutonomyBeforeMatch(opponent) {
     else state.tactic = "balanced";
   }
   // 3. Na janela aberta, se caixa > R$ 1,2M e houver espaço no elenco (<30) e jogador melhor que a média, contrata 1 reforço acessível
-  if (isTransferWindowOpen() && state.squad.length < GAME_CONFIG.MAX_SQUAD_SIZE && state.cash >= 1200000 && state.market.length > 0) {
+  if (isTransferWindowOpen() && !isSquadFull() && state.cash >= 1200000 && state.market.length > 0) {
     const avgOvr = getTeamEffectiveOvr();
     const target = state.market.find(p => p.ovr > avgOvr && getEffectiveMarketPrice(p) <= 450000 && checkPlayerNegotiationRequirements(p).ok);
     if (target) {
@@ -1033,6 +1033,10 @@ function estimateTicketDemand(price, opponent) {
 }
 
 // Exigências realistas de estrutura (CT) e divisão para contratar grandes jogadores
+function isSquadFull() {
+  return !state.debugNoSquadLimit && state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE;
+}
+
 function checkPlayerNegotiationRequirements(player) {
   const ctLevel = state.infra.training || 1;
   const stadiumLevel = state.infra.stadium || 1;
@@ -1266,8 +1270,8 @@ function buyPlayer(marketId) {
       : "🔒 Janela de transferências encerrada nesta temporada! (Use a Base!)");
     return;
   }
-  if (state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE) {
-    showToast(`🚫 Limite de ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores no elenco atingido! Venda alguém antes de contratar.`);
+  if (isSquadFull()) {
+    showToast(`🚫 Elenco no limite (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Vá em Elenco & Tática e venda um jogador antes de contratar.`);
     return;
   }
   const idx = state.market.findIndex(p => p.id === marketId);
@@ -1356,8 +1360,8 @@ function scoutYouth() {
 
 function promoteYouth() {
   if (!state.youthCandidate) return;
-  if (state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE) {
-    showToast(`🚫 Limite de ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores no elenco atingido! Venda alguém ou negocie a promessa.`);
+  if (isSquadFull()) {
+    showToast(`🚫 Elenco no limite (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Venda um jogador no Elenco ou negocie a promessa.`);
     return;
   }
   const y = state.youthCandidate;
@@ -3068,6 +3072,15 @@ function renderAlerts() {
     tabDots.add("finances");
   }
 
+  if (isSquadFull() && !state.finished) {
+    alerts.push({
+      text: `🚫 Elenco no limite (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Venda jogadores no Elenco para liberar contratações e aliviar a folha.`,
+      tab: "squad",
+      danger: true
+    });
+    tabDots.add("squad");
+  }
+
   const lineupCheck = validateLineup();
   if (!lineupCheck.ok) {
     alerts.push({ text: `⚽ Escalação inválida: ${lineupCheck.msg}`, tab: "squad", danger: true });
@@ -3497,7 +3510,7 @@ function renderSquad() {
   const coach = getCurrentCoach();
   document.getElementById("squad-summary-box").innerHTML = `
     <div class="line-item"><span>Esquema / Titulares</span><strong>${state.formation} (${counts.GOL}-${counts.DEF}-${counts.MEI}-${counts.ATA})</strong></div>
-    <div class="line-item"><span>Tamanho do Elenco</span><strong class="${state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE ? "neg-val" : ""}">${state.squad.length} / ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores</strong></div>
+    <div class="line-item"><span>Tamanho do Elenco</span><strong class="${isSquadFull() ? "neg-val" : ""}">${state.debugNoSquadLimit ? `${state.squad.length} jogadores (🔓 Sem limite)` : `${state.squad.length} / ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores`}</strong></div>
     <div class="line-item"><span>Técnico Atual</span><strong>${coach.name.split(" (")[0]}</strong></div>
     <div class="line-item"><span>Força Efetiva do Time</span><strong>${getTeamEffectiveOvr().toFixed(1)} OVR</strong></div>
     <div class="line-item"><span>Folha Elenco + Comissão</span><strong class="neg-val">${formatMoney(getTotalPayroll())}/rod.</strong></div>
@@ -3604,11 +3617,19 @@ function renderMarketAndYouth() {
     if (windowOpen) {
       winBadge.textContent = `🟢 Janela ABERTA (R${state.round})`;
       winBadge.className = "badge badge-success";
-      if (winHint) winHint.textContent = "Aproveite! Janelas abrem nas rodadas 1–2 e 7–8. Base e vendas funcionam o ano todo.";
+      if (winHint) {
+        winHint.textContent = isSquadFull()
+          ? `🚫 Elenco cheio (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Vá em Elenco & Tática para vender jogadores antes de contratar.`
+          : "Aproveite! Janelas abrem nas rodadas 1–2 e 7–8. Base e vendas funcionam o ano todo.";
+      }
     } else {
       winBadge.textContent = nextWin ? `🔒 Janela FECHADA (reabre na R${nextWin})` : "🔒 Janela FECHADA até a próxima temporada";
       winBadge.className = "badge badge-danger";
-      if (winHint) winHint.textContent = "Compras no mercado estão fechadas nesta rodada. Você ainda pode revelar/subir jovens na Base e vender atletas!";
+      if (winHint) {
+        winHint.textContent = isSquadFull()
+          ? `🚫 Elenco cheio (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Venda jogadores em Elenco & Tática para aliviar a folha e abrir vagas.`
+          : "Compras no mercado estão fechadas nesta rodada. Você ainda pode revelar/subir jovens na Base e vender atletas!";
+      }
     }
   }
 
@@ -4399,8 +4420,8 @@ function makeWorldOffer(encodedKey) {
     showToast("🔒 Janela de transferências fechada! Aguarde a próxima janela.");
     return;
   }
-  if (state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE) {
-    showToast(`🚫 Limite de ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores no elenco atingido! Venda alguém antes de contratar.`);
+  if (isSquadFull()) {
+    showToast(`🚫 Elenco no limite (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Venda um jogador no Elenco antes de contratar.`);
     return;
   }
   const key = decodeURIComponent(encodedKey);
@@ -4471,8 +4492,8 @@ function makeRivalOffer(clubId, playerId) {
     showToast("🔒 Janela de transferências fechada! Aguarde a próxima janela.");
     return;
   }
-  if (state.squad.length >= GAME_CONFIG.MAX_SQUAD_SIZE) {
-    showToast(`🚫 Limite de ${GAME_CONFIG.MAX_SQUAD_SIZE} jogadores no elenco atingido! Venda alguém antes de contratar.`);
+  if (isSquadFull()) {
+    showToast(`🚫 Elenco no limite (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Venda um jogador no Elenco antes de contratar.`);
     return;
   }
   const rival = getClubById(clubId);
@@ -5547,6 +5568,12 @@ function debugAction(action, arg = null) {
       }
       break;
     }
+    case "toggleSquadLimit":
+      state.debugNoSquadLimit = !state.debugNoSquadLimit;
+      showToast(state.debugNoSquadLimit
+        ? "🛠️ Limite de 30 jogadores REMOVIDO (modo sem limite ativo)."
+        : "🛠️ Limite de 30 jogadores RESTAURADO.");
+      break;
   }
 
   saveState();
