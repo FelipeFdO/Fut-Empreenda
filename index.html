@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=33" />
+  <link rel="stylesheet" href="styles.css?v=34" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -112,6 +112,17 @@
             </div>
           </div>
 
+          <div class="form-group">
+            <label for="setup-country-league">🌍 País / Liga do Clube</label>
+            <select id="setup-country-league" class="theme-select" style="width:100%;padding:10px 12px;font-size:0.9rem;">
+              <option value="BR">🇧🇷 Brasil (Brasileirão • Séries D → A ou Desafio • Copa do Brasil)</option>
+              <option value="ES">🇪🇸 Espanha (La Liga • Copa del Rey • Champions League)</option>
+              <option value="EN">🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglaterra (Premier League • FA Cup • Champions League)</option>
+              <option value="IT">🇮🇹 Itália (Serie A • Coppa Italia • Champions League)</option>
+            </select>
+            <small class="hint">No Brasil você pode jogar o Desafio ou subir da Série D até a A. Nas ligas europeias você enfrenta os gigantes locais na 1ª divisão!</small>
+          </div>
+
           <div class="form-row">
             <div class="form-group">
               <label for="class-seed">Código da Turma (Mesmo Cenário)</label>
@@ -208,7 +219,7 @@
       <button class="nav-tab" data-tab="staff">📋 Comissão Técnica</button>
       <button class="nav-tab" data-tab="market">🔄 Mercado &amp; Base</button>
       <button class="nav-tab" data-tab="finances">💰 Finanças &amp; Patrocínio</button>
-      <button class="nav-tab" data-tab="infra">🏟️ Estádio &amp; CT</button>
+      <button class="nav-tab" data-tab="infra">🏟️ Estádio &amp; Negócios</button>
       <button class="nav-tab" data-tab="league">🏆 Tabela &amp; Jogos</button>
       <button class="nav-tab" data-tab="stats">📈 Estatísticas</button>
     </nav>
@@ -381,6 +392,23 @@
             </div>
             <button id="btn-auto-lineup" class="btn btn-secondary btn-sm">⚡ Auto-escalar para a Formação</button>
           </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+            <div class="filter-pills" id="squad-pos-filter">
+              <button type="button" class="pill active" data-pos="ALL">Todos</button>
+              <button type="button" class="pill" data-pos="GOL">GOL</button>
+              <button type="button" class="pill" data-pos="DEF">DEF</button>
+              <button type="button" class="pill" data-pos="MEI">MEI</button>
+              <button type="button" class="pill" data-pos="ATA">ATA</button>
+            </div>
+            <select id="squad-status-filter" class="theme-select" style="font-size:0.82rem;padding:6px 10px;" aria-label="Filtrar elenco por status">
+              <option value="ALL">Todos os status</option>
+              <option value="STARTERS">✅ Titulares</option>
+              <option value="BENCH">🪑 Reservas</option>
+              <option value="TIRED">🔋 Cansados (&lt;65%)</option>
+              <option value="STARS">⭐ Estrelas / Lendas</option>
+            </select>
+            <input type="text" id="squad-search-input" placeholder="🔍 Buscar jogador..." style="flex:1;min-width:150px;max-width:240px;padding:6px 10px;font-size:0.84rem;" />
+          </div>
           <div class="table-wrap">
             <table class="data-table" id="squad-table">
               <thead>
@@ -541,8 +569,22 @@
         </div>
       </div>
 
-      <!-- ABA 5: ESTÁDIO & MARKETING -->
+      <!-- ABA 5: ESTÁDIO, NEGÓCIOS & CT -->
       <div class="tab-pane" id="tab-infra">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-header">
+            <div>
+              <h2>🏟️ Meu Estádio &amp; Arena de Negócios</h2>
+              <small class="muted">A arena evolui visualmente a cada obra: arquibancadas, camarotes VIP, loja oficial, praça de alimentação e iluminação LED!</small>
+            </div>
+            <span class="badge badge-info" id="stadium-level-badge">Arena Nível 1</span>
+          </div>
+          <div class="stadium-showcase-grid">
+            <div id="stadium-visual-stage" class="stadium-visual-stage"></div>
+            <div id="stadium-business-kpis" class="stadium-kpi-list"></div>
+          </div>
+        </div>
+
         <div class="grid-2">
           <div class="card">
             <div class="card-header">
@@ -577,13 +619,23 @@
 
           <div class="card">
             <div class="card-header">
-              <h2>🏗️ Infraestrutura &amp; Módulos do CT</h2>
+              <h2>🏟️ Expansões do Estádio &amp; Receitas Extras</h2>
             </div>
             <p class="muted">
-              Escolha onde investir o capital do clube: amplie o estádio, fortaleça o <strong>CT Geral</strong> ou invista em setores específicos (<strong>Defesa</strong>, <strong>Meio-Campo</strong> ou <strong>Ataque</strong>) para acelerar a evolução dos seus jogadores.
+              Diversifique as receitas do clube com <strong>Camarotes VIP</strong>, <strong>Loja Oficial</strong> (escala com ⭐ Estrelas), <strong>Praça de Alimentação</strong> e <strong>Gramado LED</strong>.
             </p>
-            <div id="infra-list" class="infra-list"></div>
+            <div id="stadium-infra-list" class="infra-list"></div>
           </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <div class="card-header">
+            <h2>🏋️ Centro de Treinamento, DM &amp; Academia de Base</h2>
+          </div>
+          <p class="muted">
+            Invista no <strong>CT Geral</strong> ou em setores específicos (<strong>Defesa</strong>, <strong>Meio-Campo</strong> ou <strong>Ataque</strong>), além do <strong>Departamento Médico</strong> e da <strong>Base</strong>.
+          </p>
+          <div id="infra-list" class="infra-list"></div>
         </div>
       </div>
 
@@ -875,7 +927,14 @@
 
         <div class="card-header" style="margin-bottom:8px;">
           <h3>📊 Ranking &amp; Saúde Financeira da Turma (<span id="teacher-count">0</span> equipes)</h3>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="teacher-league-filter" class="theme-select" style="font-size:0.82rem;padding:6px 10px;" aria-label="Filtrar ranking por liga">
+              <option value="ALL">🌍 Todas as Ligas</option>
+              <option value="BR">🇧🇷 Brasil</option>
+              <option value="ES">🇪🇸 Espanha (La Liga)</option>
+              <option value="EN">🏴 Inglaterra (Premier)</option>
+              <option value="IT">🇮🇹 Itália (Serie A)</option>
+            </select>
             <button type="button" id="btn-teacher-podium" class="btn btn-primary btn-sm">🏆 Projetar Pódio</button>
             <button type="button" id="btn-teacher-export-csv" class="btn btn-secondary btn-sm">⬇️ Exportar CSV</button>
             <button type="button" id="btn-teacher-clear" class="btn btn-danger btn-sm">🗑️ Limpar Lista</button>
@@ -1035,7 +1094,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=33"></script>
-  <script src="game.js?v=33"></script>
+  <script src="game-data.js?v=34"></script>
+  <script src="game.js?v=34"></script>
 </body>
 </html>

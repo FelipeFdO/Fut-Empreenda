@@ -890,6 +890,198 @@ const WORLD_CUP_EURO_FINALISTS = [
   { id: "cwc_psg", name: "PSG (FRA)", short: "PSG", color: "#1e3a8a", ovr: 87, style: "offensive", prestige: 96 }
 ];
 
+// Ligas Jogáveis (o aluno pode escolher disputar no Brasil ou numa liga europeia!)
+const PLAYABLE_LEAGUES_CATALOG = {
+  BR: {
+    id: "BR",
+    flag: "🇧🇷",
+    shortLabel: "🇧🇷 BR",
+    name: "Brasil (Brasileirão)",
+    leagueTitle: "Campeonato Brasileiro",
+    cupName: "Copa do Brasil",
+    intlCupName: "Copa Libertadores",
+    isEuropean: false
+  },
+  ES: {
+    id: "ES",
+    flag: "🇪🇸",
+    shortLabel: "🇪🇸 ESP",
+    name: "Espanha (La Liga)",
+    leagueTitle: "La Liga (Espanha)",
+    cupName: "Copa del Rey",
+    intlCupName: "UEFA Champions League",
+    isEuropean: true,
+    initialCash: 2200000,
+    initialMembers: 3200,
+    tvQuota: 145000,
+    prizeTitle: 1400000,
+    squadOvrBoost: 7,
+    rivals: [
+      { id: "es_rma", name: "Real Madrid", short: "RMA", color: "#1d4ed8", ovr: 86, style: "offensive", prestige: 99 },
+      { id: "es_bar", name: "Barcelona", short: "BAR", color: "#dc2626", ovr: 85, style: "offensive", prestige: 98 },
+      { id: "es_atm", name: "Atlético de Madrid", short: "ATM", color: "#b91c1c", ovr: 83, style: "defensive", prestige: 93 },
+      { id: "es_ath", name: "Athletic Bilbao", short: "ATH", color: "#dc2626", ovr: 79, style: "balanced", prestige: 84 },
+      { id: "es_rso", name: "Real Sociedad", short: "RSO", color: "#2563eb", ovr: 78, style: "balanced", prestige: 82 },
+      { id: "es_vil", name: "Villarreal", short: "VIL", color: "#eab308", ovr: 78, style: "offensive", prestige: 82 },
+      { id: "es_bet", name: "Real Betis", short: "BET", color: "#16a34a", ovr: 77, style: "offensive", prestige: 80 }
+    ]
+  },
+  EN: {
+    id: "EN",
+    flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+    shortLabel: "🏴 ING",
+    name: "Inglaterra (Premier League)",
+    leagueTitle: "Premier League (Inglaterra)",
+    cupName: "FA Cup",
+    intlCupName: "UEFA Champions League",
+    isEuropean: true,
+    initialCash: 2400000,
+    initialMembers: 3600,
+    tvQuota: 160000,
+    prizeTitle: 1550000,
+    squadOvrBoost: 7,
+    rivals: [
+      { id: "en_mci", name: "Manchester City", short: "MCI", color: "#38bdf8", ovr: 86, style: "offensive", prestige: 98 },
+      { id: "en_liv", name: "Liverpool", short: "LIV", color: "#dc2626", ovr: 85, style: "offensive", prestige: 98 },
+      { id: "en_ars", name: "Arsenal", short: "ARS", color: "#ef4444", ovr: 84, style: "balanced", prestige: 95 },
+      { id: "en_che", name: "Chelsea", short: "CHE", color: "#2563eb", ovr: 82, style: "offensive", prestige: 92 },
+      { id: "en_mun", name: "Manchester United", short: "MUN", color: "#b91c1c", ovr: 80, style: "balanced", prestige: 94 },
+      { id: "en_tot", name: "Tottenham", short: "TOT", color: "#1e3a8a", ovr: 79, style: "offensive", prestige: 86 },
+      { id: "en_new", name: "Newcastle", short: "NEW", color: "#0f172a", ovr: 79, style: "defensive", prestige: 84 }
+    ]
+  },
+  IT: {
+    id: "IT",
+    flag: "🇮🇹",
+    shortLabel: "🇮🇹 ITA",
+    name: "Itália (Serie A)",
+    leagueTitle: "Serie A (Itália)",
+    cupName: "Coppa Italia",
+    intlCupName: "UEFA Champions League",
+    isEuropean: true,
+    initialCash: 2100000,
+    initialMembers: 3000,
+    tvQuota: 135000,
+    prizeTitle: 1300000,
+    squadOvrBoost: 6,
+    rivals: [
+      { id: "it_int", name: "Inter de Milão", short: "INT", color: "#1d4ed8", ovr: 85, style: "balanced", prestige: 96 },
+      { id: "it_mil", name: "AC Milan", short: "MIL", color: "#dc2626", ovr: 83, style: "offensive", prestige: 96 },
+      { id: "it_juv", name: "Juventus", short: "JUV", color: "#0f172a", ovr: 83, style: "defensive", prestige: 95 },
+      { id: "it_nap", name: "Napoli", short: "NAP", color: "#0284c7", ovr: 81, style: "offensive", prestige: 88 },
+      { id: "it_ata", name: "Atalanta", short: "ATA", color: "#1e3a8a", ovr: 80, style: "offensive", prestige: 84 },
+      { id: "it_rom", name: "AS Roma", short: "ROM", color: "#991b1b", ovr: 79, style: "balanced", prestige: 86 },
+      { id: "it_laz", name: "Lazio", short: "LAZ", color: "#38bdf8", ovr: 78, style: "balanced", prestige: 83 }
+    ]
+  }
+};
+
+// Renderiza SVG dinâmico do Estádio do clube que evolui visualmente conforme as melhorias!
+function renderStadiumSVG(infra = {}, crest = {}, clubName = "Arena") {
+  const stLvl = infra.stadium || 1;
+  const vipLvl = infra.vip_boxes || 1;
+  const shopLvl = infra.club_shop || 1;
+  const foodLvl = infra.food_court || 1;
+  const lightLvl = infra.pitch_lights || 1;
+  const primary = (crest && crest.primary) || "#10b981";
+  const secondary = (crest && crest.secondary) || "#facc15";
+
+  const pitchColor1 = lightLvl >= 3 ? "#15803d" : "#166534";
+  const pitchColor2 = lightLvl >= 3 ? "#16a34a" : "#15803d";
+
+  return `
+    <svg viewBox="0 0 520 230" class="stadium-svg" role="img" aria-label="Estádio do ${clubName}">
+      <defs>
+        <linearGradient id="stBg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0f172a"/>
+          <stop offset="100%" stop-color="#1e293b"/>
+        </linearGradient>
+        <radialGradient id="ledGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fef08a" stop-opacity="0.75"/>
+          <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="520" height="230" rx="14" fill="url(#stBg)"/>
+
+      <!-- Praça de Alimentação & Estacionamento (fora do anel) -->
+      ${foodLvl >= 2 ? `
+        <rect x="14" y="156" width="84" height="58" rx="8" fill="#334155" stroke="#64748b" stroke-width="1.5"/>
+        <text x="56" y="180" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="700">🍔 Praça</text>
+        <text x="56" y="196" text-anchor="middle" fill="#94a3b8" font-size="9">Nv.${foodLvl} • P</text>
+      ` : ""}
+      ${foodLvl >= 3 ? `
+        <rect x="14" y="16" width="84" height="44" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
+        <text x="56" y="42" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">🅿️ Estacion.</text>
+      ` : ""}
+
+      <!-- Loja Oficial do Clube -->
+      ${shopLvl >= 2 ? `
+        <rect x="422" y="156" width="84" height="58" rx="8" fill="${primary}" fill-opacity="0.28" stroke="${primary}" stroke-width="1.6"/>
+        <text x="464" y="180" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">👕 Loja</text>
+        <text x="464" y="196" text-anchor="middle" fill="${secondary}" font-size="9" font-weight="700">Nv.${shopLvl} Oficial</text>
+      ` : ""}
+
+      <!-- Anel Externo do Estádio (cresce conforme Nível 1 -> 4) -->
+      ${stLvl >= 4 ? `
+        <rect x="96" y="10" width="328" height="210" rx="46" fill="#334155" stroke="${primary}" stroke-width="3.5"/>
+        <rect x="108" y="20" width="304" height="190" rx="38" fill="#1e293b" stroke="${secondary}" stroke-width="1.5" stroke-dasharray="6 4"/>
+      ` : stLvl === 3 ? `
+        <rect x="106" y="16" width="308" height="198" rx="36" fill="#334155" stroke="${primary}" stroke-width="2.5"/>
+      ` : stLvl === 2 ? `
+        <rect x="122" y="26" width="276" height="178" rx="22" fill="#273449" stroke="#64748b" stroke-width="2"/>
+      ` : `
+        <rect x="142" y="40" width="236" height="150" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+      `}
+
+      <!-- Arquibancadas coloridas nas cores do clube -->
+      ${stLvl >= 1 ? `<rect x="160" y="28" width="200" height="16" rx="4" fill="${primary}" fill-opacity="0.85"/>` : ""}
+      ${stLvl >= 2 ? `<rect x="160" y="186" width="200" height="16" rx="4" fill="${primary}" fill-opacity="0.85"/>` : ""}
+      ${stLvl >= 3 ? `
+        <rect x="118" y="56" width="18" height="118" rx="6" fill="${secondary}" fill-opacity="0.8"/>
+        <rect x="384" y="56" width="18" height="118" rx="6" fill="${secondary}" fill-opacity="0.8"/>
+      ` : ""}
+
+      <!-- Camarotes VIP Dourados -->
+      ${vipLvl >= 2 ? `
+        <rect x="188" y="22" width="144" height="11" rx="4" fill="#facc15" stroke="#854d0e" stroke-width="1"/>
+        <text x="260" y="30" text-anchor="middle" fill="#0f172a" font-size="8" font-weight="800">🥂 CAMAROTES VIP NV.${vipLvl}</text>
+      ` : ""}
+
+      <!-- Telão Gigante (Estádio Nv 4) -->
+      ${stLvl >= 4 ? `
+        <rect x="215" y="198" width="90" height="16" rx="4" fill="#020617" stroke="#38bdf8" stroke-width="1.4"/>
+        <text x="260" y="209" text-anchor="middle" fill="#38bdf8" font-size="8.5" font-weight="800">📺 ${clubName.slice(0, 12).toUpperCase()}</text>
+      ` : ""}
+
+      <!-- Gramado com faixas -->
+      <rect x="150" y="52" width="220" height="126" rx="6" fill="${pitchColor1}" stroke="#ffffff" stroke-width="2"/>
+      <rect x="172" y="52" width="22" height="126" fill="${pitchColor2}" fill-opacity="0.45"/>
+      <rect x="216" y="52" width="22" height="126" fill="${pitchColor2}" fill-opacity="0.45"/>
+      <rect x="260" y="52" width="22" height="126" fill="${pitchColor2}" fill-opacity="0.45"/>
+      <rect x="304" y="52" width="22" height="126" fill="${pitchColor2}" fill-opacity="0.45"/>
+      <rect x="348" y="52" width="22" height="126" fill="${pitchColor2}" fill-opacity="0.45"/>
+      <!-- Linhas do campo -->
+      <line x1="260" y1="52" x2="260" y2="178" stroke="#ffffff" stroke-width="1.6"/>
+      <circle cx="260" cy="115" r="22" fill="none" stroke="#ffffff" stroke-width="1.6"/>
+      <circle cx="260" cy="115" r="2.5" fill="#ffffff"/>
+      <rect x="150" y="83" width="26" height="64" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+      <rect x="344" y="83" width="26" height="64" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+
+      <!-- Torres de Iluminação LED -->
+      ${lightLvl >= 2 ? `
+        <circle cx="136" cy="42" r="${lightLvl >= 3 ? 22 : 13}" fill="url(#ledGlow)"/>
+        <circle cx="384" cy="42" r="${lightLvl >= 3 ? 22 : 13}" fill="url(#ledGlow)"/>
+        <circle cx="136" cy="188" r="${lightLvl >= 3 ? 22 : 13}" fill="url(#ledGlow)"/>
+        <circle cx="384" cy="188" r="${lightLvl >= 3 ? 22 : 13}" fill="url(#ledGlow)"/>
+        <circle cx="136" cy="42" r="4.5" fill="#fef08a"/>
+        <circle cx="384" cy="42" r="4.5" fill="#fef08a"/>
+        <circle cx="136" cy="188" r="4.5" fill="#fef08a"/>
+        <circle cx="384" cy="188" r="4.5" fill="#fef08a"/>
+      ` : ""}
+    </svg>
+  `;
+}
+
 // Elenco inicial padronizado (16 jogadores com funções e nacionalidades, média ~67 OVR)
 const INITIAL_SQUAD_TEMPLATE = [
   { name: "Rafael Mendes", nat: "BR", pos: "GOL", role: "GOL", age: 27, ovr: 69, pot: 71, salary: 17000, value: 260000, starter: true },
@@ -1225,7 +1417,8 @@ const STAFF_CATALOG = [
 
 const INFRA_CATALOG = {
   stadium: {
-    name: "🏟️ Estádio",
+    category: "stadium",
+    name: "🏟️ Arquibancada & Capacidade",
     desc: "Aumenta a capacidade máxima de público e o teto de bilheteria em casa.",
     levels: [
       { level: 1, label: "Arena Municipal (8.000 lugares)", capacity: 8000, upkeep: 25000, cost: 0 },
@@ -1234,7 +1427,52 @@ const INFRA_CATALOG = {
       { level: 4, label: "Arena Copa do Mundo (30.000 lugares)", capacity: 30000, upkeep: 115000, cost: 2100000 }
     ]
   },
+  vip_boxes: {
+    category: "stadium",
+    name: "🥂 Camarotes VIP & Hospitality",
+    desc: "Gera receita fixa garantida em todo jogo em casa vendendo camarotes corporativos.",
+    levels: [
+      { level: 1, label: "Sem Camarotes", vipRevenue: 0, upkeep: 0, cost: 0 },
+      { level: 2, label: "10 Camarotes Executivos (+R$ 35k/jogo casa)", vipRevenue: 35000, upkeep: 8000, cost: 260000 },
+      { level: 3, label: "Ala VIP Premium (+R$ 85k/jogo casa)", vipRevenue: 85000, upkeep: 18000, cost: 580000 },
+      { level: 4, label: "Skyboxes Padrão Europa (+R$ 165k/jogo casa)", vipRevenue: 165000, upkeep: 34000, cost: 1250000 }
+    ]
+  },
+  club_shop: {
+    category: "stadium",
+    name: "👕 Loja Oficial & Merchandising",
+    desc: "Gera receita recorrente toda rodada e multiplica vendas com cada ⭐ Estrela ou 🏛️ Lenda do elenco!",
+    levels: [
+      { level: 1, label: "Quiosque Simples", baseRev: 0, perStarRev: 0, upkeep: 0, cost: 0 },
+      { level: 2, label: "Loja Oficial (+R$ 18k + R$ 12k/estrela)", baseRev: 18000, perStarRev: 12000, upkeep: 6000, cost: 240000 },
+      { level: 3, label: "Megastore & E-commerce (+R$ 42k + R$ 22k/estrela)", baseRev: 42000, perStarRev: 22000, upkeep: 14000, cost: 540000 },
+      { level: 4, label: "Franquia Global (+R$ 85k + R$ 35k/estrela)", baseRev: 85000, perStarRev: 35000, upkeep: 26000, cost: 1150000 }
+    ]
+  },
+  food_court: {
+    category: "stadium",
+    name: "🍔 Praça de Alimentação & Estacionamento",
+    desc: "Aumenta o gasto médio por torcedor presente nos jogos em casa (alimentos, bebidas e vagas).",
+    levels: [
+      { level: 1, label: "Ambulantes Externos", perFan: 0, upkeep: 0, cost: 0 },
+      { level: 2, label: "Lanchonetes & Vagas (+R$ 8/torcedor)", perFan: 8, upkeep: 5000, cost: 210000 },
+      { level: 3, label: "Boulevard Gastronômico (+R$ 16/torcedor)", perFan: 16, upkeep: 12000, cost: 490000 },
+      { level: 4, label: "Complexo Arena Shopping (+R$ 26/torcedor)", perFan: 26, upkeep: 22000, cost: 1050000 }
+    ]
+  },
+  pitch_lights: {
+    category: "stadium",
+    name: "💡 Gramado FIFA & Iluminação LED",
+    desc: "Atrai mais torcedores em jogos noturnos (+público) e reduz o risco de lesões em casa.",
+    levels: [
+      { level: 1, label: "Gramado Comum", attendanceBoost: 0, injuryReduction: 0, upkeep: 0, cost: 0 },
+      { level: 2, label: "Drenagem & Refletores (+6% público, -25% lesões)", attendanceBoost: 0.06, injuryReduction: 0.25, upkeep: 5000, cost: 200000 },
+      { level: 3, label: "Gramado Híbrido LED (+12% público, -50% lesões)", attendanceBoost: 0.12, injuryReduction: 0.5, upkeep: 11000, cost: 460000 },
+      { level: 4, label: "Tapete Padrão Champions (+20% público, -75% lesões)", attendanceBoost: 0.20, injuryReduction: 0.75, upkeep: 20000, cost: 980000 }
+    ]
+  },
   training: {
+    category: "ct",
     name: "🏋️ CT — Estrutura Geral",
     desc: "Eleva o desempenho geral do time (+OVR) e acelera a evolução de todas as posições.",
     levels: [

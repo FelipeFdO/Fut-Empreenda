@@ -21,6 +21,9 @@ function getActiveSyncUrl() {
 
 let state = null;
 let marketFilter = "ALL";
+let squadPosFilter = "ALL";
+let squadStatusFilter = "ALL";
+let squadSearchQuery = "";
 let statsScope = "league";
 let viewingDivIndex = null;
 let draggedPlayerId = null;
@@ -312,11 +315,13 @@ function getAllWorldClubIds(targetState = state) {
 }
 
 // ===================== CRIAÇÃO DO ESTADO INICIAL =====================
-function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode = "challenge", classOpponents = [] }) {
+function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode = "challenge", countryLeague = "BR", classOpponents = [] }) {
   const seedNorm = seed.trim().toUpperCase() || "TURMA-2026";
   const rngInit = hashSeed(seedNorm);
-  const isCareer = mode === "career";
-  const divIndex = isCareer ? 0 : 3;
+  const leagueMeta = PLAYABLE_LEAGUES_CATALOG[countryLeague] || PLAYABLE_LEAGUES_CATALOG.BR;
+  const isEuropean = Boolean(leagueMeta.isEuropean);
+  const isCareer = !isEuropean && mode === "career";
+  const divIndex = isEuropean ? 3 : (isCareer ? 0 : 3);
   const divInfo = isCareer ? DIVISIONS_CATALOG[0] : null;
 
   const finalCrest = clubCrest || {
@@ -338,23 +343,44 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0
   };
 
-  const worldDivisions = buildWorldDivisions(playerClub, divIndex, mode, seedNorm, 1, classOpponents);
-  const clubs = worldDivisions[divIndex].clubs;
-  const schedule = worldDivisions[divIndex].schedule;
-  const all32Ids = [];
-  worldDivisions.forEach(d => d.clubs.forEach(c => all32Ids.push(c.id)));
+  let worldDivisions = null;
+  let clubs = [];
+  let schedule = [];
+  let cupIds = [];
 
-  const ovrShift = isCareer ? divInfo.ovrOffset : 0;
-  const salScale = isCareer ? 0.68 : 1.0;
+  if (isEuropean) {
+    const euroRng = createRng(hashSeed(seedNorm + "_EURO_" + leagueMeta.id));
+    const euroRivals = leagueMeta.rivals.map(c => {
+      const clubObj = {
+        ...c,
+        crest: generateRandomCrest(euroRng, c.color),
+        isPlayer: false,
+        pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0
+      };
+      clubObj.roster = generateRivalRoster(clubObj, euroRng);
+      return clubObj;
+    });
+    clubs = [playerClub, ...euroRivals];
+    schedule = generateSchedule(clubs.map(c => c.id));
+    cupIds = clubs.map(c => c.id);
+  } else {
+    worldDivisions = buildWorldDivisions(playerClub, divIndex, mode, seedNorm, 1, classOpponents);
+    clubs = worldDivisions[divIndex].clubs;
+    schedule = worldDivisions[divIndex].schedule;
+    worldDivisions.forEach(d => d.clubs.forEach(c => cupIds.push(c.id)));
+  }
 
-  const baseTemplate = isCareer
+  const ovrShift = isEuropean ? (leagueMeta.squadOvrBoost || 7) : (isCareer ? divInfo.ovrOffset : 0);
+  const salScale = isEuropean ? 1.35 : (isCareer ? 0.68 : 1.0);
+
+  const baseTemplate = (isCareer || isEuropean)
     ? [...INITIAL_SQUAD_TEMPLATE, ...CAREER_EXTRA_SQUAD_TEMPLATE]
     : INITIAL_SQUAD_TEMPLATE;
 
   const squad = baseTemplate.map((p, idx) => ({
     ...p,
-    ovr: clamp(p.ovr + ovrShift, 52, 85),
-    pot: clamp(p.pot + Math.round(ovrShift * 0.5), 62, 88),
+    ovr: clamp(p.ovr + ovrShift, 52, 86),
+    pot: clamp(p.pot + Math.round(ovrShift * 0.6), 62, 90),
     salary: Math.max(5500, Math.round((p.salary * salScale) / 500) * 500),
     value: Math.max(80000, Math.round((p.value * salScale) / 10000) * 10000),
     id: `p_init_${idx + 1}`,
@@ -365,9 +391,13 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     fromYouth: false
   }));
 
+  const startCash = isEuropean ? leagueMeta.initialCash : (isCareer ? divInfo.initialCash : GAME_CONFIG.INITIAL_CASH);
+  const startMembers = isEuropean ? leagueMeta.initialMembers : (isCareer ? divInfo.initialMembers : GAME_CONFIG.INITIAL_MEMBERS);
+
   const newState = {
     version: 1,
-    mode,
+    mode: isEuropean ? "career" : mode,
+    countryLeague: leagueMeta.id,
     season: 1,
     divisionIndex: divIndex,
     trophies: [],
@@ -385,10 +415,10 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     bankruptReason: "",
     checklistDismissed: false,
     ticketAdjusted: false,
-    initialCash: isCareer ? divInfo.initialCash : GAME_CONFIG.INITIAL_CASH,
-    cash: isCareer ? divInfo.initialCash : GAME_CONFIG.INITIAL_CASH,
+    initialCash: startCash,
+    cash: startCash,
     debt: 0,
-    members: isCareer ? divInfo.initialMembers : GAME_CONFIG.INITIAL_MEMBERS,
+    members: startMembers,
     morale: GAME_CONFIG.INITIAL_MORALE,
     ticketPrice: GAME_CONFIG.INITIAL_TICKET_PRICE,
     tactic: "balanced",
@@ -401,8 +431,12 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     worldNews: [],
     staff: { fitness: false, analyst: false, scout: false },
     infra: {
-      stadium: 1,
-      training: 1,
+      stadium: isEuropean ? 2 : 1,
+      vip_boxes: 1,
+      club_shop: 1,
+      food_court: 1,
+      pitch_lights: 1,
+      training: isEuropean ? 2 : 1,
       ct_defense: 1,
       ct_midfield: 1,
       ct_attack: 1,
@@ -418,19 +452,21 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     clubs,
     schedule,
     worldDivisions,
-    cup: createCupBracket(all32Ids, seedNorm),
+    cup: createCupBracket(cupIds, seedNorm),
     libertadores: null,
     worldCup: null,
     squad,
     market: [],
     dreHistory: [],
     news: [
-      isCareer
-        ? `🚀 Modo Carreira iniciado na Série D! Suba no Top 2 até chegar à Série A e à 🌎 Libertadores!`
-        : `Bem-vindo, ${managerName.trim()}! Você assumiu o ${clubName.trim()} no Modo Desafio (${seedNorm}).`,
-      classOpponents.length > 0
+      isEuropean
+        ? `${leagueMeta.flag} Bem-vindo à ${leagueMeta.leagueTitle}! Dispute o título nacional, a ${leagueMeta.cupName} e a ${leagueMeta.intlCupName}!`
+        : isCareer
+          ? `🚀 Modo Carreira iniciado na Série D! Suba no Top 2 até chegar à Série A e à 🌎 Libertadores!`
+          : `Bem-vindo, ${managerName.trim()}! Você assumiu o ${clubName.trim()} no Modo Desafio (${seedNorm}).`,
+      classOpponents.length > 0 && !isEuropean
         ? `🤝 ${Math.min(7, classOpponents.length)} time(s) criado(s) pelos colegas da turma entraram como adversários na Liga!`
-        : "Dica: feche um patrocínio na aba Finanças e ajuste o preço do ingresso antes da 1ª rodada!"
+        : "Dica: feche um patrocínio na aba Finanças, ajuste o ingresso e explore o seu Estádio!"
     ],
     triggeredDilemmas: []
   };
@@ -470,8 +506,9 @@ function loadState() {
       if (!parsed.formation || !FORMATIONS_CATALOG[parsed.formation]) parsed.formation = "4-4-2";
       if (!parsed.coachId) parsed.coachId = "coach_base";
       if (!parsed.staff) parsed.staff = { fitness: false, analyst: false, scout: false };
+      if (!parsed.countryLeague || !PLAYABLE_LEAGUES_CATALOG[parsed.countryLeague]) parsed.countryLeague = "BR";
       if (!parsed.infra) parsed.infra = {};
-      ["stadium", "training", "ct_defense", "ct_midfield", "ct_attack", "medical", "youth"].forEach(k => {
+      ["stadium", "vip_boxes", "club_shop", "food_court", "pitch_lights", "training", "ct_defense", "ct_midfield", "ct_attack", "medical", "youth"].forEach(k => {
         if (!parsed.infra[k]) parsed.infra[k] = 1;
       });
       if (!parsed.cup && Array.isArray(parsed.clubs)) {
@@ -998,14 +1035,38 @@ function getMembersGoal() {
   return base + extraSeasons;
 }
 
+function getCurrentLeagueMeta(targetState = state) {
+  const code = (targetState && targetState.countryLeague) || "BR";
+  return PLAYABLE_LEAGUES_CATALOG[code] || PLAYABLE_LEAGUES_CATALOG.BR;
+}
+
+function getClubShopRevenue() {
+  const shop = INFRA_CATALOG.club_shop.levels[(state.infra.club_shop || 1) - 1];
+  const starsCount = state.squad.filter(p => p.isStar || p.isLegend).length;
+  return (shop.baseRev || 0) + starsCount * (shop.perStarRev || 0);
+}
+
+function getVipBoxRevenue() {
+  const vip = INFRA_CATALOG.vip_boxes.levels[(state.infra.vip_boxes || 1) - 1];
+  return vip.vipRevenue || 0;
+}
+
+function getFoodCourtRevenue(attendance) {
+  const food = INFRA_CATALOG.food_court.levels[(state.infra.food_court || 1) - 1];
+  return Math.round((attendance || 0) * (food.perFan || 0));
+}
+
 function getCurrentDivision() {
+  const lm = getCurrentLeagueMeta();
+  if (lm.isEuropean) return null;
   if (state.mode !== "career") return null;
   return DIVISIONS_CATALOG[clamp(state.divisionIndex || 0, 0, DIVISIONS_CATALOG.length - 1)];
 }
 
-// Curva de demanda realista para bilheteria (cresce junto com a base de sócios e a divisão!)
+// Curva de demanda realista para bilheteria (cresce junto com a base de sócios, divisão e Gramado LED!)
 function estimateTicketDemand(price, opponent) {
   const stadium = INFRA_CATALOG.stadium.levels[(state.infra.stadium || 1) - 1];
+  const lights = INFRA_CATALOG.pitch_lights.levels[(state.infra.pitch_lights || 1) - 1];
   const oppPrestige = opponent ? opponent.prestige : 70;
   const divBoost = state.mode === "career" ? (state.divisionIndex || 0) * 5 : 8;
   const memberRatio = clamp(state.members / getMembersGoal(), 0.25, 1.4);
@@ -1014,19 +1075,25 @@ function estimateTicketDemand(price, opponent) {
   const fairPrice = 34 + (state.morale * 0.30) + ((oppPrestige - 60) * 0.4) + divBoost + (memberRatio * 12);
   const ratio = price / fairPrice;
 
-  // Base de sócios e fase do clube impulsionam a lotação (chega até 100% quando a torcida cresce!)
-  const crowdMomentum = 0.84 + memberRatio * 0.28;
+  // Base de sócios, fase do clube e Iluminação LED impulsionam a lotação
+  const crowdMomentum = 0.84 + memberRatio * 0.28 + (lights.attendanceBoost || 0);
   let occupancy = crowdMomentum - Math.pow(Math.max(0, ratio - 0.58), 1.65) * 0.62;
   occupancy = clamp(occupancy, 0.14, 1.0);
 
   const attendance = Math.round(stadium.capacity * occupancy);
-  const revenue = attendance * price;
+  const ticketOnly = attendance * price;
+  const vipRev = getVipBoxRevenue();
+  const foodRev = getFoodCourtRevenue(attendance);
+  const revenue = ticketOnly + vipRev + foodRev;
   const moraleDelta = price > fairPrice * 1.28 ? -3 : price < fairPrice * 0.76 ? 2 : 0;
 
   return {
     capacity: stadium.capacity,
     attendance,
     occupancyPct: Math.round(occupancy * 100),
+    ticketOnly,
+    vipRev,
+    foodRev,
     revenue,
     moraleDelta
   };
@@ -1638,7 +1705,8 @@ function playCurrentRound() {
     ticketMoraleDelta = ticketEst.moraleDelta;
   }
 
-  const memberRevenue = state.members * GAME_CONFIG.MEMBER_REVENUE_PER_ROUND;
+  const shopRevenue = getClubShopRevenue();
+  const memberRevenue = state.members * GAME_CONFIG.MEMBER_REVENUE_PER_ROUND + shopRevenue;
 
   let sponsorRevenue = 0;
   if (state.sponsor && state.sponsor.roundsLeft > 0) {
@@ -1735,7 +1803,9 @@ function playCurrentRound() {
   const netStarterDrain = Math.max(6, tacticDrain - starterMitigation - (trainRecovery > 0 ? Math.round(trainRecovery * 0.4) : trainRecovery));
 
   let hadInjury = false;
-  const injuryRisk = state.infra.medical >= 3 ? 0.05 : state.infra.medical === 2 ? 0.12 : 0.22;
+  const lightsInjRed = isHome ? (INFRA_CATALOG.pitch_lights.levels[(state.infra.pitch_lights || 1) - 1].injuryReduction || 0) : 0;
+  const baseInjuryRisk = state.infra.medical >= 3 ? 0.05 : state.infra.medical === 2 ? 0.12 : 0.22;
+  const injuryRisk = baseInjuryRisk * (1 - lightsInjRed);
 
   state.squad.forEach(p => {
     // Recupera lesionados da rodada anterior
@@ -2448,6 +2518,66 @@ function playWorldCupStage() {
 function startNextCareerSeason() {
   if (state.mode !== "career" || state.bankrupt) return;
 
+  const leagueMeta = getCurrentLeagueMeta();
+  if (leagueMeta.isEuropean) {
+    const pos = getPlayerPosition();
+    const wonCup = state.cup && state.cup.championId === "player";
+    const qualifyIntl = pos <= 2 || wonCup;
+    if (pos === 1) state.trophies.push(`🏆 ${leagueMeta.leagueTitle} (T${state.season})`);
+    if (wonCup) state.trophies.push(`🏆 ${leagueMeta.cupName} (T${state.season})`);
+
+    const ranked = sortClubsStandings(state.clubs);
+    ranked.forEach((c, idx) => {
+      c.pts = 0; c.p = 0; c.w = 0; c.d = 0; c.l = 0; c.gf = 0; c.ga = 0;
+      if (!c.isPlayer) {
+        if (idx === 0) c.ovr = Math.min(89, (c.ovr || 80) + 1);
+        else if (idx >= 6) c.ovr = Math.max(74, (c.ovr || 80) - 1);
+        if (Array.isArray(c.roster)) c.roster.forEach(p => { p.goals = 0; });
+      }
+    });
+
+    state.season++;
+    state.round = 1;
+    state.finished = false;
+    state.recoveryRounds = 0;
+    state.triggeredDilemmas = [];
+    state.dreHistory = [];
+    state.marketingUsedThisRound = false;
+    state.youthCooldown = 0;
+    if (state.morale > 78) state.morale = 78;
+
+    state.squad.forEach(p => {
+      p.age++;
+      p.energy = 98;
+      p.matchesPlayed = 0;
+      p.goals = 0;
+      p.injuredRounds = 0;
+      if (p.age <= 24 && p.ovr < p.pot) {
+        p.ovr = Math.min(p.pot, p.ovr + 1);
+        p.value = Math.round((p.value * 1.1) / 10000) * 10000;
+        adjustPlayerSalaryForOvr(p, false);
+      } else if (p.age >= 32 && p.ovr > 55) {
+        p.ovr--;
+        p.salary = Math.max(8000, Math.round(((p.salary || 8000) * 0.92) / 500) * 500);
+      }
+    });
+
+    state.schedule = generateSchedule(state.clubs.map(c => c.id));
+    state.cup = createCupBracket(state.clubs.map(c => c.id), `${state.seed}_EU_S${state.season}`);
+    const playerClub = state.clubs.find(c => c.id === "player");
+    state.libertadores = qualifyIntl ? createLibertadoresBracket(playerClub, state.seed, state.season) : null;
+    state.worldCup = null;
+    state.scoutedClubs = {};
+    refreshMarket();
+    addNews(`${leagueMeta.flag} Temporada ${state.season} iniciada na ${leagueMeta.leagueTitle}!`);
+    if (qualifyIntl) addNews(`🏆 Classificado para a ${leagueMeta.intlCupName}!`);
+    saveState();
+    document.getElementById("end-modal").classList.add("hidden");
+    switchTab("dashboard");
+    renderAll();
+    return;
+  }
+
   const pos = getPlayerPosition();
   const prevDivIdx = state.divisionIndex;
   const prevDiv = getCurrentDivision();
@@ -3008,9 +3138,12 @@ function renderTopbar() {
   document.getElementById("club-crest").innerHTML = renderCrestSVG(state.clubCrest, getInitials(state.clubName), 50);
   document.getElementById("hud-club-name").textContent = state.clubName;
   const divNow = getCurrentDivision();
+  const leagueMeta = getCurrentLeagueMeta();
   const hudDiv = document.getElementById("hud-division");
   if (hudDiv) {
-    hudDiv.textContent = divNow ? `${divNow.name} • T${state.season}` : "Desafio";
+    hudDiv.textContent = leagueMeta.isEuropean
+      ? `${leagueMeta.shortLabel} • T${state.season}`
+      : divNow ? `${divNow.name} • T${state.season}` : "Desafio";
   }
   document.getElementById("hud-seed").textContent = state.seed;
   document.getElementById("hud-manager").textContent = state.managerName;
@@ -3518,14 +3651,29 @@ function renderSquad() {
   `;
 
   const posOrder = { GOL: 1, DEF: 2, MEI: 3, ATA: 4 };
-  const sorted = [...state.squad].sort((a, b) => {
-    if (a.starter !== b.starter) return a.starter ? -1 : 1;
-    if (posOrder[a.pos] !== posOrder[b.pos]) return posOrder[a.pos] - posOrder[b.pos];
-    return b.ovr - a.ovr;
-  });
+  const qNorm = (squadSearchQuery || "").trim().toLowerCase();
+  const sorted = [...state.squad]
+    .filter(p => {
+      if (squadPosFilter !== "ALL" && p.pos !== squadPosFilter) return false;
+      if (squadStatusFilter === "STARTERS" && !p.starter) return false;
+      if (squadStatusFilter === "BENCH" && p.starter) return false;
+      if (squadStatusFilter === "TIRED" && (p.energy || 0) >= 65) return false;
+      if (squadStatusFilter === "STARS" && !(p.isStar || p.isLegend)) return false;
+      if (qNorm && !p.name.toLowerCase().includes(qNorm) && !getPlayerRole(p).toLowerCase().includes(qNorm)) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (a.starter !== b.starter) return a.starter ? -1 : 1;
+      if (posOrder[a.pos] !== posOrder[b.pos]) return posOrder[a.pos] - posOrder[b.pos];
+      return b.ovr - a.ovr;
+    });
 
   const tbody = document.querySelector("#squad-table tbody");
   const isFullLineup = starters.length >= 11;
+  if (sorted.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="10" class="muted">Nenhum jogador encontrado nesse filtro.</td></tr>`;
+    return;
+  }
   tbody.innerHTML = sorted.map(p => {
     const energyClass = p.energy >= 80 ? "energy-high" : p.energy >= 60 ? "energy-mid" : "energy-low";
     const sellVal = Math.round(p.value * 0.9);
@@ -3779,6 +3927,30 @@ function renderInfraAndMarketing() {
   const nextMatch = getNextPlayerMatch();
   const opp = nextMatch ? getClubById(nextMatch.home === "player" ? nextMatch.away : nextMatch.home) : null;
   const sim = estimateTicketDemand(state.ticketPrice, opp);
+  const shopRev = getClubShopRevenue();
+  const lightsLvl = INFRA_CATALOG.pitch_lights.levels[(state.infra.pitch_lights || 1) - 1];
+  const stLvl = state.infra.stadium || 1;
+
+  const stageEl = document.getElementById("stadium-visual-stage");
+  if (stageEl) {
+    stageEl.innerHTML = renderStadiumSVG(state.infra, state.clubCrest, state.clubName);
+  }
+  const stBadge = document.getElementById("stadium-level-badge");
+  if (stBadge) {
+    stBadge.textContent = `${INFRA_CATALOG.stadium.levels[stLvl - 1].label}`;
+  }
+  const kpisEl = document.getElementById("stadium-business-kpis");
+  if (kpisEl) {
+    const starsCount = state.squad.filter(p => p.isStar || p.isLegend).length;
+    kpisEl.innerHTML = `
+      <div class="line-item"><span>🏟️ Capacidade da Arena</span><strong>${sim.capacity.toLocaleString("pt-BR")} lugares</strong></div>
+      <div class="line-item"><span>🎟️ Bilheteria + 🥂 VIP + 🍔 Alimentação (casa)</span><strong class="pos-val">${formatMoney(sim.revenue)}</strong></div>
+      <div class="line-item"><span>👕 Loja Oficial (${starsCount} ⭐ no elenco)</span><strong class="pos-val">${formatMoney(shopRev)}/rod.</strong></div>
+      <div class="line-item"><span>💡 Gramado LED (Público / Lesões em casa)</span><strong>+${Math.round((lightsLvl.attendanceBoost || 0) * 100)}% / -${Math.round((lightsLvl.injuryReduction || 0) * 100)}%</strong></div>
+      <div class="line-item"><span>💸 Manutenção Total (Estádio + CT)</span><strong class="neg-val">${formatMoney(getInfraUpkeep())}/rod.</strong></div>
+    `;
+  }
+
   const moraleHint = sim.moraleDelta < 0
     ? `<span class="neg-val">Ingresso caro! Torcida reclama (-${Math.abs(sim.moraleDelta)}% moral em casa).</span>`
     : sim.moraleDelta > 0
@@ -3787,7 +3959,10 @@ function renderInfraAndMarketing() {
 
   document.getElementById("ticket-simulation").innerHTML = `
     <div class="line-item"><span>Público Estimado (em casa)</span><strong>${sim.attendance.toLocaleString("pt-BR")} / ${sim.capacity.toLocaleString("pt-BR")} (${sim.occupancyPct}%)</strong></div>
-    <div class="line-item"><span>Receita Estimada de Bilheteria</span><strong class="pos-val">${formatMoney(sim.revenue)}</strong></div>
+    <div class="line-item"><span>Bilheteria Pura</span><strong class="pos-val">${formatMoney(sim.ticketOnly)}</strong></div>
+    ${sim.vipRev > 0 ? `<div class="line-item"><span>🥂 Camarotes VIP (casa)</span><strong class="pos-val">+ ${formatMoney(sim.vipRev)}</strong></div>` : ""}
+    ${sim.foodRev > 0 ? `<div class="line-item"><span>🍔 Praça de Alimentação (casa)</span><strong class="pos-val">+ ${formatMoney(sim.foodRev)}</strong></div>` : ""}
+    <div class="line-item total"><span>Total Estimado por Jogo em Casa</span><strong class="pos-val">${formatMoney(sim.revenue)}</strong></div>
     <div style="margin-top:6px;">${moraleHint}</div>
   `;
 
@@ -3816,11 +3991,10 @@ function renderInfraAndMarketing() {
     </div>
   `;
 
-  // Infraestrutura
-  const infraEl = document.getElementById("infra-list");
-  infraEl.innerHTML = Object.keys(INFRA_CATALOG).map(key => {
+  // Infraestrutura separada: Estádio & Negócios vs CT, DM & Base
+  const renderInfraCards = (keys) => keys.map(key => {
     const cat = INFRA_CATALOG[key];
-    const lvl = state.infra[key];
+    const lvl = state.infra[key] || 1;
     const curr = cat.levels[lvl - 1];
     const next = cat.levels[lvl];
     return `
@@ -3840,6 +4014,13 @@ function renderInfraAndMarketing() {
       </div>
     `;
   }).join("");
+
+  const stadiumKeys = Object.keys(INFRA_CATALOG).filter(k => INFRA_CATALOG[k].category === "stadium");
+  const ctKeys = Object.keys(INFRA_CATALOG).filter(k => INFRA_CATALOG[k].category !== "stadium");
+  const stInfraEl = document.getElementById("stadium-infra-list");
+  if (stInfraEl) stInfraEl.innerHTML = renderInfraCards(stadiumKeys);
+  const infraEl = document.getElementById("infra-list");
+  if (infraEl) infraEl.innerHTML = renderInfraCards(ctKeys);
 }
 
 function setViewingDivision(divIdx) {
@@ -3849,23 +4030,28 @@ function setViewingDivision(divIdx) {
 
 function renderLeague() {
   const hasWorldDivs = Array.isArray(state.worldDivisions) && state.worldDivisions.length === 4;
+  const leagueMeta = getCurrentLeagueMeta();
   if (viewingDivIndex === null || viewingDivIndex < 0 || viewingDivIndex > 3) {
     viewingDivIndex = state.divisionIndex ?? 3;
   }
 
   const divTabsEl = document.getElementById("league-div-tabs");
-  if (divTabsEl && hasWorldDivs) {
-    const order = [3, 2, 1, 0]; // Série A, B, C, D
-    divTabsEl.innerHTML = order.map(idx => {
-      const d = DIVISIONS_CATALOG[idx];
-      const isMine = idx === state.divisionIndex;
-      return `<button type="button" class="pill ${viewingDivIndex === idx ? "active" : ""}" onclick="setViewingDivision(${idx})">${d.name}${isMine ? " ⭐" : ""}</button>`;
-    }).join("");
+  if (divTabsEl) {
+    if (hasWorldDivs && !leagueMeta.isEuropean) {
+      const order = [3, 2, 1, 0]; // Série A, B, C, D
+      divTabsEl.innerHTML = order.map(idx => {
+        const d = DIVISIONS_CATALOG[idx];
+        const isMine = idx === state.divisionIndex;
+        return `<button type="button" class="pill ${viewingDivIndex === idx ? "active" : ""}" onclick="setViewingDivision(${idx})">${d.name}${isMine ? " ⭐" : ""}</button>`;
+      }).join("");
+    } else {
+      divTabsEl.innerHTML = "";
+    }
   }
 
   const shownDivMeta = DIVISIONS_CATALOG[viewingDivIndex] || DIVISIONS_CATALOG[3];
-  const isPlayerDiv = viewingDivIndex === state.divisionIndex;
-  const shownClubs = (hasWorldDivs && !isPlayerDiv)
+  const isPlayerDiv = leagueMeta.isEuropean || viewingDivIndex === state.divisionIndex;
+  const shownClubs = (hasWorldDivs && !isPlayerDiv && !leagueMeta.isEuropean)
     ? state.worldDivisions[viewingDivIndex].clubs
     : state.clubs;
 
@@ -3873,7 +4059,11 @@ function renderLeague() {
   const hintEl = document.getElementById("league-zone-hint");
   const badgeEl = document.getElementById("league-season-badge");
 
-  if (state.mode === "career" || !isPlayerDiv) {
+  if (leagueMeta.isEuropean) {
+    titleEl.textContent = `${leagueMeta.flag} Classificação — ${leagueMeta.leagueTitle}`;
+    hintEl.textContent = `🏆 Top 2 ou campeão da ${leagueMeta.cupName}: vaga na ${leagueMeta.intlCupName}`;
+    badgeEl.textContent = `Temporada ${state.season}`;
+  } else if (state.mode === "career" || !isPlayerDiv) {
     titleEl.textContent = `🏆 Classificação — ${shownDivMeta.name} (${shownDivMeta.badge})`;
     const pText = shownDivMeta.promoteSlots > 0 ? `🟢 Top ${shownDivMeta.promoteSlots}: Acesso` : `🌎 Top 2: Vaga na Libertadores`;
     const rText = shownDivMeta.relegateSlots > 0 ? ` • 🔴 Últimos ${shownDivMeta.relegateSlots}: Rebaixamento` : "";
@@ -4711,9 +4901,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const clubName = document.getElementById("club-name").value;
     const seed = document.getElementById("class-seed").value;
     const useClassOpps = document.getElementById("use-class-opponents").checked;
+    const countryLeagueEl = document.getElementById("setup-country-league");
+    const countryLeague = countryLeagueEl ? countryLeagueEl.value : "BR";
 
     let classOpponents = [];
-    if (useClassOpps) {
+    if (useClassOpps && countryLeague === "BR") {
       showToast("Buscando times criados pelos colegas na planilha...");
       classOpponents = await fetchClassOpponentsList(clubName, managerName);
     }
@@ -4725,6 +4917,7 @@ document.addEventListener("DOMContentLoaded", () => {
       clubCrest: { ...builderCrest },
       seed,
       mode: selectedMode,
+      countryLeague,
       classOpponents
     });
     showScreen("game-screen");
@@ -4915,6 +5108,33 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-copy-class-link").addEventListener("click", copyTeacherClassLink);
   document.getElementById("btn-copy-gas-script").addEventListener("click", copyGoogleAppsScriptTemplate);
   document.getElementById("btn-teacher-podium").addEventListener("click", openPodiumModal);
+  const teacherLeagueFilterEl = document.getElementById("teacher-league-filter");
+  if (teacherLeagueFilterEl) {
+    teacherLeagueFilterEl.addEventListener("change", renderTeacherTable);
+  }
+
+  // Filtros do Elenco Completo
+  document.querySelectorAll("#squad-pos-filter .pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      squadPosFilter = btn.dataset.pos || "ALL";
+      document.querySelectorAll("#squad-pos-filter .pill").forEach(b => b.classList.toggle("active", b === btn));
+      renderSquad();
+    });
+  });
+  const sqStatusEl = document.getElementById("squad-status-filter");
+  if (sqStatusEl) {
+    sqStatusEl.addEventListener("change", e => {
+      squadStatusFilter = e.target.value || "ALL";
+      renderSquad();
+    });
+  }
+  const sqSearchEl = document.getElementById("squad-search-input");
+  if (sqSearchEl) {
+    sqSearchEl.addEventListener("input", e => {
+      squadSearchQuery = e.target.value || "";
+      renderSquad();
+    });
+  }
   document.getElementById("btn-close-podium").addEventListener("click", () => {
     document.getElementById("podium-modal").classList.add("hidden");
   });
@@ -4977,6 +5197,7 @@ function buildProgressSnapshot(s = state) {
   const snap = {
     v: 1,
     seed: s.seed,
+    league: s.countryLeague || "BR",
     manager: s.managerName,
     club: s.clubName,
     short: getInitials(s.clubName),
@@ -5911,19 +6132,28 @@ function exportTeacherCsv() {
   showToast("Planilha CSV exportada!");
 }
 
+function getFilteredTeacherRecords() {
+  const filterEl = document.getElementById("teacher-league-filter");
+  const leagueFilter = filterEl ? filterEl.value : "ALL";
+  const all = loadTeacherRecords().sort((a, b) => b.score - a.score);
+  if (leagueFilter === "ALL") return all;
+  return all.filter(r => (r.league || "BR") === leagueFilter);
+}
+
 function renderTeacherTable() {
-  const list = loadTeacherRecords().sort((a, b) => b.score - a.score);
+  const list = getFilteredTeacherRecords();
   document.getElementById("teacher-count").textContent = list.length;
   const tbody = document.querySelector("#teacher-table tbody");
 
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="9" class="muted">Nenhum aluno importado ainda. Cole os códigos <code>CGFC:...</code> enviados pelos alunos acima.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="muted">Nenhum aluno encontrado neste filtro. Puxe do Google Drive ou cole os códigos <code>CGFC:...</code> acima.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = list.map((r, idx) => {
     const badgeCls = r.statusKey === "bankrupt" ? "badge-danger" : r.statusKey === "ok" ? "badge-success" : "badge-warning";
     const progText = r.bankrupt ? "🚨 Falido" : r.finished ? "🏁 Finalizado" : `R${r.round}/${r.totalRounds}`;
+    const lm = PLAYABLE_LEAGUES_CATALOG[r.league || "BR"] || PLAYABLE_LEAGUES_CATALOG.BR;
     return `
       <tr>
         <td><strong>${idx + 1}º</strong></td>
@@ -5931,7 +6161,7 @@ function renderTeacherTable() {
           <div class="club-cell">
             ${renderCrestSVG(r.crest, r.short || "CG", 24)}
             <div>
-              <strong>${r.club}</strong>
+              <strong>${r.club}</strong> <span class="badge badge-neutral" style="font-size:0.68rem;">${lm.shortLabel}</span>
               <div class="muted" style="font-size:0.76rem;">${r.manager}</div>
             </div>
           </div>
@@ -5952,9 +6182,9 @@ function renderTeacherTable() {
 }
 
 function openPodiumModal() {
-  const list = loadTeacherRecords().sort((a, b) => b.score - a.score);
+  const list = getFilteredTeacherRecords();
   if (list.length === 0) {
-    showToast("Puxe os dados do Google Drive ou importe alunos antes de projetar o Pódio!");
+    showToast("Nenhuma equipe encontrada para este filtro de liga! Puxe do Drive ou mude o filtro.");
     return;
   }
 
@@ -5979,7 +6209,7 @@ function openPodiumModal() {
             <div class="podium-medal">${medals[i]}</div>
             ${renderCrestSVG(r.crest, r.short || "CG", i === 1 ? 82 : 64)}
             <strong style="font-size:${i === 1 ? "1.15rem" : "1rem"};">${r.club}</strong>
-            <span class="muted">${r.manager} &bull; ${r.seed}</span>
+            <span class="muted">${r.manager} &bull; ${(PLAYABLE_LEAGUES_CATALOG[r.league || "BR"] || PLAYABLE_LEAGUES_CATALOG.BR).shortLabel} &bull; ${r.seed}</span>
             <div class="podium-score">${r.score} pts</div>
             <span class="badge ${r.statusKey === "bankrupt" ? "badge-danger" : "badge-success"}">${r.pos}º na Liga • ${formatMoney(r.cash)}</span>
           </div>
