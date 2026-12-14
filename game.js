@@ -1035,6 +1035,14 @@ function getMembersGoal() {
   return base + extraSeasons;
 }
 
+function recordTrophy(label) {
+  if (!state) return;
+  if (!Array.isArray(state.trophies)) state.trophies = [];
+  if (!state.trophies.includes(label)) {
+    state.trophies.push(label);
+  }
+}
+
 function getCurrentLeagueMeta(targetState = state) {
   const code = (targetState && targetState.countryLeague) || "BR";
   return PLAYABLE_LEAGUES_CATALOG[code] || PLAYABLE_LEAGUES_CATALOG.BR;
@@ -2081,9 +2089,11 @@ function playCupStage() {
     if (stageIdx < lastStageIdx) {
       state.cup.playerStatus = cupSched[stageIdx + 1].name;
     } else {
-      state.cup.playerStatus = "🏆 Campeão da Copa do Brasil";
+      const lm = getCurrentLeagueMeta();
+      state.cup.playerStatus = `🏆 Campeão da ${lm.cupName}`;
+      recordTrophy(`🏆 ${lm.cupName} (T${state.season})`);
       addWorldNews({
-        title: `🏆 ${state.clubName} Campeão da Copa do Brasil!`,
+        title: `🏆 ${state.clubName} Campeão da ${lm.cupName}!`,
         desc: `Título nacional conquistado com premiação de ${formatMoney(meta.prizeWin)}!`,
         club: getClubById("player"),
         showAvatar: false
@@ -2293,8 +2303,9 @@ function playLibertadoresStage() {
     if (stageIdx === 0) state.libertadores.playerStatus = "Semifinal da Libertadores";
     else if (stageIdx === 1) state.libertadores.playerStatus = "Final da Libertadores";
     else {
-      state.libertadores.playerStatus = "🌎 Campeão da Libertadores";
-      state.trophies.push(`🌎 Libertadores (T${state.season})`);
+      const lm = getCurrentLeagueMeta();
+      state.libertadores.playerStatus = `🌎 Campeão da ${lm.intlCupName}`;
+      recordTrophy(`🌎 ${lm.intlCupName} (T${state.season})`);
     }
   } else {
     state.libertadores.playerStatus = stageIdx === 2 ? "🥈 Vice da Libertadores" : `Eliminado (${meta.name})`;
@@ -2472,7 +2483,7 @@ function playWorldCupStage() {
     if (playerWon && stageIdx === 1) {
       state.worldCup.championId = "player";
       state.worldCup.playerStatus = "🏆 CAMPEÃO MUNDIAL!";
-      state.trophies.push(`🏆 Mundial de Clubes (T${state.season})`);
+      recordTrophy(`🏆 Mundial de Clubes (T${state.season})`);
       state.members += 1200;
       state.morale = 100;
       addNews(`🏆 O MUNDO É SEU! ${state.clubName} derrotou ${opponent.name} e conquistou o MUNDIAL DE CLUBES (+${formatMoney(prizeRevenue)})!`);
@@ -2523,8 +2534,8 @@ function startNextCareerSeason() {
     const pos = getPlayerPosition();
     const wonCup = state.cup && state.cup.championId === "player";
     const qualifyIntl = pos <= 2 || wonCup;
-    if (pos === 1) state.trophies.push(`🏆 ${leagueMeta.leagueTitle} (T${state.season})`);
-    if (wonCup) state.trophies.push(`🏆 ${leagueMeta.cupName} (T${state.season})`);
+    if (pos === 1) recordTrophy(`🏆 ${leagueMeta.leagueTitle} (T${state.season})`);
+    if (wonCup) recordTrophy(`🏆 ${leagueMeta.cupName} (T${state.season})`);
 
     const ranked = sortClubsStandings(state.clubs);
     ranked.forEach((c, idx) => {
@@ -2584,8 +2595,8 @@ function startNextCareerSeason() {
   let newDivIdx = prevDivIdx;
   let seasonSummaryNews = "";
 
-  if (pos === 1) state.trophies.push(`🏆 ${prevDiv.name} (T${state.season})`);
-  if (state.cup && state.cup.championId === "player") state.trophies.push(`🇧🇷 Copa do Brasil (T${state.season})`);
+  if (pos === 1) recordTrophy(`🏆 ${prevDiv.name} (T${state.season})`);
+  if (state.cup && state.cup.championId === "player") recordTrophy(`🏆 Copa do Brasil (T${state.season})`);
 
   if (pos <= prevDiv.promoteSlots && newDivIdx < DIVISIONS_CATALOG.length - 1) {
     newDivIdx++;
@@ -4021,6 +4032,63 @@ function renderInfraAndMarketing() {
   if (stInfraEl) stInfraEl.innerHTML = renderInfraCards(stadiumKeys);
   const infraEl = document.getElementById("infra-list");
   if (infraEl) infraEl.innerHTML = renderInfraCards(ctKeys);
+
+  renderTrophyRoom();
+}
+
+function renderTrophyRoom() {
+  const shelfEl = document.getElementById("trophy-shelf");
+  const checkEl = document.getElementById("trophy-checklist");
+  const badgeEl = document.getElementById("trophy-count-badge");
+  if (!shelfEl || !checkEl) return;
+
+  const trophies = Array.isArray(state.trophies) ? state.trophies : [];
+  if (badgeEl) {
+    badgeEl.textContent = `🏆 ${trophies.length} ${trophies.length === 1 ? "Conquista" : "Conquistas"}`;
+  }
+
+  if (trophies.length === 0) {
+    shelfEl.innerHTML = `
+      <div style="grid-column:1 / -1;text-align:center;padding:18px 10px;">
+        <div style="display:flex;justify-content:center;gap:14px;margin-bottom:8px;">
+          ${renderTrophySVG("Liga", true)}
+          ${renderTrophySVG("Copa", true)}
+          ${renderTrophySVG("Libertadores", true)}
+          ${renderTrophySVG("Mundial", true)}
+        </div>
+        <strong style="display:block;margin-bottom:4px;">Prateleira pronta para a primeira taça!</strong>
+        <small class="muted">Conquiste títulos de Liga, Copa Nacional, Continental ou Mundial de Clubes para iluminar a Sala de Troféus.</small>
+      </div>
+    `;
+  } else {
+    shelfEl.innerHTML = trophies.map(label => {
+      const matchSeason = label.match(/\(T\d+\)/);
+      const seasonTag = matchSeason ? matchSeason[0].replace(/[()]/g, "") : `T${state.season}`;
+      const cleanName = label.replace(/\(T\d+\)/, "").trim();
+      return `
+        <div class="trophy-card">
+          ${renderTrophySVG(label, false)}
+          <strong>${cleanName}</strong>
+          <small>Temporada ${seasonTag.replace("T", "")} • ${state.clubName}</small>
+        </div>
+      `;
+    }).join("");
+  }
+
+  const allLower = trophies.map(x => x.toLowerCase());
+  const lm = getCurrentLeagueMeta();
+  const milestones = [
+    { label: `Título de Liga (${lm.isEuropean ? lm.leagueTitle : "Séries D–A"})`, done: allLower.some(x => x.includes("série") || x.includes("liga") || x.includes("premier") || x.includes("serie a")) },
+    { label: `Copa Nacional (${lm.cupName})`, done: allLower.some(x => x.includes("copa") || x.includes("fa cup") || x.includes("coppa")) },
+    { label: `Continental (${lm.intlCupName})`, done: allLower.some(x => x.includes("libertadores") || x.includes("champions")) },
+    { label: "Mundial de Clubes", done: allLower.some(x => x.includes("mundial")) }
+  ];
+  checkEl.innerHTML = milestones.map(m => `
+    <div class="trophy-goal-pill ${m.done ? "done" : ""}">
+      <span>${m.done ? "✅" : "🔒"}</span>
+      <span>${m.label}</span>
+    </div>
+  `).join("");
 }
 
 function setViewingDivision(divIdx) {
@@ -5787,6 +5855,18 @@ function debugAction(action, arg = null) {
         cand.pot = Math.max(cand.pot, cand.ovr);
         checkPlayerStarPromotions();
       }
+      break;
+    }
+    case "addTestTrophy": {
+      const samples = [
+        `🏆 Série A (T${state.season})`,
+        `🏆 Copa do Brasil (T${state.season})`,
+        `🌎 Copa Libertadores (T${state.season})`,
+        `🏆 Mundial de Clubes (T${state.season})`
+      ];
+      const nextT = samples.find(t => !(state.trophies || []).includes(t)) || `🏆 Troféu Especial #${(state.trophies || []).length + 1} (T${state.season})`;
+      recordTrophy(nextT);
+      showToast(`🛠️ Troféu adicionado à Sala de Troféus: ${nextT}`);
       break;
     }
     case "toggleSquadLimit":

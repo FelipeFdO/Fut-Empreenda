@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=36" />
+  <link rel="stylesheet" href="styles.css?v=37" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -585,6 +585,21 @@
           </div>
         </div>
 
+        <div class="card" id="trophy-room-card" style="margin-bottom:16px;">
+          <div class="card-header">
+            <div>
+              <h2>🏛️ Sala de Troféus do Clube</h2>
+              <small class="muted">Cada taça conquistada (Ligas, Copas, Continental e Mundial) fica eternizada na galeria do seu estádio!</small>
+            </div>
+            <span class="badge badge-warning" id="trophy-count-badge">🏆 0 Conquistas</span>
+          </div>
+          <div id="trophy-shelf" class="trophy-shelf"></div>
+          <div style="margin-top:12px;">
+            <small class="muted" style="display:block;margin-bottom:6px;font-weight:700;">🎯 Galeria de Metas Históricas:</small>
+            <div id="trophy-checklist" class="trophy-checklist"></div>
+          </div>
+        </div>
+
         <div class="grid-2">
           <div class="card">
             <div class="card-header">
@@ -1065,6 +1080,7 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('enableLib')">🌎 Ativar Libertadores</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="debugAction('enableWorldCup')">🏆 Ativar Mundial de Clubes</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('makeStar')">⭐ Promover Estrela</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('addTestTrophy')">🏆 Adicionar Troféu Teste</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('toggleSquadLimit')">🔓 Liberar/Restaurar Limite de Elenco (30)</button>
           </div>
         </div>
@@ -1094,7 +1110,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=36"></script>
-  <script src="game.js?v=36"></script>
+  <script src="game-data.js?v=37"></script>
+  <script src="game.js?v=37"></script>
 </body>
 </html>

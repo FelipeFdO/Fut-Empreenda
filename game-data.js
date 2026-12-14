@@ -1082,6 +1082,55 @@ function renderStadiumSVG(infra = {}, crest = {}, clubName = "Arena") {
   `;
 }
 
+// Renderiza SVG exclusivo de cada taça para a Sala de Troféus
+function renderTrophySVG(title = "", locked = false) {
+  const t = (title || "").toLowerCase();
+  const isWorld = t.includes("mundial");
+  const isIntl = t.includes("libertadores") || t.includes("champions");
+  const isCup = t.includes("copa") || t.includes("fa cup") || t.includes("coppa");
+  const isLowDiv = t.includes("série c") || t.includes("série d") || t.includes("série b");
+
+  const mainCol = locked ? "#475569" : isWorld ? "#facc15" : isIntl ? "#e2e8f0" : isCup ? "#10b981" : isLowDiv ? "#38bdf8" : "#f59e0b";
+  const hiCol = locked ? "#64748b" : isWorld ? "#fef08a" : isIntl ? "#facc15" : isCup ? "#6ee7b7" : isLowDiv ? "#93c5fd" : "#fde047";
+  const baseCol = locked ? "#1e293b" : "#78350f";
+
+  if (isWorld) {
+    return `
+      <svg viewBox="0 0 64 76" width="58" height="68" class="trophy-svg ${locked ? "locked" : ""}" aria-hidden="true">
+        <circle cx="32" cy="24" r="16" fill="${mainCol}" stroke="${hiCol}" stroke-width="2"/>
+        <ellipse cx="32" cy="24" rx="8" ry="16" fill="none" stroke="${hiCol}" stroke-width="1.3"/>
+        <line x1="16" y1="24" x2="48" y2="24" stroke="${hiCol}" stroke-width="1.3"/>
+        <path d="M24 40 L40 40 L36 56 L28 56 Z" fill="${mainCol}"/>
+        <rect x="18" y="56" width="28" height="7" rx="2" fill="${baseCol}"/>
+        <rect x="14" y="63" width="36" height="8" rx="3" fill="#0f172a" stroke="${mainCol}" stroke-width="1.2"/>
+      </svg>
+    `;
+  }
+  if (isIntl) {
+    return `
+      <svg viewBox="0 0 64 76" width="58" height="68" class="trophy-svg ${locked ? "locked" : ""}" aria-hidden="true">
+        <circle cx="32" cy="15" r="9" fill="${mainCol}" stroke="${hiCol}" stroke-width="2"/>
+        <path d="M22 24 C14 26 14 40 24 42" fill="none" stroke="${mainCol}" stroke-width="3"/>
+        <path d="M42 24 C50 26 50 40 40 42" fill="none" stroke="${mainCol}" stroke-width="3"/>
+        <path d="M24 24 L40 24 L37 46 L27 46 Z" fill="${mainCol}" stroke="${hiCol}" stroke-width="1.4"/>
+        <rect x="26" y="46" width="12" height="10" fill="${hiCol}"/>
+        <rect x="16" y="56" width="32" height="14" rx="3" fill="${baseCol}" stroke="${hiCol}" stroke-width="1.2"/>
+      </svg>
+    `;
+  }
+  return `
+    <svg viewBox="0 0 64 76" width="58" height="68" class="trophy-svg ${locked ? "locked" : ""}" aria-hidden="true">
+      <path d="M18 14 C10 16 10 34 22 36" fill="none" stroke="${mainCol}" stroke-width="3.2"/>
+      <path d="M46 14 C54 16 54 34 42 36" fill="none" stroke="${mainCol}" stroke-width="3.2"/>
+      <path d="M18 12 L46 12 L42 36 C40 44 24 44 22 36 Z" fill="${mainCol}" stroke="${hiCol}" stroke-width="1.8"/>
+      <polygon points="32,18 34,24 40,24 35,28 37,34 32,30 27,34 29,28 24,24 30,24" fill="${hiCol}"/>
+      <rect x="28" y="42" width="8" height="13" fill="${mainCol}"/>
+      <rect x="19" y="55" width="26" height="6" rx="2" fill="${hiCol}"/>
+      <rect x="14" y="61" width="36" height="9" rx="3" fill="${baseCol}" stroke="${mainCol}" stroke-width="1.2"/>
+    </svg>
+  `;
+}
+
 // Elenco inicial padronizado (16 jogadores com funções e nacionalidades, média ~67 OVR)
 const INITIAL_SQUAD_TEMPLATE = [
   { name: "Rafael Mendes", nat: "BR", pos: "GOL", role: "GOL", age: 27, ovr: 69, pot: 71, salary: 17000, value: 260000, starter: true },

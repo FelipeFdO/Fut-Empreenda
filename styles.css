@@ -2420,3 +2420,61 @@ body[data-theme="prancheta"] .btn-primary {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Sala de Troféus */
+.trophy-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: radial-gradient(circle at top, rgba(250, 204, 21, 0.14), rgba(15, 23, 42, 0.55) 70%);
+  border: 1px solid rgba(250, 204, 21, 0.25);
+}
+.trophy-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+.trophy-card strong {
+  font-size: 0.84rem;
+  line-height: 1.25;
+}
+.trophy-card small {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.trophy-svg {
+  filter: drop-shadow(0 4px 10px rgba(250, 204, 21, 0.35));
+}
+.trophy-svg.locked {
+  opacity: 0.42;
+  filter: grayscale(1);
+}
+.trophy-checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+.trophy-goal-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.trophy-goal-pill.done {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.1);
+}
