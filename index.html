@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=34" />
+  <link rel="stylesheet" href="styles.css?v=35" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -114,7 +114,7 @@
 
           <div class="form-group">
             <label for="setup-country-league">🌍 País / Liga do Clube</label>
-            <select id="setup-country-league" class="theme-select" style="width:100%;padding:10px 12px;font-size:0.9rem;">
+            <select id="setup-country-league" class="select-input" style="width:100%;padding:10px 12px;font-size:0.9rem;">
               <option value="BR">🇧🇷 Brasil (Brasileirão • Séries D → A ou Desafio • Copa do Brasil)</option>
               <option value="ES">🇪🇸 Espanha (La Liga • Copa del Rey • Champions League)</option>
               <option value="EN">🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglaterra (Premier League • FA Cup • Champions League)</option>
@@ -400,7 +400,7 @@
               <button type="button" class="pill" data-pos="MEI">MEI</button>
               <button type="button" class="pill" data-pos="ATA">ATA</button>
             </div>
-            <select id="squad-status-filter" class="theme-select" style="font-size:0.82rem;padding:6px 10px;" aria-label="Filtrar elenco por status">
+            <select id="squad-status-filter" class="select-input" style="font-size:0.82rem;padding:6px 10px;" aria-label="Filtrar elenco por status">
               <option value="ALL">Todos os status</option>
               <option value="STARTERS">✅ Titulares</option>
               <option value="BENCH">🪑 Reservas</option>
@@ -928,7 +928,7 @@
         <div class="card-header" style="margin-bottom:8px;">
           <h3>📊 Ranking &amp; Saúde Financeira da Turma (<span id="teacher-count">0</span> equipes)</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <select id="teacher-league-filter" class="theme-select" style="font-size:0.82rem;padding:6px 10px;" aria-label="Filtrar ranking por liga">
+            <select id="teacher-league-filter" class="select-input" style="font-size:0.82rem;padding:6px 10px;" aria-label="Filtrar ranking por liga">
               <option value="ALL">🌍 Todas as Ligas</option>
               <option value="BR">🇧🇷 Brasil</option>
               <option value="ES">🇪🇸 Espanha (La Liga)</option>
@@ -1094,7 +1094,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=34"></script>
-  <script src="game.js?v=34"></script>
+  <script src="game-data.js?v=35"></script>
+  <script src="game.js?v=35"></script>
 </body>
 </html>

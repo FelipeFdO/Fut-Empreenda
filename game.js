@@ -3947,7 +3947,7 @@ function renderInfraAndMarketing() {
       <div class="line-item"><span>🎟️ Bilheteria + 🥂 VIP + 🍔 Alimentação (casa)</span><strong class="pos-val">${formatMoney(sim.revenue)}</strong></div>
       <div class="line-item"><span>👕 Loja Oficial (${starsCount} ⭐ no elenco)</span><strong class="pos-val">${formatMoney(shopRev)}/rod.</strong></div>
       <div class="line-item"><span>💡 Gramado LED (Público / Lesões em casa)</span><strong>+${Math.round((lightsLvl.attendanceBoost || 0) * 100)}% / -${Math.round((lightsLvl.injuryReduction || 0) * 100)}%</strong></div>
-      <div class="line-item"><span>💸 Manutenção Total (Estádio + CT)</span><strong class="neg-val">${formatMoney(getInfraUpkeep())}/rod.</strong></div>
+      <div class="line-item"><span>💸 Manutenção Total (Estádio + CT)</span><strong class="neg-val">${formatMoney(getInfraUpkeepTotal())}/rod.</strong></div>
     `;
   }
 
