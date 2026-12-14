@@ -724,18 +724,26 @@ function syncLineupSlots(targetState = state) {
   });
 }
 
-function autoSelectLineup(targetState = state) {
+function autoSelectLineup(targetState = state, restTired = false) {
   const form = FORMATIONS_CATALOG[targetState.formation] || FORMATIONS_CATALOG["4-4-2"];
   const req = form.counts;
   targetState.squad.forEach(p => { p.starter = false; });
   const score = p => p.ovr * 0.75 + p.energy * 0.25;
+  const comparePlayers = (a, b) => {
+    if (restTired) {
+      const aRested = (a.energy || 0) >= 65 ? 1 : 0;
+      const bRested = (b.energy || 0) >= 65 ? 1 : 0;
+      if (aRested !== bRested) return bRested - aRested;
+    }
+    return score(b) - score(a);
+  };
 
   targetState.lineupSlots = { GOL: [], DEF: [], MEI: [], ATA: [] };
 
   const pickBest = (pos, count) => {
     const candidates = targetState.squad
       .filter(p => !p.starter && !(p.injuredRounds > 0) && p.pos === pos)
-      .sort((a, b) => score(b) - score(a))
+      .sort(comparePlayers)
       .slice(0, count);
     candidates.forEach(p => { p.starter = true; });
 
@@ -775,7 +783,7 @@ function autoSelectLineup(targetState = state) {
   if (remaining > 0) {
     const rest = targetState.squad
       .filter(p => !p.starter && !(p.injuredRounds > 0) && p.pos !== "GOL")
-      .sort((a, b) => score(b) - score(a));
+      .sort(comparePlayers);
     for (let i = 0; i < Math.min(remaining, rest.length); i++) {
       rest[i].starter = true;
     }
@@ -918,8 +926,8 @@ function simulateAiAutonomousRound() {
 function applyCoachAutonomyBeforeMatch(opponent) {
   if (!state.coachAutonomy) return;
   const coach = getCurrentCoach();
-  // 1. Auto-escala rodando titulares cansados
-  autoSelectLineup();
+  // 1. Auto-escala poupando obrigatoriamente titulares cansados (<65% energia) se houver reserva descansado
+  autoSelectLineup(state, true);
   // 2. Ajusta postura tática baseado no estilo do adversário
   if (opponent) {
     if (opponent.style === "defensive") state.tactic = "offensive";
@@ -936,7 +944,7 @@ function applyCoachAutonomyBeforeMatch(opponent) {
       state.transferNetRound -= price;
       state.market = state.market.filter(x => x.id !== target.id);
       state.squad.push({ ...target, starter: false });
-      autoSelectLineup();
+      autoSelectLineup(state, true);
       addNews(`🤖 ${coach.name.split(" (")[0]} (Autonomia) contratou ${target.name} (OVR ${target.ovr}) por ${formatMoney(price)}!`);
     }
   }
@@ -1865,6 +1873,7 @@ function playCupStage() {
   const matches = state.cup.rounds[stageIdx];
   const isHome = playerMatch.home === "player";
   const opponent = getClubById(isHome ? playerMatch.away : playerMatch.home);
+  applyCoachAutonomyBeforeMatch(opponent);
 
   const playerOvr = getTeamEffectiveOvr();
   const form = FORMATIONS_CATALOG[state.formation] || FORMATIONS_CATALOG["4-4-2"];
@@ -2076,6 +2085,7 @@ function playLibertadoresStage() {
   const matches = state.libertadores.rounds[stageIdx];
   const isHome = playerMatch.home === "player";
   const opponent = getClubById(isHome ? playerMatch.away : playerMatch.home);
+  applyCoachAutonomyBeforeMatch(opponent);
 
   const playerOvr = getTeamEffectiveOvr();
   const form = FORMATIONS_CATALOG[state.formation] || FORMATIONS_CATALOG["4-4-2"];
@@ -2538,7 +2548,11 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
   }
   timeline.push({ min: 76, goal: false, text: "🔥 Reta final de jogo! A torcida empurra das arquibancadas." });
   timeline.sort((a, b) => a.min - b.min);
-  saveState(); // persiste gols contabilizados na partida
+  // Se a autonomia do técnico estiver ligada, já roda titulares cansados (<65%) para a próxima partida
+  if (state.coachAutonomy) {
+    autoSelectLineup(state, true);
+  }
+  saveState(); // persiste gols contabilizados e eventual rodízio pós-jogo
   if (penalties) {
     const penWinner = penalties.home > penalties.away ? homeClub.name : awayClub.name;
     timeline.push({
@@ -4698,9 +4712,12 @@ document.addEventListener("DOMContentLoaded", () => {
   if (autoToggleEl) {
     autoToggleEl.addEventListener("change", e => {
       state.coachAutonomy = e.target.checked;
+      if (state.coachAutonomy) {
+        autoSelectLineup(state, true);
+      }
       saveState();
       showToast(state.coachAutonomy
-        ? "🤖 Autonomia do Técnico ATIVADA! Ele cuidará da escalação e tática."
+        ? "🤖 Autonomia do Técnico ATIVADA! Ele já poupou quem está cansado (<65%) e cuidará da escalação."
         : "✋ Autonomia DESATIVADA! Você retomou o controle total.");
       renderAll();
     });
