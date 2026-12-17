@@ -2556,3 +2556,34 @@ body[data-theme="prancheta"] .btn-primary {
 .pitch-player.from-club .pitch-badge {
   box-shadow: 0 0 0 3px #facc15, 0 4px 12px rgba(250, 204, 21, 0.55);
 }
+
+
+/* Menu Principal Limpo + 4 Modos + Seletor de Competição */
+.landing-shell {
+  display: contents;
+}
+.landing-primary-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mode-picker-4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .mode-picker-4 {
+    grid-template-columns: 1fr;
+  }
+}
+.comp-switcher-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}

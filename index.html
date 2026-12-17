@@ -7,42 +7,91 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=40" />
+  <link rel="stylesheet" href="styles.css?v=41" />
 </head>
 <body data-theme="original">
-  <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
+  <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
   <section id="setup-screen" class="screen active">
     <div class="setup-container">
-      <div class="setup-hero">
-        <div class="brand-badge">SIMULADOR DE EMPREENDEDORISMO &amp; GESTÃO</div>
-        <h1>Clube Gestor FC</h1>
-        <p class="subtitle">
-          Assuma a presidência de um clube na Série A Regional. Equilibre <strong>finanças</strong>,
-          <strong>elenco</strong>, <strong>marketing</strong> e <strong>resultados em campo</strong> ao longo de
-          14 rodadas para conquistar o título e o maior <strong>Score Empreendedor</strong> da turma.
-        </p>
+      <!-- PASSO 0: MENU PRINCIPAL LIMPO -->
+      <div id="setup-landing" class="landing-shell">
+        <div class="setup-hero">
+          <div class="brand-badge">CLUBE GESTOR FC 2.0 • EMPREENDEDORISMO &amp; GESTÃO</div>
+          <h1>Clube Gestor FC</h1>
+          <p class="subtitle">
+            Comande cada decisão de um clube de futebol profissional: equilibre <strong>caixa, folha salarial, estádio, CT, torcida e resultados em campo</strong> — do desafio rápido em sala de aula até o <strong>Brasileirão Completo 2026 (Séries D → A)</strong> e a <strong>Copa do Mundo</strong>!
+          </p>
 
-        <div class="pillars-preview">
-          <div class="pillar-chip">💰 DRE &amp; Fluxo de Caixa</div>
-          <div class="pillar-chip">⚽ Tática &amp; Campeonato</div>
-          <div class="pillar-chip">📈 Mercado &amp; Base</div>
-          <div class="pillar-chip">🏟️ Estádio &amp; Sócio-Torcedor</div>
+          <div class="pillars-preview">
+            <div class="pillar-chip">💰 Finanças &amp; DRE Real</div>
+            <div class="pillar-chip">🇧🇷 Brasileirão 2026 (80 Clubes)</div>
+            <div class="pillar-chip">🏟️ Estádio &amp; Sala de Troféus</div>
+            <div class="pillar-chip">🌍 Copa do Mundo &amp; Lendas</div>
+          </div>
+        </div>
+
+        <div class="setup-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+            <h2 style="margin-bottom:0;">Menu Principal</h2>
+            <select id="theme-select-setup" class="select-input theme-select" title="Escolher tema visual">
+              <option value="original">🎨 Tema: Original</option>
+              <option value="almanaque">📰 Tema: Almanaque</option>
+              <option value="broadcast">📺 Tema: Transmissão TV</option>
+              <option value="brasfoot">🕹️ Tema: Clássico Brasfoot</option>
+              <option value="prancheta">📋 Tema: Prancheta</option>
+            </select>
+          </div>
+
+          <div class="landing-primary-actions">
+            <button type="button" id="btn-continue-saved" class="btn btn-primary btn-lg hidden">▶ Continuar Jogo Salvo</button>
+            <button type="button" id="btn-start-wizard" class="btn btn-primary btn-lg">✨ Iniciar Novo Jogo ⚽</button>
+          </div>
+
+          <div class="divider" style="margin:16px 0;"></div>
+
+          <div class="setup-secondary-row">
+            <button type="button" id="btn-import-save-setup" class="btn btn-secondary btn-sm">📂 Carregar Save (.json)</button>
+            <button type="button" id="btn-import-code-setup" class="btn btn-secondary btn-sm">🔑 Save via Código</button>
+            <button type="button" id="btn-open-qr" class="btn btn-secondary btn-sm">📱 QR Code</button>
+            <button type="button" id="btn-open-teacher" class="btn btn-secondary btn-sm">👨‍🏫 Painel do Professor</button>
+          </div>
+          <input type="file" id="input-import-save" accept=".json" class="hidden" />
         </div>
       </div>
 
-      <div class="setup-card">
+      <!-- PASSO 1: ASSISTENTE DE NOVO JOGO (4 MODOS + ESCUDO) -->
+      <div id="setup-wizard" class="setup-card hidden" style="grid-column:1 / -1;max-width:860px;margin:0 auto;width:100%;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
-          <h2 style="margin-bottom:0;">Configurar Equipe do Desafio</h2>
-          <select id="theme-select-setup" class="select-input theme-select" title="Escolher tema visual">
-            <option value="original">🎨 Tema: Original</option>
-            <option value="almanaque">📰 Tema: Almanaque</option>
-            <option value="broadcast">📺 Tema: Transmissão TV</option>
-            <option value="brasfoot">🕹️ Tema: Clássico Brasfoot</option>
-            <option value="prancheta">📋 Tema: Prancheta</option>
-          </select>
+          <div>
+            <h2 style="margin-bottom:2px;">✨ Novo Jogo — Escolha o Modo &amp; Monte seu Clube</h2>
+            <small class="muted">Escolha entre 4 modos de jogo e personalize seu escudo e nome.</small>
+          </div>
+          <button type="button" id="btn-back-landing" class="btn btn-ghost btn-sm">← Voltar ao Menu</button>
         </div>
-        <button type="button" id="btn-continue-saved" class="btn btn-primary btn-lg hidden" style="margin-bottom:14px;">▶ Continuar Jogo Salvo</button>
+
         <form id="setup-form">
+          <div class="form-group">
+            <label>Modo de Jogo (4 opções)</label>
+            <div class="mode-picker mode-picker-4" id="game-mode-picker">
+              <button type="button" class="choice-card active" data-mode="challenge">
+                <strong>🏆 Desafio em Turma</strong>
+                <span>14 rodadas rápidas no mesmo cenário para competir pelo Score da aula.</span>
+              </button>
+              <button type="button" class="choice-card" data-mode="career">
+                <strong>🚀 Carreira Rápida (D → A)</strong>
+                <span>8 times por série (14 rodadas). Suba da Série D à A e jogue a Libertadores!</span>
+              </button>
+              <button type="button" class="choice-card" data-mode="br2026">
+                <strong>🇧🇷 Brasileirão Completo 2026</strong>
+                <span>80 clubes reais (20 por série), <strong>38 rodadas</strong> completas, Copa do Brasil e elenco até 50 atletas!</span>
+              </button>
+              <button type="button" class="choice-card" data-mode="worldcup_only">
+                <strong>🌍 Copa do Mundo (Avulsa)</strong>
+                <span>Entre direto no mata-mata das 16 Seleções com campinho 2D, tática e banco!</span>
+              </button>
+            </div>
+          </div>
+
           <div class="form-row">
             <div class="form-group">
               <label for="manager-name">Nome do Aluno ou Dupla</label>
@@ -98,21 +147,18 @@
             </div>
           </div>
 
-          <div class="form-group">
-            <label>Modo de Jogo</label>
-            <div class="mode-picker" id="game-mode-picker">
-              <button type="button" class="choice-card active" data-mode="challenge">
-                <strong>🏆 Modo Desafio em Turma</strong>
-                <span>1 temporada (14 rodadas) padronizada para competir pelo maior Score da aula.</span>
-              </button>
-              <button type="button" class="choice-card" data-mode="career">
-                <strong>🚀 Modo Carreira (Série D → A)</strong>
-                <span>Comece na Série D, conquiste acessos até a Série A e dispute a 🌎 Libertadores!</span>
-              </button>
-            </div>
+          <div class="form-group hidden" id="setup-br2026-div-group">
+            <label for="setup-br2026-div">🇧🇷 Divisão Inicial no Brasileirão Completo 2026</label>
+            <select id="setup-br2026-div" class="select-input" style="width:100%;padding:10px 12px;font-size:0.9rem;">
+              <option value="0" selected>Série D (2026) — Começar do zero e subir até a Elite! (38 rodadas)</option>
+              <option value="1">Série C (2026) — 3ª Divisão Nacional (20 clubes, 38 rodadas)</option>
+              <option value="2">Série B (2026) — Acesso à Elite (20 clubes, 38 rodadas)</option>
+              <option value="3">Série A (2026) — Elite do Futebol Brasileiro (20 clubes, 38 rodadas)</option>
+            </select>
+            <small class="hint">Top 4 sobem de divisão e os 4 últimos caem — igual ao Brasileirão real!</small>
           </div>
 
-          <div class="form-group">
+          <div class="form-group" id="setup-country-league-group">
             <label for="setup-country-league">🌍 País / Liga do Clube</label>
             <select id="setup-country-league" class="select-input" style="width:100%;padding:10px 12px;font-size:0.9rem;">
               <option value="BR">🇧🇷 Brasil (Brasileirão • Séries D → A ou Desafio • Copa do Brasil)</option>
@@ -137,23 +183,8 @@
             </div>
           </div>
 
-          <div class="challenge-info-box">
-            <strong>Regras do Modo Desafio:</strong>
-            <ul>
-              <li>Caixa inicial padronizado: <strong>R$ 1.200.000</strong> | 14 rodadas (turno e returno contra 7 rivais).</li>
-              <li>Avaliação final (0–1000 pts): <strong>Esportivo (30%)</strong>, <strong>Saúde Financeira (30%)</strong>, <strong>Patrimônio (20%)</strong> e <strong>Torcida &amp; Marca (20%)</strong>.</li>
-            </ul>
-          </div>
-
           <div class="setup-actions">
             <button type="submit" class="btn btn-primary btn-lg">Iniciar Temporada ⚽</button>
-            <div class="setup-secondary-row">
-              <button type="button" id="btn-import-save-setup" class="btn btn-ghost btn-sm">📂 Save (.json)</button>
-              <button type="button" id="btn-import-code-setup" class="btn btn-ghost btn-sm">🔑 Save via Código</button>
-              <button type="button" id="btn-open-qr" class="btn btn-ghost btn-sm">📱 QR Code</button>
-              <button type="button" id="btn-open-teacher" class="btn btn-ghost btn-sm">👨‍🏫 Professor</button>
-            </div>
-            <input type="file" id="input-import-save" accept=".json" class="hidden" />
           </div>
         </form>
       </div>
@@ -711,7 +742,14 @@
 
       <!-- ABA 6: TABELA & JOGOS -->
       <div class="tab-pane" id="tab-league">
-        <div class="grid-2-1">
+        <div class="comp-switcher-bar" id="league-comp-tabs">
+          <button type="button" class="pill active" data-comp="league" onclick="setLeagueCompView('league')">🏆 Liga &amp; Calendário</button>
+          <button type="button" class="pill" data-comp="cup" onclick="setLeagueCompView('cup')">🇧🇷 Copa Nacional</button>
+          <button type="button" class="pill hidden" id="btn-comp-lib" data-comp="lib" onclick="setLeagueCompView('lib')">🌎 Continental</button>
+          <button type="button" class="pill hidden" id="btn-comp-cwc" data-comp="cwc" onclick="setLeagueCompView('cwc')">🏆 Mundial de Clubes</button>
+        </div>
+
+        <div class="grid-2-1" id="league-panel-league">
           <div class="card">
             <div class="card-header">
               <div>
@@ -752,7 +790,7 @@
           </div>
         </div>
 
-        <div class="card mt-16">
+        <div class="card mt-16" id="cup-card">
           <div class="card-header">
             <div>
               <h2>🇧🇷 Copa do Brasil — Mata-Mata</h2>
@@ -1166,7 +1204,7 @@
             <button type="button" class="btn btn-primary btn-sm" onclick="debugAction('enableFifaWorldCup')">🌍 Ativar Copa do Mundo (Seleções)</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('makeStar')">⭐ Promover Estrela</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('addTestTrophy')">🏆 Adicionar Troféu Teste</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('toggleSquadLimit')">🔓 Liberar/Restaurar Limite de Elenco (30)</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('toggleSquadLimit')">🔓 Liberar/Restaurar Limite de Elenco (50)</button>
           </div>
         </div>
       </div>
@@ -1195,7 +1233,8 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=40"></script>
-  <script src="game.js?v=40"></script>
+  <script src="game-data.js?v=41"></script>
+  <script src="data-br2026.js?v=41"></script>
+  <script src="game.js?v=41"></script>
 </body>
 </html>

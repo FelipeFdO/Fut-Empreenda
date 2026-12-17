@@ -24,6 +24,7 @@ let marketFilter = "ALL";
 let squadPosFilter = "ALL";
 let squadStatusFilter = "ALL";
 let squadSearchQuery = "";
+let leagueCompView = "league";
 let statsScope = "league";
 let viewingDivIndex = null;
 let draggedPlayerId = null;
@@ -130,8 +131,32 @@ function generateSchedule(clubIds) {
   return [...firstHalf, ...secondHalf];
 }
 
+function getTotalRounds(s = state) {
+  if (!s) return GAME_CONFIG.TOTAL_ROUNDS;
+  if (s.totalRounds) return s.totalRounds;
+  if (Array.isArray(s.schedule) && s.schedule.length > 0) return s.schedule.length;
+  return GAME_CONFIG.TOTAL_ROUNDS;
+}
+
+function getTransferWindowRounds(s = state) {
+  return getTotalRounds(s) >= 30 ? [1, 2, 3, 4, 19, 20, 21, 22] : GAME_CONFIG.TRANSFER_WINDOW_ROUNDS;
+}
+
+function getDivisionsCatalog(s = state) {
+  return (s && s.isFullBr2026 && typeof BR2026_DIVISIONS !== "undefined") ? BR2026_DIVISIONS : DIVISIONS_CATALOG;
+}
+
 function getCupSchedule() {
   if (state && state.cup && Array.isArray(state.cup.rounds) && state.cup.rounds.length === 5) {
+    if (state.isFullBr2026) {
+      return [
+        { stageIndex: 0, afterRound: 6, name: "1ª Fase (32 avos)", prizeWin: 140000, prizeParticipation: 40000 },
+        { stageIndex: 1, afterRound: 12, name: "Oitavas de Final", prizeWin: 240000, prizeParticipation: 60000 },
+        { stageIndex: 2, afterRound: 18, name: "Quartas de Final", prizeWin: 380000, prizeParticipation: 85000 },
+        { stageIndex: 3, afterRound: 24, name: "Semifinal", prizeWin: 550000, prizeParticipation: 120000 },
+        { stageIndex: 4, afterRound: 32, name: "Grande Final", prizeWin: 950000, prizeParticipation: 200000 }
+      ];
+    }
     return GAME_CONFIG.CUP_SCHEDULE_32;
   }
   return GAME_CONFIG.CUP_SCHEDULE;
@@ -305,8 +330,42 @@ function buildWorldDivisions(playerClub, playerDivIdx, mode, seedNorm, seasonNum
   });
 }
 
+function buildFullBr2026Divisions(playerClub, playerDivIdx, seedNorm, seasonNum = 1) {
+  return BR2026_DIVISIONS.map((div, dIdx) => {
+    const crestRng = createRng(hashSeed(`${seedNorm}_BR26_S${seasonNum}_D${dIdx}`));
+    const rawList = BR2026_CLUBS_BY_DIV[dIdx] || [];
+    const aiRaw = dIdx === playerDivIdx ? rawList.slice(0, 19) : rawList.slice(0, 20);
+    const aiClubs = aiRaw.map(c => {
+      const clubObj = {
+        ...c,
+        crest: generateRandomCrest(crestRng, c.color),
+        isPlayer: false,
+        pts: 0, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0
+      };
+      clubObj.roster = buildRivalRoster(clubObj, crestRng);
+      return clubObj;
+    });
+    const clubs = dIdx === playerDivIdx ? [playerClub, ...aiClubs] : aiClubs;
+    return { id: div.id, name: div.name, clubs, schedule: generateSchedule(clubs.map(c => c.id)) };
+  });
+}
+
 function getAllWorldClubIds(targetState = state) {
   if (targetState && Array.isArray(targetState.worldDivisions) && targetState.worldDivisions.length === 4) {
+    if (targetState.isFullBr2026) {
+      // Seleciona o clube do jogador + 31 clubes das 4 séries para a Copa do Brasil (32 times)
+      const picked = ["player"];
+      [3, 2, 1, 0].forEach(dIdx => {
+        const div = targetState.worldDivisions[dIdx];
+        if (!div) return;
+        div.clubs.forEach(c => {
+          if (c.id !== "player" && picked.length < 32 && (dIdx === 3 || picked.length < 32)) {
+            picked.push(c.id);
+          }
+        });
+      });
+      return picked.slice(0, 32);
+    }
     const ids = [];
     targetState.worldDivisions.forEach(d => d.clubs.forEach(c => ids.push(c.id)));
     return ids;
@@ -315,14 +374,22 @@ function getAllWorldClubIds(targetState = state) {
 }
 
 // ===================== CRIAÇÃO DO ESTADO INICIAL =====================
-function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode = "challenge", countryLeague = "BR", classOpponents = [] }) {
+function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode = "challenge", countryLeague = "BR", br2026StartDiv = 0, classOpponents = [] }) {
   const seedNorm = seed.trim().toUpperCase() || "TURMA-2026";
   const rngInit = hashSeed(seedNorm);
-  const leagueMeta = PLAYABLE_LEAGUES_CATALOG[countryLeague] || PLAYABLE_LEAGUES_CATALOG.BR;
+  const isFullBr2026 = mode === "br2026";
+  const isWorldCupOnly = mode === "worldcup_only";
+  const leagueMeta = (isFullBr2026 || isWorldCupOnly)
+    ? PLAYABLE_LEAGUES_CATALOG.BR
+    : (PLAYABLE_LEAGUES_CATALOG[countryLeague] || PLAYABLE_LEAGUES_CATALOG.BR);
   const isEuropean = Boolean(leagueMeta.isEuropean);
-  const isCareer = !isEuropean && mode === "career";
-  const divIndex = isEuropean ? 3 : (isCareer ? 0 : 3);
-  const divInfo = isCareer ? DIVISIONS_CATALOG[0] : null;
+  const isCareer = isFullBr2026 || (!isEuropean && mode === "career");
+  const divIndex = isFullBr2026
+    ? clamp(Number(br2026StartDiv) || 0, 0, 3)
+    : isEuropean ? 3 : (isCareer ? 0 : 3);
+  const divInfo = isFullBr2026
+    ? BR2026_DIVISIONS[divIndex]
+    : (isCareer ? DIVISIONS_CATALOG[0] : null);
 
   const finalCrest = clubCrest || {
     shape: "classic",
@@ -348,7 +415,23 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
   let schedule = [];
   let cupIds = [];
 
-  if (isEuropean) {
+  if (isFullBr2026) {
+    worldDivisions = buildFullBr2026Divisions(playerClub, divIndex, seedNorm, 1);
+    clubs = worldDivisions[divIndex].clubs;
+    schedule = worldDivisions[divIndex].schedule;
+    // 32 clubes na Copa do Brasil: jogador + 14 da A + 8 da B + 5 da C + 4 da D
+    const quotas = { 3: 14, 2: 8, 1: 5, 0: 4 };
+    cupIds = ["player"];
+    [3, 2, 1, 0].forEach(dIdx => {
+      let added = 0;
+      worldDivisions[dIdx].clubs.forEach(c => {
+        if (c.id !== "player" && added < quotas[dIdx] && cupIds.length < 32) {
+          cupIds.push(c.id);
+          added++;
+        }
+      });
+    });
+  } else if (isEuropean) {
     const euroRng = createRng(hashSeed(seedNorm + "_EURO_" + leagueMeta.id));
     const euroRivals = leagueMeta.rivals.map(c => {
       const clubObj = {
@@ -371,7 +454,7 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
   }
 
   const ovrShift = isEuropean ? (leagueMeta.squadOvrBoost || 7) : (isCareer ? divInfo.ovrOffset : 0);
-  const salScale = isEuropean ? 1.35 : (isCareer ? 0.68 : 1.0);
+  const salScale = isEuropean ? 1.35 : (isFullBr2026 ? (0.65 + divIndex * 0.16) : (isCareer ? 0.68 : 1.0));
 
   const baseTemplate = (isCareer || isEuropean)
     ? [...INITIAL_SQUAD_TEMPLATE, ...CAREER_EXTRA_SQUAD_TEMPLATE]
@@ -393,10 +476,14 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
 
   const startCash = isEuropean ? leagueMeta.initialCash : (isCareer ? divInfo.initialCash : GAME_CONFIG.INITIAL_CASH);
   const startMembers = isEuropean ? leagueMeta.initialMembers : (isCareer ? divInfo.initialMembers : GAME_CONFIG.INITIAL_MEMBERS);
+  const totalRounds = schedule.length || GAME_CONFIG.TOTAL_ROUNDS;
 
   const newState = {
     version: 1,
-    mode: isEuropean ? "career" : mode,
+    mode: (isEuropean || isFullBr2026) ? "career" : (isWorldCupOnly ? "challenge" : mode),
+    isFullBr2026,
+    isWorldCupOnly,
+    totalRounds,
     countryLeague: leagueMeta.id,
     season: 1,
     divisionIndex: divIndex,
@@ -460,12 +547,16 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     market: [],
     dreHistory: [],
     news: [
-      isEuropean
-        ? `${leagueMeta.flag} Bem-vindo à ${leagueMeta.leagueTitle}! Dispute o título nacional, a ${leagueMeta.cupName} e a ${leagueMeta.intlCupName}!`
-        : isCareer
-          ? `🚀 Modo Carreira iniciado na Série D! Suba no Top 2 até chegar à Série A e à 🌎 Libertadores!`
-          : `Bem-vindo, ${managerName.trim()}! Você assumiu o ${clubName.trim()} no Modo Desafio (${seedNorm}).`,
-      classOpponents.length > 0 && !isEuropean
+      isWorldCupOnly
+        ? `🌍 Modo Copa do Mundo iniciado! Escolha sua Seleção na aba 🌍 Copa do Mundo e conquiste o título!`
+        : isFullBr2026
+          ? `🇧🇷 Brasileirão Completo 2026 iniciado na ${divInfo.name}! 20 clubes, 38 rodadas completas, Copa do Brasil e elenco até 50 atletas!`
+          : isEuropean
+            ? `${leagueMeta.flag} Bem-vindo à ${leagueMeta.leagueTitle}! Dispute o título nacional, a ${leagueMeta.cupName} e a ${leagueMeta.intlCupName}!`
+            : isCareer
+              ? `🚀 Modo Carreira iniciado na Série D! Suba no Top 2 até chegar à Série A e à 🌎 Libertadores!`
+              : `Bem-vindo, ${managerName.trim()}! Você assumiu o ${clubName.trim()} no Modo Desafio (${seedNorm}).`,
+      classOpponents.length > 0 && !isEuropean && !isFullBr2026
         ? `🤝 ${Math.min(7, classOpponents.length)} time(s) criado(s) pelos colegas da turma entraram como adversários na Liga!`
         : "Dica: feche um patrocínio na aba Finanças, ajuste o ingresso e explore o seu Estádio!"
     ],
@@ -474,6 +565,9 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
 
   state = newState;
   refreshMarket();
+  if (isWorldCupOnly) {
+    createFifaWorldCup("nat_BR");
+  }
   saveState();
   return state;
 }
@@ -866,9 +960,9 @@ function getPlayerPosition() {
 }
 
 function getNextPlayerMatch() {
-  if (state.round > GAME_CONFIG.TOTAL_ROUNDS) return null;
+  if (state.round > getTotalRounds()) return null;
   const roundMatches = state.schedule[state.round - 1];
-  return roundMatches.find(m => m.home === "player" || m.away === "player");
+  return roundMatches ? roundMatches.find(m => m.home === "player" || m.away === "player") : null;
 }
 
 function getClubById(id) {
@@ -895,7 +989,7 @@ function addWorldNews({ title, desc, club = null, showAvatar = true }) {
   if (!state) return;
   if (!Array.isArray(state.worldNews)) state.worldNews = [];
   const item = {
-    round: Math.min(state.round || 1, GAME_CONFIG.TOTAL_ROUNDS),
+    round: Math.min(state.round || 1, getTotalRounds()),
     title,
     desc,
     clubName: club ? club.name : state.clubName,
@@ -948,7 +1042,7 @@ function checkPlayerStarPromotions() {
 
 function simulateAiAutonomousRound() {
   if (!Array.isArray(state.worldDivisions)) return;
-  const isWin = GAME_CONFIG.TRANSFER_WINDOW_ROUNDS.includes(state.round);
+  const isWin = getTransferWindowRounds().includes(state.round);
   if (!isWin) return;
 
   // 2 clubes rivais autônomos fazem contratações reais na janela e aparecem no Boletim!
@@ -1070,7 +1164,8 @@ function getCurrentDivision() {
   const lm = getCurrentLeagueMeta();
   if (lm.isEuropean) return null;
   if (state.mode !== "career") return null;
-  return DIVISIONS_CATALOG[clamp(state.divisionIndex || 0, 0, DIVISIONS_CATALOG.length - 1)];
+  const cat = getDivisionsCatalog();
+  return cat[clamp(state.divisionIndex || 0, 0, cat.length - 1)];
 }
 
 // Curva de demanda realista para bilheteria (cresce junto com a base de sócios, divisão e Gramado LED!)
@@ -1331,12 +1426,12 @@ function getEffectiveMarketPrice(player) {
 
 function isTransferWindowOpen() {
   if (!state || state.finished) return false;
-  return GAME_CONFIG.TRANSFER_WINDOW_ROUNDS.includes(state.round);
+  return getTransferWindowRounds().includes(state.round);
 }
 
 function getNextTransferWindowRound() {
   if (!state) return null;
-  return GAME_CONFIG.TRANSFER_WINDOW_ROUNDS.find(r => r > state.round) || null;
+  return getTransferWindowRounds().find(r => r > state.round) || null;
 }
 
 function buyPlayer(marketId) {
@@ -1874,7 +1969,7 @@ function playCurrentRound() {
   const completedRound = state.round;
   if (!state.bankrupt) {
     state.round++;
-    if (state.round <= GAME_CONFIG.TOTAL_ROUNDS) {
+    if (state.round <= getTotalRounds()) {
       refreshMarket();
     } else {
       // Se venceu a Libertadores nesta temporada, desbloqueia o Mundial de Clubes antes de encerrar!
@@ -2501,7 +2596,7 @@ function playWorldCupStage() {
       state.worldCup.playerStatus = stageIdx === 1 ? "🥈 Vice-Campeão Mundial" : "Eliminado (Semifinal Mundial)";
       addNews(`Mundial de Clubes: ${state.clubName} caiu diante de ${opponent.name}.`);
     }
-    if (state.round > GAME_CONFIG.TOTAL_ROUNDS) {
+    if (state.round > getTotalRounds()) {
       state.finished = true;
     }
   }
@@ -2606,42 +2701,47 @@ function startNextCareerSeason() {
   if (pos === 1) recordTrophy(`🏆 ${prevDiv.name} (T${state.season})`);
   if (state.cup && state.cup.championId === "player") recordTrophy(`🏆 Copa do Brasil (T${state.season})`);
 
-  if (pos <= prevDiv.promoteSlots && newDivIdx < DIVISIONS_CATALOG.length - 1) {
+  const divCatalog = getDivisionsCatalog();
+  const clubsPerDiv = state.isFullBr2026 ? 20 : 8;
+  const moveCount = state.isFullBr2026 ? 4 : 2;
+  const libTopSlots = state.isFullBr2026 ? 4 : 2;
+
+  if (pos <= prevDiv.promoteSlots && newDivIdx < divCatalog.length - 1) {
     newDivIdx++;
-    const nextDiv = DIVISIONS_CATALOG[newDivIdx];
+    const nextDiv = divCatalog[newDivIdx];
     state.cash += prevDiv.promotionPrize;
     state.members += 300;
     seasonSummaryNews = `🎉 ACESSO CONQUISTADO! Subiu para a ${nextDiv.name} (+${formatMoney(prevDiv.promotionPrize)} de prêmio e +300 sócios)!`;
-  } else if (prevDiv.relegateSlots > 0 && pos > 8 - prevDiv.relegateSlots && newDivIdx > 0) {
+  } else if (prevDiv.relegateSlots > 0 && pos > clubsPerDiv - prevDiv.relegateSlots && newDivIdx > 0) {
     newDivIdx--;
-    const nextDiv = DIVISIONS_CATALOG[newDivIdx];
+    const nextDiv = divCatalog[newDivIdx];
     state.members = Math.max(400, state.members - 180);
     seasonSummaryNews = `⬇️ Rebaixamento para a ${nextDiv.name}. Hora de reconstruir o elenco e voltar mais forte!`;
   } else {
     seasonSummaryNews = `📋 Permaneceu na ${prevDiv.name} para a Temporada ${state.season + 1}.`;
   }
 
-  // Libertadores EXCLUSIVA da Série A: Top 2 da Série A ou Campeão da Copa do Brasil jogando a Série A
+  // Libertadores EXCLUSIVA da Série A: G4 (BR2026) / Top 2 (Carreira Rápida) ou Campeão da Copa do Brasil jogando a Série A
   const wonCup = state.cup && state.cup.championId === "player";
-  const qualifyLib = (prevDivIdx === 3) && (pos <= 2 || wonCup);
+  const qualifyLib = (prevDivIdx === 3) && (pos <= libTopSlots || wonCup);
 
   // Acesso e Rebaixamento REAL entre todas as 4 divisões (D <-> C <-> B <-> A)
   const ranked = state.worldDivisions.map(div => sortClubsStandings(div.clubs));
   const nextClubsByDiv = ranked.map(list => [...list]);
 
-  // Move Top 2 de cada divisão (0->1, 1->2, 2->3) e Últimos 2 (1->0, 2->1, 3->2)
   // Quem sobe ou vai bem no G4 evolui; quem cai perde força!
   for (let d = 0; d < 4; d++) {
+    const len = ranked[d].length;
     ranked[d].forEach((c, idx) => {
       if (c.isPlayer) return;
       if (idx === 0) c.ovr = Math.min(84, (c.ovr || 65) + 2);
-      else if (idx <= 2) c.ovr = Math.min(83, (c.ovr || 65) + 1);
-      else if (idx >= 6) c.ovr = Math.max(54, (c.ovr || 65) - 2);
+      else if (idx < moveCount) c.ovr = Math.min(83, (c.ovr || 65) + 1);
+      else if (idx >= len - moveCount) c.ovr = Math.max(54, (c.ovr || 65) - 2);
     });
   }
   for (let d = 0; d < 3; d++) {
-    const promoted = ranked[d].slice(0, 2);
-    const relegated = ranked[d + 1].slice(-2);
+    const promoted = ranked[d].slice(0, moveCount);
+    const relegated = ranked[d + 1].slice(-moveCount);
 
     const promIds = new Set(promoted.map(c => c.id));
     const relIds = new Set(relegated.map(c => c.id));
@@ -2650,8 +2750,8 @@ function startNextCareerSeason() {
     nextClubsByDiv[d + 1] = [...nextClubsByDiv[d + 1].filter(c => !relIds.has(c.id)), ...promoted];
   }
 
-  // Reseta estatísticas da tabela dos 32 clubes e gera novos calendários
-  state.worldDivisions = DIVISIONS_CATALOG.map((divMeta, dIdx) => {
+  // Reseta estatísticas da tabela de todos os clubes e gera novos calendários
+  state.worldDivisions = divCatalog.map((divMeta, dIdx) => {
     const clubs = nextClubsByDiv[dIdx].map(c => {
       c.pts = 0; c.p = 0; c.w = 0; c.d = 0; c.l = 0; c.gf = 0; c.ga = 0;
       if (Array.isArray(c.roster)) c.roster.forEach(p => { p.goals = 0; });
@@ -3174,8 +3274,8 @@ function renderTopbar() {
   }
   document.getElementById("hud-seed").textContent = state.seed;
   document.getElementById("hud-manager").textContent = state.managerName;
-  document.getElementById("hud-round").textContent = Math.min(state.round, GAME_CONFIG.TOTAL_ROUNDS);
-  document.getElementById("hud-total-rounds").textContent = GAME_CONFIG.TOTAL_ROUNDS;
+  document.getElementById("hud-round").textContent = Math.min(state.round, getTotalRounds());
+  document.getElementById("hud-total-rounds").textContent = getTotalRounds();
 
   const cashEl = document.getElementById("hud-cash");
   const cashBox = document.getElementById("kpi-cash-box");
@@ -4118,6 +4218,23 @@ function renderTrophyRoom() {
   `).join("");
 }
 
+function setLeagueCompView(comp = "league") {
+  leagueCompView = comp;
+  const panelLeague = document.getElementById("league-panel-league");
+  const cardCup = document.getElementById("cup-card");
+  const cardLib = document.getElementById("libertadores-card");
+  const cardCwc = document.getElementById("worldcup-card");
+
+  document.querySelectorAll("#league-comp-tabs .pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.comp === comp);
+  });
+
+  if (panelLeague) panelLeague.classList.toggle("hidden", comp !== "league");
+  if (cardCup) cardCup.classList.toggle("hidden", comp !== "cup");
+  if (cardLib) cardLib.classList.toggle("hidden", comp !== "lib" || !state.libertadores);
+  if (cardCwc) cardCwc.classList.toggle("hidden", comp !== "cwc" || !state.worldCup);
+}
+
 function setViewingDivision(divIdx) {
   viewingDivIndex = divIdx;
   renderLeague();
@@ -4131,11 +4248,12 @@ function renderLeague() {
   }
 
   const divTabsEl = document.getElementById("league-div-tabs");
+  const divCatalog = getDivisionsCatalog();
   if (divTabsEl) {
     if (hasWorldDivs && !leagueMeta.isEuropean) {
       const order = [3, 2, 1, 0]; // Série A, B, C, D
       divTabsEl.innerHTML = order.map(idx => {
-        const d = DIVISIONS_CATALOG[idx];
+        const d = divCatalog[idx];
         const isMine = idx === state.divisionIndex;
         return `<button type="button" class="pill ${viewingDivIndex === idx ? "active" : ""}" onclick="setViewingDivision(${idx})">${d.name}${isMine ? " ⭐" : ""}</button>`;
       }).join("");
@@ -4144,7 +4262,7 @@ function renderLeague() {
     }
   }
 
-  const shownDivMeta = DIVISIONS_CATALOG[viewingDivIndex] || DIVISIONS_CATALOG[3];
+  const shownDivMeta = divCatalog[viewingDivIndex] || divCatalog[3];
   const isPlayerDiv = leagueMeta.isEuropean || viewingDivIndex === state.divisionIndex;
   const shownClubs = (hasWorldDivs && !isPlayerDiv && !leagueMeta.isEuropean)
     ? state.worldDivisions[viewingDivIndex].clubs
@@ -4304,6 +4422,17 @@ function renderLeague() {
   renderLibertadoresBracket();
   renderWorldCupBracket();
   renderFifaWorldCupBracket();
+
+  // Atualiza abas de competição dentro de Tabela & Jogos (sem rolagem infinita!)
+  const btnLib = document.getElementById("btn-comp-lib");
+  const btnCwc = document.getElementById("btn-comp-cwc");
+  if (btnLib) btnLib.classList.toggle("hidden", !state.libertadores);
+  if (btnCwc) btnCwc.classList.toggle("hidden", !state.worldCup);
+  if (leagueCompView === "lib" && !state.libertadores) leagueCompView = "league";
+  if (leagueCompView === "cwc" && !state.worldCup) leagueCompView = "league";
+  setLeagueCompView(leagueCompView);
+  const fwcLegacyCard = document.getElementById("fifa-wc-card");
+  if (fwcLegacyCard) fwcLegacyCard.classList.add("hidden");
 }
 
 // ===================== 🌍 COPA DO MUNDO DE SELEÇÕES (MÚLTIPLOS DE 4) =====================
@@ -5685,6 +5814,10 @@ function resetToSetup() {
   localStorage.removeItem(STORAGE_KEY);
   state = null;
   document.getElementById("btn-continue-saved").classList.add("hidden");
+  const landing = document.getElementById("setup-landing");
+  const wizard = document.getElementById("setup-wizard");
+  if (landing) landing.classList.remove("hidden");
+  if (wizard) wizard.classList.add("hidden");
   showScreen("setup-screen");
 }
 
@@ -5806,7 +5939,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnContinue = document.getElementById("btn-continue-saved");
   if (saved) {
     btnContinue.classList.remove("hidden");
-    btnContinue.textContent = `Continuar: ${saved.clubName} (Rodada ${Math.min(saved.round, GAME_CONFIG.TOTAL_ROUNDS)}/${GAME_CONFIG.TOTAL_ROUNDS})`;
+    const savedTotal = getTotalRounds(saved);
+    btnContinue.textContent = `▶ Continuar: ${saved.clubName} (Rodada ${Math.min(saved.round, savedTotal)}/${savedTotal})`;
     btnContinue.addEventListener("click", () => {
       state = saved;
       showScreen("game-screen");
@@ -5814,15 +5948,43 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Seletor de modo de jogo (Desafio vs Carreira)
+  // Navegação Menu Principal <-> Assistente de Novo Jogo
+  const landingEl = document.getElementById("setup-landing");
+  const wizardEl = document.getElementById("setup-wizard");
+  const btnStartWiz = document.getElementById("btn-start-wizard");
+  const btnBackLand = document.getElementById("btn-back-landing");
+  if (btnStartWiz && landingEl && wizardEl) {
+    btnStartWiz.addEventListener("click", () => {
+      landingEl.classList.add("hidden");
+      wizardEl.classList.remove("hidden");
+      window.scrollTo(0, 0);
+    });
+  }
+  if (btnBackLand && landingEl && wizardEl) {
+    btnBackLand.addEventListener("click", () => {
+      wizardEl.classList.add("hidden");
+      landingEl.classList.remove("hidden");
+      window.scrollTo(0, 0);
+    });
+  }
+
+  // Seletor de modo de jogo (4 modos!)
   let selectedMode = "challenge";
+  const br26DivGroup = document.getElementById("setup-br2026-div-group");
+  const countryGroup = document.getElementById("setup-country-league-group");
+  const updateModeFields = () => {
+    if (br26DivGroup) br26DivGroup.classList.toggle("hidden", selectedMode !== "br2026");
+    if (countryGroup) countryGroup.classList.toggle("hidden", selectedMode === "br2026" || selectedMode === "worldcup_only");
+  };
   document.querySelectorAll("#game-mode-picker .choice-card").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("#game-mode-picker .choice-card").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       selectedMode = btn.dataset.mode;
+      updateModeFields();
     });
   });
+  updateModeFields();
 
   // Form de início
   document.getElementById("setup-form").addEventListener("submit", async e => {
@@ -5833,9 +5995,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const useClassOpps = document.getElementById("use-class-opponents").checked;
     const countryLeagueEl = document.getElementById("setup-country-league");
     const countryLeague = countryLeagueEl ? countryLeagueEl.value : "BR";
+    const br26DivEl = document.getElementById("setup-br2026-div");
+    const br2026StartDiv = br26DivEl ? Number(br26DivEl.value) : 0;
 
     let classOpponents = [];
-    if (useClassOpps && countryLeague === "BR") {
+    if (useClassOpps && countryLeague === "BR" && selectedMode !== "br2026" && selectedMode !== "worldcup_only") {
       showToast("Buscando times criados pelos colegas na planilha...");
       classOpponents = await fetchClassOpponentsList(clubName, managerName);
     }
@@ -5848,10 +6012,11 @@ document.addEventListener("DOMContentLoaded", () => {
       seed,
       mode: selectedMode,
       countryLeague,
+      br2026StartDiv,
       classOpponents
     });
     showScreen("game-screen");
-    switchTab("dashboard");
+    switchTab(selectedMode === "worldcup_only" ? "worldcup" : "dashboard");
     renderAll();
   });
 
@@ -6139,8 +6304,8 @@ function buildProgressSnapshot(s = state) {
     club: s.clubName,
     short: getInitials(s.clubName),
     crest: s.clubCrest,
-    round: Math.min(s.round, GAME_CONFIG.TOTAL_ROUNDS),
-    totalRounds: GAME_CONFIG.TOTAL_ROUNDS,
+    round: Math.min(s.round, getTotalRounds(s)),
+    totalRounds: getTotalRounds(s),
     finished: Boolean(s.finished),
     bankrupt: Boolean(s.bankrupt),
     recoveryRounds: s.recoveryRounds || 0,
@@ -6648,7 +6813,7 @@ function debugAction(action, arg = null) {
     }
     case "jumpToEnd": {
       // Simula rapidamente todas as rodadas restantes da Liga até R14
-      while (!state.finished && state.round <= GAME_CONFIG.TOTAL_ROUNDS) {
+      while (!state.finished && state.round <= getTotalRounds()) {
         const rIdx = state.round - 1;
         const rMatches = state.schedule[rIdx];
         if (rMatches) {
