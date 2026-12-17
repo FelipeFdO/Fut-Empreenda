@@ -21,6 +21,7 @@ function getActiveSyncUrl() {
 
 let state = null;
 let marketFilter = "ALL";
+let marketSearchQuery = "";
 let squadPosFilter = "ALL";
 let squadStatusFilter = "ALL";
 let squadSearchQuery = "";
@@ -515,6 +516,13 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     debt: 0,
     members: startMembers,
     morale: GAME_CONFIG.INITIAL_MORALE,
+    teamMorale: 76,
+    ultrasPressure: 30,
+    extraSponsors: {},
+    delayPayrollNextRound: false,
+    delayedPayrollDebt: 0,
+    delayedPayrollRounds: 0,
+    cutCtBudget: false,
     ticketPrice: GAME_CONFIG.INITIAL_TICKET_PRICE,
     tactic: "balanced",
     formation: "4-4-2",
@@ -617,6 +625,13 @@ function loadState() {
       if (!parsed.stadiumSectors) parsed.stadiumSectors = { north: 1, south: 1, east: 1, west: 1, roof: 0 };
       if (!parsed.ctModules) parsed.ctModules = { gym: 0, pool: 0, hotel: 0, dorm: 0, video: 0 };
       if (typeof parsed.membersGoalRewardedSeason !== "number") parsed.membersGoalRewardedSeason = 0;
+      if (typeof parsed.teamMorale !== "number") parsed.teamMorale = 75;
+      if (typeof parsed.ultrasPressure !== "number") parsed.ultrasPressure = 30;
+      if (!parsed.extraSponsors || typeof parsed.extraSponsors !== "object") parsed.extraSponsors = {};
+      if (typeof parsed.delayPayrollNextRound !== "boolean") parsed.delayPayrollNextRound = false;
+      if (typeof parsed.delayedPayrollDebt !== "number") parsed.delayedPayrollDebt = 0;
+      if (typeof parsed.delayedPayrollRounds !== "number") parsed.delayedPayrollRounds = 0;
+      if (typeof parsed.cutCtBudget !== "boolean") parsed.cutCtBudget = false;
       if (!parsed.infra) parsed.infra = {};
       ["stadium", "vip_boxes", "club_shop", "food_court", "pitch_lights", "training", "ct_defense", "ct_midfield", "ct_attack", "medical", "youth"].forEach(k => {
         if (!parsed.infra[k]) parsed.infra[k] = 1;
@@ -1964,10 +1979,15 @@ function playCurrentRound() {
   const coachLevelBonus = (getCoachLevel(coach.id) - 1) * 0.2;
   const assistantBonus = state.staff && state.staff.assistant ? 1.0 : 0;
   const gkCoachBonus = state.staff && state.staff.gk_coach ? 0.9 : 0;
-  const ctModOvr = getCtModulesOvrBonus();
+  const ctCutMult = state.cutCtBudget ? 0.5 : 1.0;
+  const ctModOvr = getCtModulesOvrBonus() * ctCutMult;
+  const teamMoraleNow = state.teamMorale ?? 75;
+  const teamMoraleAdj = teamMoraleNow >= 85 ? 1.2 : teamMoraleNow < 45 ? -2.0 : 0;
+  const delayPenalty = (state.delayedPayrollRounds || 0) >= 2 ? -2.5 : 0;
+  const ultrasHomeBoost = (isHome && (state.ultrasPressure ?? 30) <= 25) ? 0.6 : 0;
   const playerExtra = {
-    atk: form.atkBonus + coach.atkBonus + coachLevelBonus + assistantBonus + ctModOvr + ctAtkBonus + ctMidBonus * 0.5 + roleAtk + scoutBonus,
-    def: form.defBonus + coach.defBonus + coachLevelBonus + assistantBonus + gkCoachBonus + ctModOvr + ctDefBonus + ctMidBonus * 0.5 + roleDef + scoutBonus
+    atk: form.atkBonus + coach.atkBonus + coachLevelBonus + assistantBonus + ctModOvr + ctAtkBonus * ctCutMult + ctMidBonus * 0.5 * ctCutMult + roleAtk + scoutBonus + teamMoraleAdj + delayPenalty + ultrasHomeBoost,
+    def: form.defBonus + coach.defBonus + coachLevelBonus + assistantBonus + gkCoachBonus + ctModOvr + ctDefBonus * ctCutMult + ctMidBonus * 0.5 * ctCutMult + roleDef + scoutBonus + teamMoraleAdj + delayPenalty + ultrasHomeBoost
   };
 
   // Simula o jogo do jogador
@@ -2030,13 +2050,45 @@ function playCurrentRound() {
   }
 
   // Prêmio de TV/desempenho básico por ponto conquistado (escalado pela divisão no Modo Carreira)
+  let extraSponsorRev = 0;
+  if (state.extraSponsors && typeof state.extraSponsors === "object") {
+    Object.keys(state.extraSponsors).forEach(slotKey => {
+      const sp = state.extraSponsors[slotKey];
+      if (sp && sp.roundsLeft > 0) {
+        extraSponsorRev += sp.fixedPerRound || 0;
+        sp.roundsLeft--;
+        if (sp.roundsLeft <= 0) {
+          addNews(`Contrato de ${sp.name} (${slotKey}) encerrou! Renove em Finanças & Patrocínio.`);
+          if (slotKey === "naming") {
+            state.stadiumName = `Arena ${state.clubName}`;
+          }
+          delete state.extraSponsors[slotKey];
+        }
+      }
+    });
+  }
+
   const divNow = getCurrentDivision();
   const tvScale = (divNow && typeof divNow.tvScale === "number") ? divNow.tvScale : 1.0;
   const tvBonus = Math.round((outcome === "W" ? 65000 : outcome === "D" ? 35000 : 20000) * tvScale);
-  const sponsorAndPrizes = sponsorRevenue + tvBonus;
+  const sponsorAndPrizes = sponsorRevenue + extraSponsorRev + tvBonus;
 
-  const salaryExpense = getTotalPayroll();
-  const upkeepExpense = getInfraUpkeepTotal();
+  const fullSalaryExpense = getTotalPayroll();
+  let salaryExpense = fullSalaryExpense;
+  if (state.delayPayrollNextRound) {
+    salaryExpense = 0;
+    state.delayedPayrollDebt = (state.delayedPayrollDebt || 0) + fullSalaryExpense;
+    state.delayedPayrollRounds = (state.delayedPayrollRounds || 0) + 1;
+    state.teamMorale = clamp((state.teamMorale ?? 75) - 14, 10, 100);
+    state.delayPayrollNextRound = false;
+    addNews(`⏳ SALÁRIOS ATRASADOS! Folha de ${formatMoney(fullSalaryExpense)} adiada (dívida salarial: ${formatMoney(state.delayedPayrollDebt)}). Moral do Vestiário caiu -14%!`);
+  }
+  const rawUpkeepExpense = getInfraUpkeepTotal();
+  const upkeepExpense = state.cutCtBudget ? Math.round(rawUpkeepExpense * 0.5) : rawUpkeepExpense;
+  if (state.cutCtBudget) {
+    state.teamMorale = clamp((state.teamMorale ?? 75) - 4, 10, 100);
+    addNews(`✂️ Corte de 50% na manutenção do CT economizou ${formatMoney(rawUpkeepExpense - upkeepExpense)}, mas reduziu eficiência do CT e Moral Interna (-4%).`);
+  }
   const isBrLeague = (state.countryLeague || "BR") === "BR";
   const travelInfo = (isBrLeague && typeof computeBrazilTravel === "function")
     ? computeBrazilTravel(getClubUf(getClubById("player"), state), getClubUf(opponent, state), isHome)
@@ -2089,6 +2141,17 @@ function playCurrentRound() {
     addNews(`😕 Clima pesado no banco: ${unusedReserves} reservas ainda não jogaram (-3% moral). Considere rodar ou enxugar o elenco.`);
   }
   state.morale = clamp(state.morale + outcomeMorale + ticketMoraleDelta + highExpectationDecay + benchUnrest, 15, 100);
+  // Moral Interna do Vestiário + Pressão da Torcida Organizada
+  const teamDelta = outcome === "W" ? 4 : outcome === "D" ? 0 : -5;
+  state.teamMorale = clamp((state.teamMorale ?? 75) + teamDelta + benchUnrest, 10, 100);
+  const ultrasDelta = outcome === "W" ? -8 : outcome === "D" ? (isHome && ovrGap >= 4 ? 10 : 3) : 14;
+  state.ultrasPressure = clamp((state.ultrasPressure ?? 30) + ultrasDelta, 0, 100);
+  if (state.ultrasPressure >= 75) {
+    state.teamMorale = clamp(state.teamMorale - 5, 10, 100);
+    addNews(`🥁 PROTESTO NO CT! A Torcida Organizada cobrou forte o elenco (Pressão ${state.ultrasPressure}% • Moral Interna -5%)!`);
+  } else if (state.ultrasPressure <= 25 && outcome === "W") {
+    addNews(`🎉 FESTA DA ORGANIZADA! Arquibancada em sintonia total com o time!`);
+  }
 
   if (outcome === "W") {
     const starStarters = getStarters().filter(p => p.isStar).length;
@@ -2144,7 +2207,7 @@ function playCurrentRound() {
   let hadInjury = false;
   const lightsInjRed = isHome ? (INFRA_CATALOG.pitch_lights.levels[(state.infra.pitch_lights || 1) - 1].injuryReduction || 0) : 0;
   const baseInjuryRisk = state.infra.medical >= 3 ? 0.05 : state.infra.medical === 2 ? 0.12 : 0.22;
-  const injuryRisk = baseInjuryRisk * (1 - lightsInjRed) * physioMult;
+  const injuryRisk = baseInjuryRisk * (1 - lightsInjRed) * physioMult * (state.cutCtBudget ? 1.4 : 1.0);
 
   state.squad.forEach(p => {
     // Recupera lesionados da rodada anterior
@@ -3939,14 +4002,24 @@ function renderDashboard() {
   const avgEnergy = Math.round(getStarters().reduce((s, p) => s + p.energy, 0) / Math.max(1, getStarters().length));
   const membersGoal = getMembersGoal();
   const memberPct = clamp(Math.round((state.members / membersGoal) * 100), 5, 100);
+  const teamMoraleVal = state.teamMorale ?? 75;
+  const ultrasVal = state.ultrasPressure ?? 30;
   document.getElementById("dash-health").innerHTML = `
     <div class="stat-bar-row">
       <label><span>Energia dos Titulares</span><strong>${avgEnergy}%</strong></label>
       <div class="bar-track"><div class="bar-fill" style="width:${avgEnergy}%;background:${avgEnergy < 65 ? "var(--danger)" : "var(--primary)"}"></div></div>
     </div>
     <div class="stat-bar-row">
-      <label><span>Moral da Torcida</span><strong>${state.morale}%</strong></label>
+      <label><span>👏 Moral da Torcida</span><strong>${state.morale}%</strong></label>
       <div class="bar-track"><div class="bar-fill" style="width:${state.morale}%;background:var(--info)"></div></div>
+    </div>
+    <div class="stat-bar-row">
+      <label><span>🤝 Moral Interna (Vestiário)</span><strong>${teamMoraleVal}%</strong></label>
+      <div class="bar-track"><div class="bar-fill" style="width:${teamMoraleVal}%;background:${teamMoraleVal < 50 ? "var(--danger)" : "var(--primary)"}"></div></div>
+    </div>
+    <div class="stat-bar-row">
+      <label><span>🥁 Pressão Torcida Organizada</span><strong>${ultrasVal}% ${ultrasVal >= 75 ? "🔥 Protesto!" : ultrasVal <= 25 ? "🎉 Festa!" : ""}</strong></label>
+      <div class="bar-track"><div class="bar-fill" style="width:${ultrasVal}%;background:${ultrasVal >= 75 ? "var(--danger)" : ultrasVal >= 50 ? "var(--warning)" : "var(--primary)"}"></div></div>
     </div>
     <div class="stat-bar-row">
       <label><span>Base de Sócios (${state.members.toLocaleString("pt-BR")})</span><strong>Meta ${membersGoal.toLocaleString("pt-BR")}</strong></label>
@@ -4271,7 +4344,12 @@ function renderMarketAndYouth() {
   }
 
   const tbody = document.querySelector("#market-table tbody");
-  const filtered = state.market.filter(p => marketFilter === "ALL" || p.pos === marketFilter);
+  const mq = (marketSearchQuery || "").trim().toLowerCase();
+  const filtered = state.market.filter(p => {
+    if (marketFilter !== "ALL" && p.pos !== marketFilter) return false;
+    if (mq && !p.name.toLowerCase().includes(mq) && !getPlayerRole(p).toLowerCase().includes(mq)) return false;
+    return true;
+  });
 
   tbody.innerHTML = filtered.length === 0
     ? `<tr><td colspan="8" class="muted">Nenhum jogador disponível neste filtro nesta rodada.</td></tr>`
@@ -4290,9 +4368,14 @@ function renderMarketAndYouth() {
         <td>${formatMoney(p.salary)}</td>
         <td><strong>${formatMoney(effPrice)}</strong>${hasDiscount ? ' <span class="badge badge-success">-10%</span>' : ""}</td>
         <td>
-          <button class="btn btn-primary btn-sm" onclick="buyPlayer('${p.id}')" ${!canBuy ? "disabled" : ""} title="${!windowOpen ? "Janela de transferências fechada" : ""}">
-            ${windowOpen ? "Contratar" : "🔒 Fechada"}
-          </button>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="buyPlayer('${p.id}')" ${!canBuy ? "disabled" : ""} title="${!windowOpen ? "Janela de transferências fechada" : ""}">
+              ${windowOpen ? "Comprar" : "🔒"}
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="openNegotiationModal('${p.id}')" ${!windowOpen ? "disabled" : ""} title="Propor valor e salário diretamente ao jogador">
+              🤝 Negociar
+            </button>
+          </div>
         </td>
       </tr>
     `;
@@ -4406,6 +4489,249 @@ function renderFinances() {
       </tr>
     `).join("");
   }
+
+  // Gestão de Crise & Patrocínios Extras / Naming Rights (Fase 6)
+  renderCrisisAndExtraSponsors();
+}
+
+function toggleDelayPayroll() {
+  if (!state) return;
+  state.delayPayrollNextRound = !state.delayPayrollNextRound;
+  showToast(state.delayPayrollNextRound
+    ? "⏳ Salários desta rodada serão ADIADOS (atenção: -14% Moral Interna!)."
+    : "✅ Pagamento normal de salários restaurado.");
+  saveState();
+  renderFinances();
+}
+
+function payDelayedPayroll() {
+  if (!state || !state.delayedPayrollDebt) return;
+  if (state.cash < state.delayedPayrollDebt) {
+    showToast("Caixa insuficiente para quitar toda a dívida salarial!");
+    return;
+  }
+  const paid = state.delayedPayrollDebt;
+  state.cash -= paid;
+  state.delayedPayrollDebt = 0;
+  state.delayedPayrollRounds = 0;
+  state.teamMorale = clamp((state.teamMorale ?? 75) + 12, 10, 100);
+  addNews(`💸 Salários atrasados quitados (${formatMoney(paid)})! Elenco aliviado (+12% Moral Interna)!`);
+  showToast(`Salários atrasados quitados! +12% Moral Interna.`);
+  saveState();
+  renderAll();
+}
+
+function toggleCutCtBudget() {
+  if (!state) return;
+  state.cutCtBudget = !state.cutCtBudget;
+  showToast(state.cutCtBudget
+    ? "✂️ Manutenção do CT cortada em 50% (economiza caixa, mas reduz bônus do CT e aumenta risco de lesão!)."
+    : "✅ Manutenção normal do CT restaurada (100% eficiência).");
+  saveState();
+  renderAll();
+}
+
+function signExtraSponsor(slotKey, offerId) {
+  if (!state || typeof EXTRA_SPONSOR_SLOTS === "undefined") return;
+  const slot = EXTRA_SPONSOR_SLOTS[slotKey];
+  if (!slot) return;
+  const offer = slot.offers.find(o => o.id === offerId);
+  if (!offer) return;
+  if (state.morale < (offer.minMorale || 0)) {
+    showToast(`Este patrocinador exige Moral da Torcida ≥ ${offer.minMorale}%!`);
+    return;
+  }
+  if (offer.minStadium && (state.infra.stadium || 1) < offer.minStadium) {
+    showToast(`Exige Estádio Nível ${offer.minStadium}+!`);
+    return;
+  }
+  if (!state.extraSponsors) state.extraSponsors = {};
+  state.extraSponsors[slotKey] = {
+    id: offer.id,
+    name: offer.name,
+    fixedPerRound: offer.fixedPerRound,
+    roundsLeft: offer.duration,
+    arenaName: offer.arenaName || null
+  };
+  if (offer.upfront) state.cash += offer.upfront;
+  if (slotKey === "naming" && offer.arenaName) {
+    state.stadiumName = offer.arenaName;
+    addNews(`🏟️ NAMING RIGHTS! Estádio rebatizado para "${offer.arenaName}" (+${formatMoney(offer.upfront)} à vista + ${formatMoney(offer.fixedPerRound)}/rod.)!`);
+    showToast(`🏟️ Naming Rights fechado! Novo nome: ${offer.arenaName}!`);
+  } else {
+    addNews(`🤝 Novo patrocínio (${slot.title}): ${offer.name} (+${formatMoney(offer.upfront)} à vista + ${formatMoney(offer.fixedPerRound)}/rod.)!`);
+    showToast(`Contrato com ${offer.name} assinado!`);
+  }
+  saveState();
+  renderAll();
+}
+
+function renderCrisisAndExtraSponsors() {
+  const crisisEl = document.getElementById("crisis-management-panel");
+  const crisisBadge = document.getElementById("crisis-status-badge");
+  if (crisisEl) {
+    const delayedDebt = state.delayedPayrollDebt || 0;
+    const delayedR = state.delayedPayrollRounds || 0;
+    if (crisisBadge) {
+      crisisBadge.textContent = delayedDebt > 0 ? `Atraso: ${formatMoney(delayedDebt)} (${delayedR} rod.)` : state.cutCtBudget ? "Corte CT Ativo" : "Em Dia";
+      crisisBadge.className = `badge ${delayedDebt > 0 || state.cutCtBudget ? "badge-danger" : "badge-success"}`;
+    }
+    crisisEl.innerHTML = `
+      <div class="offer-card ${state.delayPayrollNextRound ? "active" : ""}" style="margin-bottom:10px;">
+        <div>
+          <h4>⏳ Atrasar Salários desta Rodada</h4>
+          <p>Segura <strong>${formatMoney(getTotalPayroll())}</strong> no caixa agora, mas derruba a Moral Interna (-14%) e acumula dívida salarial.</p>
+          ${delayedDebt > 0 ? `<p class="neg-val" style="margin-top:4px;"><strong>Dívida Salarial Atual: ${formatMoney(delayedDebt)} (${delayedR} rod. de atraso)</strong></p>` : ""}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button type="button" class="btn ${state.delayPayrollNextRound ? "btn-danger" : "btn-secondary"} btn-sm" onclick="toggleDelayPayroll()">
+            ${state.delayPayrollNextRound ? "Atraso Marcado ✓" : "Atrasar Folha"}
+          </button>
+          ${delayedDebt > 0 ? `<button type="button" class="btn btn-primary btn-sm" onclick="payDelayedPayroll()" ${state.cash < delayedDebt ? "disabled" : ""}>Quitar (${formatMoney(delayedDebt)})</button>` : ""}
+        </div>
+      </div>
+
+      <div class="offer-card ${state.cutCtBudget ? "active" : ""}">
+        <div>
+          <h4>✂️ Cortar 50% da Manutenção do CT/Estádio</h4>
+          <p>Economiza <strong class="pos-val">${formatMoney(Math.round(getInfraUpkeepTotal() * 0.5))}/rod.</strong> para realocar caixa, mas reduz bônus do CT pela metade e aumenta risco de lesões (+40%).</p>
+        </div>
+        <button type="button" class="btn ${state.cutCtBudget ? "btn-danger" : "btn-secondary"} btn-sm" onclick="toggleCutCtBudget()">
+          ${state.cutCtBudget ? "Corte Ativo (Restaurar)" : "Cortar 50%"}
+        </button>
+      </div>
+    `;
+  }
+
+  const extraEl = document.getElementById("extra-sponsors-panel");
+  const extraBadge = document.getElementById("extra-sponsors-badge");
+  if (extraEl && typeof EXTRA_SPONSOR_SLOTS !== "undefined") {
+    const activeMap = state.extraSponsors || {};
+    const activeCount = Object.keys(activeMap).filter(k => activeMap[k] && activeMap[k].roundsLeft > 0).length;
+    if (extraBadge) extraBadge.textContent = `${activeCount}/4 espaços`;
+    extraEl.innerHTML = Object.keys(EXTRA_SPONSOR_SLOTS).map(slotKey => {
+      const slot = EXTRA_SPONSOR_SLOTS[slotKey];
+      const curr = activeMap[slotKey];
+      if (curr && curr.roundsLeft > 0) {
+        return `
+          <div class="offer-card active">
+            <div>
+              <h4>${slot.title} <span class="badge badge-success">${curr.name}</span></h4>
+              <p>Receita fixa: <strong class="pos-val">+${formatMoney(curr.fixedPerRound)}/rod.</strong> &bull; Restam <strong>${curr.roundsLeft} rod.</strong>${curr.arenaName ? ` &bull; Arena: <strong>${curr.arenaName}</strong>` : ""}</p>
+            </div>
+            <span class="badge badge-info">Ativo</span>
+          </div>
+        `;
+      }
+      return `
+        <div class="offer-card" style="flex-direction:column;align-items:stretch;gap:8px;">
+          <h4>${slot.title}</h4>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${slot.offers.map(o => {
+              const locked = state.morale < (o.minMorale || 0) || (o.minStadium && (state.infra.stadium || 1) < o.minStadium);
+              return `
+                <button type="button" class="btn ${locked ? "btn-ghost" : "btn-primary"} btn-sm" onclick="signExtraSponsor('${slotKey}','${o.id}')" ${locked ? "disabled" : ""} style="flex:1;min-width:160px;text-align:left;">
+                  <strong>${o.arenaName || o.name}</strong><br/>
+                  <small>+${formatMoney(o.upfront)} à vista • +${formatMoney(o.fixedPerRound)}/rod.${o.minMorale ? ` (Moral ${o.minMorale}%+)` : ""}</small>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+}
+
+function openNegotiationModal(marketId) {
+  if (!isTransferWindowOpen()) {
+    showToast("🔒 Janela de transferências fechada!");
+    return;
+  }
+  if (isSquadFull()) {
+    showToast(`🚫 Elenco no limite (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Venda um atleta antes.`);
+    return;
+  }
+  const p = state.market.find(x => x.id === marketId);
+  if (!p) return;
+  const effPrice = getEffectiveMarketPrice(p);
+  const modal = document.getElementById("negotiation-modal");
+  document.getElementById("neg-title").textContent = `Negociar com ${p.name} (OVR ${p.ovr})`;
+  document.getElementById("neg-body").innerHTML = `
+    <div style="margin-bottom:12px;">
+      <p style="font-size:0.86rem;">Valor pedido: <strong>${formatMoney(effPrice)}</strong> &bull; Salário esperado: <strong>${formatMoney(p.salary)}/rod.</strong></p>
+      <p class="muted" style="font-size:0.8rem;">Faça sua oferta de passe e salário e pergunte se o atleta aceita jogar no ${state.clubName}:</p>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="neg-offer-price">Oferta pelo Passe (R$)</label>
+        <input type="number" id="neg-offer-price" value="${Math.round((effPrice * 0.9) / 10000) * 10000}" step="10000" min="50000" />
+      </div>
+      <div class="form-group">
+        <label for="neg-offer-salary">Salário Oferecido / Rodada (R$)</label>
+        <input type="number" id="neg-offer-salary" value="${p.salary}" step="500" min="4000" />
+      </div>
+    </div>
+    <div id="neg-feedback" style="margin-top:8px;"></div>
+  `;
+  document.getElementById("neg-footer").innerHTML = `
+    <button type="button" class="btn btn-secondary" onclick="document.getElementById('negotiation-modal').classList.add('hidden')">Cancelar</button>
+    <button type="button" class="btn btn-primary" onclick="submitContractNegotiation('${p.id}')">📨 Enviar Proposta ao Empresário</button>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function submitContractNegotiation(marketId) {
+  const p = state.market.find(x => x.id === marketId);
+  if (!p) return;
+  const offerPrice = Math.max(0, Number(document.getElementById("neg-offer-price").value) || 0);
+  const offerSalary = Math.max(4000, Number(document.getElementById("neg-offer-salary").value) || p.salary);
+  const fb = document.getElementById("neg-feedback");
+
+  if (state.cash < offerPrice) {
+    fb.innerHTML = `<div class="alert-banner danger" style="margin:0;">Caixa insuficiente para pagar ${formatMoney(offerPrice)}!</div>`;
+    return;
+  }
+
+  const res = evaluateContractNegotiation(p, offerPrice, offerSalary, state);
+  if (res.status === "accepted") {
+    state.cash -= offerPrice;
+    state.transferNetRound -= offerPrice;
+    state.market = state.market.filter(x => x.id !== p.id);
+    state.squad.push({ ...p, salary: offerSalary, starter: false });
+    addNews(`🤝 Negociação fechada! ${p.name} aceitou assinar por ${formatMoney(offerPrice)} (salário ${formatMoney(offerSalary)}/rod.)!`);
+    showToast(`✅ ${p.name} aceitou e foi contratado!`);
+    document.getElementById("negotiation-modal").classList.add("hidden");
+    saveState();
+    renderAll();
+  } else if (res.status === "counter") {
+    fb.innerHTML = `
+      <div class="alert-banner" style="margin:0;">
+        ${res.msg}
+        <div style="margin-top:8px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="acceptCounterOffer('${p.id}', ${res.counterPrice}, ${res.counterSal})" ${state.cash < res.counterPrice ? "disabled" : ""}>
+            ✅ Aceitar Contraproposta (${formatMoney(res.counterPrice)})
+          </button>
+        </div>
+      </div>
+    `;
+  } else {
+    fb.innerHTML = `<div class="alert-banner danger" style="margin:0;">${res.msg}</div>`;
+  }
+}
+
+function acceptCounterOffer(marketId, price, salary) {
+  const p = state.market.find(x => x.id === marketId);
+  if (!p || state.cash < price || isSquadFull()) return;
+  state.cash -= price;
+  state.transferNetRound -= price;
+  state.market = state.market.filter(x => x.id !== p.id);
+  state.squad.push({ ...p, salary, starter: false });
+  addNews(`🤝 Contraproposta aceita! ${p.name} contratado por ${formatMoney(price)} (${formatMoney(salary)}/rod.).`);
+  showToast(`✅ ${p.name} contratado via contraproposta!`);
+  document.getElementById("negotiation-modal").classList.add("hidden");
+  saveState();
+  renderAll();
 }
 
 function setInfraSubView(view = "stadium") {
@@ -6672,6 +6998,19 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("fifa-wc-modal").classList.add("hidden");
     });
   }
+  const btnCloseNeg = document.getElementById("btn-close-neg");
+  if (btnCloseNeg) {
+    btnCloseNeg.addEventListener("click", () => {
+      document.getElementById("negotiation-modal").classList.add("hidden");
+    });
+  }
+  const mktSearchEl = document.getElementById("market-search-input");
+  if (mktSearchEl) {
+    mktSearchEl.addEventListener("input", e => {
+      marketSearchQuery = e.target.value || "";
+      renderMarketAndYouth();
+    });
+  }
 
   // Debug Menu Secreto: 5 cliques no escudo ou Ctrl+Shift+D (PIN: PROF2026)
   let crestClickCount = 0;
@@ -7489,6 +7828,14 @@ function debugAction(action, arg = null) {
         if (p.pos === "GOL") p.stats.saves += randInt(15, 40);
       });
       showToast("🛠️ 📊 Estatísticas de temporada geradas! Clique em qualquer jogador do Elenco para ver.");
+      break;
+    case "triggerUltrasProtest":
+      state.ultrasPressure = 85;
+      showToast("🛠️ 🥁 Pressão da Torcida Organizada elevada para 85% (Protesto ativo no Painel)!");
+      break;
+    case "lowTeamMorale":
+      state.teamMorale = 35;
+      showToast("🛠️ 📉 Moral Interna do Vestiário reduzida para 35%!");
       break;
     case "toggleSquadLimit":
       state.debugNoSquadLimit = !state.debugNoSquadLimit;

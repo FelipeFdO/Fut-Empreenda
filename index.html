@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=48" />
+  <link rel="stylesheet" href="styles.css?v=49" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
@@ -614,6 +614,10 @@
                 <button class="pill" data-pos="ATA">ATA</button>
               </div>
             </div>
+            <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="text" id="market-search-input" placeholder="🔍 Pesquisar jogador por nome ou função no mercado..." style="flex:1;min-width:200px;padding:7px 10px;font-size:0.84rem;" />
+              <small class="muted">Use <strong>🤝 Negociar</strong> para propor valor e salário diretamente!</small>
+            </div>
             <div class="table-wrap">
               <table class="data-table" id="market-table">
                 <thead>
@@ -669,6 +673,30 @@
               Empréstimos dão liquidez imediata, mas cobram <strong>8% de juros sobre o saldo devedor a cada rodada</strong> e reduzem seu score financeiro se não forem quitados até o fim da temporada.
             </p>
             <div id="loan-panel" class="loan-panel"></div>
+          </div>
+        </div>
+
+        <div class="grid-2 mt-16">
+          <div class="card">
+            <div class="card-header">
+              <h2>🚨 Gestão de Crise &amp; Realocação de Caixa</h2>
+              <span class="badge badge-danger" id="crisis-status-badge">Em Dia</span>
+            </div>
+            <p class="muted">
+              Decisões difíceis de presidência: atrase salários ou corte verba do CT para salvar o caixa — mas enfrente as consequências no vestiário!
+            </p>
+            <div id="crisis-management-panel"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>👕 Patrocínios Extras &amp; Naming Rights</h2>
+              <span class="badge badge-success" id="extra-sponsors-badge">0/4 espaços</span>
+            </div>
+            <p class="muted">
+              Explore <strong>Manga, Costas, Calção</strong> e venda os <strong>Naming Rights do Estádio</strong> (altera o nome oficial da arena em todos os jogos!).
+            </p>
+            <div id="extra-sponsors-panel" class="sponsors-list"></div>
           </div>
         </div>
 
@@ -1252,6 +1280,22 @@
     </div>
   </div>
 
+  <!-- MODAL: NEGOCIAÇÃO DE CONTRATO (MERCADO) -->
+  <div id="negotiation-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog" style="max-width:520px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-info">🤝 Mesa de Negociação</span>
+          <h2 id="neg-title">Negociar Contrato</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-neg">✕</button>
+      </div>
+      <div class="modal-body" id="neg-body"></div>
+      <div class="modal-footer" id="neg-footer"></div>
+    </div>
+  </div>
+
   <!-- MODAL: DEBUG MENU SECRETO (TESTES DO PROFESSOR) -->
   <div id="debug-modal" class="modal hidden">
     <div class="modal-backdrop"></div>
@@ -1309,6 +1353,8 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('forceHalftimeDecision')">⚡ Forçar Decisão de Intervalo</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('levelUpCoach')">📈 Evoluir Técnico (+1 Nível)</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('seedPlayerStats')">📊 Gerar Estatísticas de Elenco</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="debugAction('triggerUltrasProtest')">🥁 Protesto da Organizada (85%)</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="debugAction('lowTeamMorale')">📉 Crise Vestiário (Moral Interna 35%)</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('toggleSquadLimit')">🔓 Liberar/Restaurar Limite de Elenco (50)</button>
           </div>
         </div>
@@ -1338,11 +1384,12 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=48"></script>
-  <script src="data-br2026.js?v=48"></script>
-  <script src="data-brazil-map.js?v=48"></script>
-  <script src="match-2d.js?v=48"></script>
-  <script src="stadium-ct-builder.js?v=48"></script>
-  <script src="game.js?v=48"></script>
+  <script src="game-data.js?v=49"></script>
+  <script src="data-br2026.js?v=49"></script>
+  <script src="data-brazil-map.js?v=49"></script>
+  <script src="match-2d.js?v=49"></script>
+  <script src="stadium-ct-builder.js?v=49"></script>
+  <script src="finances-management.js?v=49"></script>
+  <script src="game.js?v=49"></script>
 </body>
 </html>
