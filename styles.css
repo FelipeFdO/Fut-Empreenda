@@ -2539,3 +2539,20 @@ body[data-theme="prancheta"] .btn-primary {
   flex-wrap: wrap;
   margin-top: 6px;
 }
+
+
+/* Aba Especial Copa do Mundo no início da barra de navegação */
+.nav-tab-wc {
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.25), rgba(234, 179, 8, 0.25)) !important;
+  border: 1px solid rgba(250, 204, 21, 0.65) !important;
+  color: #fef08a !important;
+  font-weight: 800 !important;
+}
+.nav-tab-wc.active {
+  background: linear-gradient(135deg, #16a34a, #eab308) !important;
+  color: #052e16 !important;
+  border-color: #fef08a !important;
+}
+.pitch-player.from-club .pitch-badge {
+  box-shadow: 0 0 0 3px #facc15, 0 4px 12px rgba(250, 204, 21, 0.55);
+}

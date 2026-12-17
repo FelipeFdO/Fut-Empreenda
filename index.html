@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=39" />
+  <link rel="stylesheet" href="styles.css?v=40" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -214,6 +214,7 @@
 
     <!-- NAVEGAÇÃO POR ABAS -->
     <nav class="main-nav" id="main-nav">
+      <button class="nav-tab nav-tab-wc hidden" id="nav-tab-worldcup" data-tab="worldcup">🌍 Copa do Mundo</button>
       <button class="nav-tab active" data-tab="dashboard">📊 Painel</button>
       <button class="nav-tab" data-tab="squad">⚽ Elenco &amp; Tática</button>
       <button class="nav-tab" data-tab="staff">📋 Comissão Técnica</button>
@@ -229,6 +230,60 @@
 
     <!-- CONTEÚDO DAS ABAS -->
     <main class="main-content">
+      <!-- ABA ESPECIAL (INÍCIO): 🌍 COPA DO MUNDO DE SELEÇÕES -->
+      <div class="tab-pane" id="tab-worldcup">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-header">
+            <div>
+              <h2>🌍 Copa do Mundo de Seleções — Central do Treinador</h2>
+              <small class="muted">Comande sua Seleção no mata-mata, ajuste esquema/tática e veja seus atletas convocados (sem Lendas)!</small>
+            </div>
+            <span class="badge badge-success" id="wc-tab-status-badge">Ano de Copa!</span>
+          </div>
+          <div id="wc-tab-header"></div>
+          <div id="wc-tab-callups" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>⚽ Esquema &amp; Campinho da Seleção</h2>
+                <small class="muted" id="wc-formation-desc">Escolha o esquema tático da Seleção</small>
+              </div>
+              <div class="filter-pills" id="wc-formation-picker"></div>
+            </div>
+            <div class="pitch-2d" id="wc-pitch"></div>
+            <small class="muted" style="display:block;margin-top:8px;">⭐ Jogadores com borda dourada são convocados do seu clube! Clique em um reserva ao lado para colocá-lo em campo.</small>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>🎯 Próximo Jogo, Tática &amp; Banco</h2>
+            </div>
+            <div id="wc-next-match-box" class="squad-summary-box" style="margin-bottom:12px;"></div>
+            <div style="margin-bottom:14px;">
+              <label class="section-label">Postura Tática da Seleção</label>
+              <div class="fwc-tactic-pills" id="wc-tactic-options"></div>
+            </div>
+            <div>
+              <label class="section-label">🪑 Banco de Reservas da Seleção (clique para escalar)</label>
+              <div class="bench-grid" id="wc-bench-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>🏆 Chaveamento &amp; Calendário da Copa do Mundo</h2>
+              <small class="muted">Mata-mata em jogo único (com pênaltis em caso de empate): Oitavas → Quartas → Semifinal → Grande Final.</small>
+            </div>
+          </div>
+          <div id="wc-tab-bracket" class="cup-bracket"></div>
+        </div>
+      </div>
+
       <!-- ABA 1: PAINEL -->
       <div class="tab-pane active" id="tab-dashboard">
         <div id="onboarding-checklist" class="onboarding-card hidden"></div>
@@ -1140,7 +1195,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=39"></script>
-  <script src="game.js?v=39"></script>
+  <script src="game-data.js?v=40"></script>
+  <script src="game.js?v=40"></script>
 </body>
 </html>
