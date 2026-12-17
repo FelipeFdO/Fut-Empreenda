@@ -25,6 +25,7 @@ let squadPosFilter = "ALL";
 let squadStatusFilter = "ALL";
 let squadSearchQuery = "";
 let leagueCompView = "league";
+let infraSubView = "stadium";
 let statsScope = "league";
 let viewingDivIndex = null;
 let draggedPlayerId = null;
@@ -495,6 +496,10 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     clubName: clubName.trim(),
     clubUf: (typeof BRAZIL_STATES !== "undefined" && BRAZIL_STATES[clubUf]) ? clubUf : "SP",
     stadiumName: (stadiumName || "").trim() || `Arena ${clubName.trim()}`,
+    stadiumStyle: "classic",
+    stadiumSeatColor: "club",
+    stadiumSectors: { north: 1, south: 1, east: 1, west: 1, roof: 0 },
+    ctModules: { gym: 0, pool: 0, hotel: 0, dorm: 0, video: 0 },
     membersGoalRewardedSeason: 0,
     clubColor: finalCrest.primary,
     clubCrest: { ...finalCrest },
@@ -607,6 +612,10 @@ function loadState() {
       if (!parsed.countryLeague || !PLAYABLE_LEAGUES_CATALOG[parsed.countryLeague]) parsed.countryLeague = "BR";
       if (!parsed.clubUf || (typeof BRAZIL_STATES !== "undefined" && !BRAZIL_STATES[parsed.clubUf])) parsed.clubUf = "SP";
       if (!parsed.stadiumName) parsed.stadiumName = `Arena ${parsed.clubName || "Clube"}`;
+      if (!parsed.stadiumStyle) parsed.stadiumStyle = "classic";
+      if (!parsed.stadiumSeatColor) parsed.stadiumSeatColor = "club";
+      if (!parsed.stadiumSectors) parsed.stadiumSectors = { north: 1, south: 1, east: 1, west: 1, roof: 0 };
+      if (!parsed.ctModules) parsed.ctModules = { gym: 0, pool: 0, hotel: 0, dorm: 0, video: 0 };
       if (typeof parsed.membersGoalRewardedSeason !== "number") parsed.membersGoalRewardedSeason = 0;
       if (!parsed.infra) parsed.infra = {};
       ["stadium", "vip_boxes", "club_shop", "food_court", "pitch_lights", "training", "ct_defense", "ct_midfield", "ct_attack", "medical", "youth"].forEach(k => {
@@ -807,11 +816,64 @@ function getTotalPayroll() {
   return getSquadSalaryTotal() + getStaffSalaryTotal();
 }
 
+function getStadiumSectorsUpkeep() {
+  if (!state || !state.stadiumSectors || typeof STADIUM_SECTORS_CATALOG === "undefined") return 0;
+  return Object.keys(STADIUM_SECTORS_CATALOG).reduce((sum, key) => {
+    const cat = STADIUM_SECTORS_CATALOG[key];
+    const lvl = state.stadiumSectors[key] ?? cat.levels[0].level;
+    const found = cat.levels.find(l => l.level === lvl) || cat.levels[0];
+    return sum + (found.upkeep || 0);
+  }, 0);
+}
+
+function getCtModulesUpkeep() {
+  if (!state || !state.ctModules || typeof CT_MODULES_CATALOG === "undefined") return 0;
+  return Object.keys(CT_MODULES_CATALOG).reduce((sum, key) => {
+    const cat = CT_MODULES_CATALOG[key];
+    const lvl = state.ctModules[key] || 0;
+    const found = cat.levels.find(l => l.level === lvl) || cat.levels[0];
+    return sum + (found.upkeep || 0);
+  }, 0);
+}
+
+function getCtModulesOvrBonus() {
+  if (!state || !state.ctModules || typeof CT_MODULES_CATALOG === "undefined") return 0;
+  let b = 0;
+  ["gym", "hotel", "video"].forEach(k => {
+    const lvl = state.ctModules[k] || 0;
+    const found = CT_MODULES_CATALOG[k].levels.find(l => l.level === lvl);
+    if (found && found.ovrBonus) b += found.ovrBonus;
+  });
+  return b;
+}
+
+function getCtModulesRecoveryBonus() {
+  if (!state || !state.ctModules || typeof CT_MODULES_CATALOG === "undefined") return 0;
+  const lvl = state.ctModules.pool || 0;
+  const found = CT_MODULES_CATALOG.pool.levels.find(l => l.level === lvl);
+  return (found && found.recBonus) || 0;
+}
+
+function getEffectiveStadiumCapacity() {
+  const baseCap = INFRA_CATALOG.stadium.levels[(state.infra.stadium || 1) - 1].capacity;
+  if (!state || !state.stadiumSectors || typeof STADIUM_SECTORS_CATALOG === "undefined") return baseCap;
+  let extra = 0;
+  ["north", "south", "east", "west"].forEach(k => {
+    const cat = STADIUM_SECTORS_CATALOG[k];
+    const lvl = state.stadiumSectors[k] || 1;
+    const curr = cat.levels.find(l => l.level === lvl) || cat.levels[0];
+    const base = cat.levels[0];
+    extra += Math.max(0, (curr.cap || 0) - (base.cap || 0));
+  });
+  return baseCap + extra;
+}
+
 function getInfraUpkeepTotal() {
-  return Object.keys(INFRA_CATALOG).reduce((sum, key) => {
+  const baseUpkeep = Object.keys(INFRA_CATALOG).reduce((sum, key) => {
     const lvl = state.infra[key] || 1;
     return sum + INFRA_CATALOG[key].levels[lvl - 1].upkeep;
   }, 0);
+  return baseUpkeep + getStadiumSectorsUpkeep() + getCtModulesUpkeep();
 }
 
 function getInfraAssetValue() {
@@ -1231,8 +1293,12 @@ function getCurrentDivision() {
 
 // Curva de demanda realista para bilheteria (cresce junto com a base de sócios, divisão e Gramado LED!)
 function estimateTicketDemand(price, opponent) {
-  const stadium = INFRA_CATALOG.stadium.levels[(state.infra.stadium || 1) - 1];
+  const stadiumCap = getEffectiveStadiumCapacity();
   const lights = INFRA_CATALOG.pitch_lights.levels[(state.infra.pitch_lights || 1) - 1];
+  const roofLvl = (state.stadiumSectors && state.stadiumSectors.roof) || 0;
+  const roofBoost = (typeof STADIUM_SECTORS_CATALOG !== "undefined" && STADIUM_SECTORS_CATALOG.roof.levels[roofLvl])
+    ? (STADIUM_SECTORS_CATALOG.roof.levels[roofLvl].occBoost || 0)
+    : 0;
   const oppPrestige = opponent ? opponent.prestige : 70;
   const divBoost = state.mode === "career" ? (state.divisionIndex || 0) * 5 : 8;
   const memberRatio = clamp(state.members / getMembersGoal(), 0.25, 1.4);
@@ -1241,12 +1307,12 @@ function estimateTicketDemand(price, opponent) {
   const fairPrice = 34 + (state.morale * 0.30) + ((oppPrestige - 60) * 0.4) + divBoost + (memberRatio * 12);
   const ratio = price / fairPrice;
 
-  // Base de sócios, fase do clube e Iluminação LED impulsionam a lotação
-  const crowdMomentum = 0.84 + memberRatio * 0.28 + (lights.attendanceBoost || 0);
+  // Base de sócios, fase do clube, Cobertura e Iluminação LED impulsionam a lotação
+  const crowdMomentum = 0.84 + memberRatio * 0.28 + (lights.attendanceBoost || 0) + roofBoost;
   let occupancy = crowdMomentum - Math.pow(Math.max(0, ratio - 0.58), 1.65) * 0.62;
   occupancy = clamp(occupancy, 0.14, 1.0);
 
-  const attendance = Math.round(stadium.capacity * occupancy);
+  const attendance = Math.round(stadiumCap * occupancy);
   const ticketOnly = attendance * price;
   const vipRev = getVipBoxRevenue();
   const foodRev = getFoodCourtRevenue(attendance);
@@ -1254,7 +1320,7 @@ function estimateTicketDemand(price, opponent) {
   const moraleDelta = price > fairPrice * 1.28 ? -3 : price < fairPrice * 0.76 ? 2 : 0;
 
   return {
-    capacity: stadium.capacity,
+    capacity: stadiumCap,
     attendance,
     occupancyPct: Math.round(occupancy * 100),
     ticketOnly,
@@ -1898,9 +1964,10 @@ function playCurrentRound() {
   const coachLevelBonus = (getCoachLevel(coach.id) - 1) * 0.2;
   const assistantBonus = state.staff && state.staff.assistant ? 1.0 : 0;
   const gkCoachBonus = state.staff && state.staff.gk_coach ? 0.9 : 0;
+  const ctModOvr = getCtModulesOvrBonus();
   const playerExtra = {
-    atk: form.atkBonus + coach.atkBonus + coachLevelBonus + assistantBonus + ctAtkBonus + ctMidBonus * 0.5 + roleAtk + scoutBonus,
-    def: form.defBonus + coach.defBonus + coachLevelBonus + assistantBonus + gkCoachBonus + ctDefBonus + ctMidBonus * 0.5 + roleDef + scoutBonus
+    atk: form.atkBonus + coach.atkBonus + coachLevelBonus + assistantBonus + ctModOvr + ctAtkBonus + ctMidBonus * 0.5 + roleAtk + scoutBonus,
+    def: form.defBonus + coach.defBonus + coachLevelBonus + assistantBonus + gkCoachBonus + ctModOvr + ctDefBonus + ctMidBonus * 0.5 + roleDef + scoutBonus
   };
 
   // Simula o jogo do jogador
@@ -2041,7 +2108,7 @@ function playCurrentRound() {
   recordMatchPlayerStats(playerGoals, oppGoals);
 
   // Desgaste & recuperação realista (jogar 90 min sempre cansa no mínimo 6% de energia!)
-  const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus;
+  const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus + getCtModulesRecoveryBonus();
   const fitnessBonus = state.staff.fitness ? 6 : 0;
   const benchRelief = Math.round(getBenchBonus() * 1.5);
   const ctGrowth = INFRA_CATALOG.training.levels[(state.infra.training || 1) - 1].growthBonus;
@@ -2405,7 +2472,7 @@ function playCupStage() {
     state.morale = clamp(state.morale - 5, 15, 100);
   }
 
-  const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus;
+  const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus + getCtModulesRecoveryBonus();
   const fitnessBonus = state.staff.fitness ? 6 : 0;
   const cupDrain = Math.round((state.tactic === "offensive" ? 17 : state.tactic === "defensive" ? 11 : 14));
   const netCupDrain = Math.max(5, cupDrain - Math.round((medBonus + fitnessBonus) * 0.35));
@@ -2612,7 +2679,7 @@ function playLibertadoresStage() {
     state.morale = clamp(state.morale - 4, 15, 100);
   }
 
-  const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus;
+  const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus + getCtModulesRecoveryBonus();
   const fitnessBonus = state.staff.fitness ? 6 : 0;
   const libDrain = Math.round((state.tactic === "offensive" ? 18 : state.tactic === "defensive" ? 12 : 15));
   const netLibDrain = Math.max(6, libDrain - Math.round((medBonus + fitnessBonus) * 0.35));
@@ -2768,7 +2835,7 @@ function playWorldCupStage() {
     }
   }
 
-  const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus;
+  const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus + getCtModulesRecoveryBonus();
   const fitnessBonus = state.staff.fitness ? 6 : 0;
   const netDrain = Math.max(6, 15 - Math.round((medBonus + fitnessBonus) * 0.35));
   state.squad.forEach(p => {
@@ -4341,7 +4408,79 @@ function renderFinances() {
   }
 }
 
+function setInfraSubView(view = "stadium") {
+  infraSubView = view;
+  document.querySelectorAll("#infra-subtabs .pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.infraView === view);
+  });
+  const pSt = document.getElementById("infra-panel-stadium");
+  const pCt = document.getElementById("infra-panel-ct");
+  const pTr = document.getElementById("infra-panel-trophies");
+  if (pSt) pSt.classList.toggle("hidden", view !== "stadium");
+  if (pCt) pCt.classList.toggle("hidden", view !== "ct");
+  if (pTr) pTr.classList.toggle("hidden", view !== "trophies");
+}
+
+function setStadiumStyle(styleId) {
+  if (!state) return;
+  state.stadiumStyle = styleId;
+  saveState();
+  renderInfraAndMarketing();
+}
+
+function setStadiumSeatColor(colorId) {
+  if (!state) return;
+  state.stadiumSeatColor = colorId;
+  saveState();
+  renderInfraAndMarketing();
+}
+
+function upgradeStadiumSector(sectorId) {
+  if (!state || typeof STADIUM_SECTORS_CATALOG === "undefined") return;
+  const cat = STADIUM_SECTORS_CATALOG[sectorId];
+  if (!cat) return;
+  if (!state.stadiumSectors) state.stadiumSectors = { north: 1, south: 1, east: 1, west: 1, roof: 0 };
+  const currLvl = state.stadiumSectors[sectorId] ?? cat.levels[0].level;
+  const currIdx = cat.levels.findIndex(l => l.level === currLvl);
+  const next = cat.levels[currIdx + 1];
+  if (!next) return;
+  if (state.cash < next.cost) {
+    showToast("Caixa insuficiente para expandir este setor do estádio!");
+    return;
+  }
+  state.cash -= next.cost;
+  state.transferNetRound -= next.cost;
+  state.stadiumSectors[sectorId] = next.level;
+  addNews(`🧱 Obra no Estádio! ${cat.name} evoluído para ${next.label} (${formatMoney(next.cost)}).`);
+  showToast(`${cat.name} atualizado para ${next.label}!`);
+  saveState();
+  renderAll();
+}
+
+function upgradeCtModule(modId) {
+  if (!state || typeof CT_MODULES_CATALOG === "undefined") return;
+  const cat = CT_MODULES_CATALOG[modId];
+  if (!cat) return;
+  if (!state.ctModules) state.ctModules = { gym: 0, pool: 0, hotel: 0, dorm: 0, video: 0 };
+  const currLvl = state.ctModules[modId] || 0;
+  const currIdx = cat.levels.findIndex(l => l.level === currLvl);
+  const next = cat.levels[currIdx + 1];
+  if (!next) return;
+  if (state.cash < next.cost) {
+    showToast("Caixa insuficiente para construir este módulo do CT!");
+    return;
+  }
+  state.cash -= next.cost;
+  state.transferNetRound -= next.cost;
+  state.ctModules[modId] = next.level;
+  addNews(`🏗️ Obra no CT! ${cat.name} inaugurado: ${next.label} (${formatMoney(next.cost)}).`);
+  showToast(`${cat.name} construído: ${next.label}!`);
+  saveState();
+  renderAll();
+}
+
 function renderInfraAndMarketing() {
+  setInfraSubView(infraSubView);
   const slider = document.getElementById("ticket-slider");
   slider.value = state.ticketPrice;
   document.getElementById("ticket-price-display").textContent = formatMoney(state.ticketPrice);
@@ -4352,10 +4491,92 @@ function renderInfraAndMarketing() {
   const shopRev = getClubShopRevenue();
   const lightsLvl = INFRA_CATALOG.pitch_lights.levels[(state.infra.pitch_lights || 1) - 1];
   const stLvl = state.infra.stadium || 1;
+  const sectors = state.stadiumSectors || { north: 1, south: 1, east: 1, west: 1, roof: 0 };
+  const ctMods = state.ctModules || { gym: 0, pool: 0, hotel: 0, dorm: 0, video: 0 };
 
   const stageEl = document.getElementById("stadium-visual-stage");
   if (stageEl) {
-    stageEl.innerHTML = renderStadiumSVG(state.infra, state.clubCrest, state.clubName);
+    stageEl.innerHTML = typeof renderModularStadiumSVG === "function"
+      ? renderModularStadiumSVG(state.infra, sectors, state.stadiumStyle || "classic", state.stadiumSeatColor || "club", state.clubCrest, state.stadiumName || state.clubName)
+      : renderStadiumSVG(state.infra, state.clubCrest, state.clubName);
+  }
+  const stylePickerEl = document.getElementById("stadium-style-picker");
+  if (stylePickerEl && typeof STADIUM_STYLES_CATALOG !== "undefined") {
+    stylePickerEl.innerHTML = STADIUM_STYLES_CATALOG.map(s => `
+      <button type="button" class="pill ${(state.stadiumStyle || "classic") === s.id ? "active" : ""}" onclick="setStadiumStyle('${s.id}')">${s.label}</button>
+    `).join("");
+  }
+  const seatPickerEl = document.getElementById("stadium-seat-picker");
+  if (seatPickerEl && typeof STADIUM_SEAT_COLORS !== "undefined") {
+    seatPickerEl.innerHTML = STADIUM_SEAT_COLORS.map(c => `
+      <button type="button" class="pill ${(state.stadiumSeatColor || "club") === c.id ? "active" : ""}" onclick="setStadiumSeatColor('${c.id}')">${c.label}</button>
+    `).join("");
+  }
+  const sectorsListEl = document.getElementById("stadium-sectors-list");
+  if (sectorsListEl && typeof STADIUM_SECTORS_CATALOG !== "undefined") {
+    sectorsListEl.innerHTML = Object.keys(STADIUM_SECTORS_CATALOG).map(k => {
+      const cat = STADIUM_SECTORS_CATALOG[k];
+      const currLvl = sectors[k] ?? cat.levels[0].level;
+      const currIdx = cat.levels.findIndex(l => l.level === currLvl);
+      const curr = cat.levels[currIdx] || cat.levels[0];
+      const next = cat.levels[currIdx + 1];
+      return `
+        <div class="infra-card">
+          <div>
+            <h4>${cat.name} <span class="badge badge-info">Nível ${curr.level}/${cat.levels[cat.levels.length - 1].level}</span></h4>
+            <p>${cat.desc}</p>
+            <p style="margin-top:4px;color:#e2e8f0;">Atual: <strong>${curr.label}</strong> &bull; Manutenção: <span class="neg-val">${formatMoney(curr.upkeep)}/rod.</span></p>
+            ${next ? `<p style="margin-top:2px;color:#6ee7b7;">Próximo: ${next.label} (Manutenção: ${formatMoney(next.upkeep)}/rod.)</p>` : `<p style="margin-top:2px;color:#fbbf24;">Setor no nível máximo!</p>`}
+          </div>
+          ${next
+            ? `<button class="btn btn-primary btn-sm" onclick="upgradeStadiumSector('${k}')" ${state.cash < next.cost ? "disabled" : ""}>Construir ${formatMoney(next.cost)}</button>`
+            : `<span class="badge badge-success">MAX</span>`
+          }
+        </div>
+      `;
+    }).join("");
+  }
+
+  // Planta do CT + Módulos Físicos do CT
+  const ctStageEl = document.getElementById("ct-visual-stage");
+  if (ctStageEl && typeof renderCTMapSVG === "function") {
+    ctStageEl.innerHTML = renderCTMapSVG(state.infra, ctMods, state.clubCrest);
+  }
+  const ctUpkeepOnly = getCtModulesUpkeep() + ["training", "ct_defense", "ct_midfield", "ct_attack", "medical", "youth"].reduce((s, k) => s + INFRA_CATALOG[k].levels[(state.infra[k] || 1) - 1].upkeep, 0);
+  const ctBadge = document.getElementById("ct-upkeep-badge");
+  if (ctBadge) ctBadge.textContent = `Manutenção do CT: ${formatMoney(ctUpkeepOnly)}/rod.`;
+  const ctKpis = document.getElementById("ct-summary-kpis");
+  if (ctKpis) {
+    ctKpis.innerHTML = `
+      <div class="line-item"><span>🏋️ Bônus OVR dos Módulos do CT</span><strong class="pos-val">+${getCtModulesOvrBonus().toFixed(1)} OVR</strong></div>
+      <div class="line-item"><span>🏊 Recuperação Extra (Piscina/Crio)</span><strong class="pos-val">+${getCtModulesRecoveryBonus()}% energia</strong></div>
+      <div class="line-item"><span>🏠 Bônus OVR na Base (Alojamento)</span><strong class="pos-val">+${ctMods.dorm || 0} OVR</strong></div>
+      <div class="line-item"><span>💸 Custo Mensal/Rodada do CT</span><strong class="neg-val">${formatMoney(ctUpkeepOnly)}/rod.</strong></div>
+    `;
+  }
+  const ctModListEl = document.getElementById("ct-modules-list");
+  if (ctModListEl && typeof CT_MODULES_CATALOG !== "undefined") {
+    ctModListEl.innerHTML = Object.keys(CT_MODULES_CATALOG).map(k => {
+      const cat = CT_MODULES_CATALOG[k];
+      const currLvl = ctMods[k] || 0;
+      const currIdx = cat.levels.findIndex(l => l.level === currLvl);
+      const curr = cat.levels[currIdx] || cat.levels[0];
+      const next = cat.levels[currIdx + 1];
+      return `
+        <div class="infra-card">
+          <div>
+            <h4>${cat.name} <span class="badge badge-info">Nível ${curr.level}/3</span></h4>
+            <p>${cat.desc}</p>
+            <p style="margin-top:4px;color:#e2e8f0;">Atual: <strong>${curr.label}</strong> &bull; Manutenção: <span class="neg-val">${formatMoney(curr.upkeep)}/rod.</span></p>
+            ${next ? `<p style="margin-top:2px;color:#6ee7b7;">Próximo: ${next.label} (Manutenção: ${formatMoney(next.upkeep)}/rod.)</p>` : `<p style="margin-top:2px;color:#fbbf24;">Módulo no nível máximo!</p>`}
+          </div>
+          ${next
+            ? `<button class="btn btn-primary btn-sm" onclick="upgradeCtModule('${k}')" ${state.cash < next.cost ? "disabled" : ""}>Construir ${formatMoney(next.cost)}</button>`
+            : `<span class="badge badge-success">MAX</span>`
+          }
+        </div>
+      `;
+    }).join("");
   }
   const stBadge = document.getElementById("stadium-level-badge");
   if (stBadge) {
@@ -7100,6 +7321,14 @@ function debugAction(action, arg = null) {
         state.infra[k] = INFRA_CATALOG[k].levels.length;
       });
       showToast("🛠️ Toda a infraestrutura elevada ao Nível 4!");
+      break;
+    case "maxStadiumSectors":
+      state.stadiumSectors = { north: 3, south: 3, east: 3, west: 3, roof: 2 };
+      showToast("🛠️ 🏟️ Todos os setores do Estádio (Norte, Sul, Leste, Oeste + Teto Retrátil) construídos!");
+      break;
+    case "maxCtModules":
+      state.ctModules = { gym: 3, pool: 3, hotel: 3, dorm: 3, video: 3 };
+      showToast("🛠️ 🏋️ Todos os 5 prédios do CT (Academia, Piscina, Hotel, Alojamento e Vídeo) construídos!");
       break;
     case "boostSquad":
       state.squad.forEach(p => {

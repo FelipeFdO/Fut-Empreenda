@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=46" />
+  <link rel="stylesheet" href="styles.css?v=48" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
@@ -697,45 +697,55 @@
         </div>
       </div>
 
-      <!-- ABA 5: ESTÁDIO, NEGÓCIOS & CT -->
+      <!-- ABA 5: ESTÁDIO, MONTAR CT & SALA DE TROFÉUS -->
       <div class="tab-pane" id="tab-infra">
-        <div class="card" style="margin-bottom:16px;">
-          <div class="card-header">
-            <div>
-              <h2>🏟️ Meu Estádio &amp; Arena de Negócios</h2>
-              <small class="muted">A arena evolui visualmente a cada obra: arquibancadas, camarotes VIP, loja oficial, praça de alimentação e iluminação LED!</small>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <span class="badge badge-info" id="stadium-level-badge">Arena Nível 1</span>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-rename-stadium" onclick="renameClubStadium()">✏️ Renomear Estádio</button>
-            </div>
-          </div>
-          <div class="stadium-showcase-grid">
-            <div id="stadium-visual-stage" class="stadium-visual-stage"></div>
-            <div id="stadium-business-kpis" class="stadium-kpi-list"></div>
-          </div>
+        <div class="comp-switcher-bar" id="infra-subtabs">
+          <button type="button" class="pill active" data-infra-view="stadium" onclick="setInfraSubView('stadium')">🏟️ Montar Estádio &amp; Negócios</button>
+          <button type="button" class="pill" data-infra-view="ct" onclick="setInfraSubView('ct')">🏋️ Montar o CT &amp; Base</button>
+          <button type="button" class="pill" data-infra-view="trophies" onclick="setInfraSubView('trophies')">🏛️ Sala de Troféus</button>
         </div>
 
-        <div class="card" id="trophy-room-card" style="margin-bottom:16px;">
-          <div class="card-header">
-            <div>
-              <h2>🏛️ Sala de Troféus do Clube</h2>
-              <small class="muted">Cada taça conquistada (Ligas, Copas, Continental e Mundial) fica eternizada na galeria do seu estádio!</small>
-            </div>
-            <span class="badge badge-warning" id="trophy-count-badge">🏆 0 Conquistas</span>
-          </div>
-          <div id="trophy-shelf" class="trophy-shelf"></div>
-          <div style="margin-top:12px;">
-            <small class="muted" style="display:block;margin-bottom:6px;font-weight:700;">🎯 Galeria de Metas Históricas:</small>
-            <div id="trophy-checklist" class="trophy-checklist"></div>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="card">
+        <!-- SUB-PAINEL 1: ESTÁDIO MODULAR & NEGÓCIOS -->
+        <div id="infra-panel-stadium">
+          <div class="card" style="margin-bottom:16px;">
             <div class="card-header">
-              <h2>🎟️ Bilheteria &amp; Sócio-Torcedor</h2>
+              <div>
+                <h2>🏟️ Meu Estádio — Construtor Modular</h2>
+                <small class="muted">Escolha o estilo da arena, a cor das cadeiras e expanda cada arquibancada (Norte, Sul, Leste, Oeste e Cobertura)!</small>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="badge badge-info" id="stadium-level-badge">Arena Nível 1</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-rename-stadium" onclick="renameClubStadium()">✏️ Renomear Estádio</button>
+              </div>
             </div>
+            <div class="stadium-showcase-grid">
+              <div id="stadium-visual-stage" class="stadium-visual-stage"></div>
+              <div id="stadium-business-kpis" class="stadium-kpi-list"></div>
+            </div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);align-items:center;">
+              <div>
+                <small class="muted" style="display:block;margin-bottom:4px;font-weight:700;">🎨 Estilo da Arena:</small>
+                <div class="filter-pills" id="stadium-style-picker"></div>
+              </div>
+              <div>
+                <small class="muted" style="display:block;margin-bottom:4px;font-weight:700;">💺 Cor das Cadeiras:</small>
+                <div class="filter-pills" id="stadium-seat-picker"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header">
+              <h2>🧱 Montar Setores do Estádio (Norte, Sul, Leste, Oeste &amp; Cobertura)</h2>
+            </div>
+            <div id="stadium-sectors-list" class="infra-list"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2>🎟️ Bilheteria &amp; Sócio-Torcedor</h2>
+              </div>
             <div class="pricing-box">
               <div class="pricing-header">
                 <label for="ticket-slider"><strong>Preço do Ingresso (Jogos em Casa)</strong></label>
@@ -773,15 +783,58 @@
             <div id="stadium-infra-list" class="infra-list"></div>
           </div>
         </div>
+        </div>
 
-        <div class="card" style="margin-top:16px;">
-          <div class="card-header">
-            <h2>🏋️ Centro de Treinamento, DM &amp; Academia de Base</h2>
+        <!-- SUB-PAINEL 2: MONTAR O CT & BASE -->
+        <div id="infra-panel-ct" class="hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header">
+              <div>
+                <h2>🏋️ Planta do Centro de Treinamento (CT)</h2>
+                <small class="muted">Construa novos prédios físicos no seu CT (Academia, Piscina/Crioterapia, Hotel, Alojamento da Base e Sala de Vídeo) — atenção ao custo de manutenção!</small>
+              </div>
+              <span class="badge badge-warning" id="ct-upkeep-badge">Manutenção CT: R$ 0/rod.</span>
+            </div>
+            <div class="stadium-showcase-grid">
+              <div id="ct-visual-stage" class="stadium-visual-stage"></div>
+              <div id="ct-summary-kpis" class="stadium-kpi-list"></div>
+            </div>
           </div>
-          <p class="muted">
-            Invista no <strong>CT Geral</strong> ou em setores específicos (<strong>Defesa</strong>, <strong>Meio-Campo</strong> ou <strong>Ataque</strong>), além do <strong>Departamento Médico</strong> e da <strong>Base</strong>.
-          </p>
-          <div id="infra-list" class="infra-list"></div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header">
+              <h2>🏗️ Prédios &amp; Módulos Físicos do CT</h2>
+            </div>
+            <div id="ct-modules-list" class="infra-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>⚙️ Setores Técnicos, DM &amp; Academia de Base</h2>
+            </div>
+            <p class="muted">
+              Evolua o <strong>CT Geral</strong>, setores específicos (<strong>Defesa</strong>, <strong>Meio-Campo</strong> ou <strong>Ataque</strong>), <strong>Departamento Médico</strong> e <strong>Base</strong>.
+            </p>
+            <div id="infra-list" class="infra-list"></div>
+          </div>
+        </div>
+
+        <!-- SUB-PAINEL 3: SALA DE TROFÉUS -->
+        <div id="infra-panel-trophies" class="hidden">
+          <div class="card" id="trophy-room-card">
+            <div class="card-header">
+              <div>
+                <h2>🏛️ Sala de Troféus do Clube</h2>
+                <small class="muted">Cada taça conquistada (Ligas, Copas, Continental, Mundial e Copa do Mundo) fica eternizada na galeria do seu clube!</small>
+              </div>
+              <span class="badge badge-warning" id="trophy-count-badge">🏆 0 Conquistas</span>
+            </div>
+            <div id="trophy-shelf" class="trophy-shelf"></div>
+            <div style="margin-top:12px;">
+              <small class="muted" style="display:block;margin-bottom:6px;font-weight:700;">🎯 Galeria de Metas Históricas:</small>
+              <div id="trophy-checklist" class="trophy-checklist"></div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1232,6 +1285,8 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('maxMorale')">Moral 100%</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('maxEnergy')">Energia 100% + Curar DM</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="debugAction('maxInfra')">Maximizar Infra (Nível 4)</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('maxStadiumSectors')">🏟️ Construir Estádio Completo</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('maxCtModules')">🏋️ Montar CT Completo</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('boostSquad')">+5 OVR no Elenco (até 120)</button>
           </div>
         </div>
@@ -1283,10 +1338,11 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=46"></script>
-  <script src="data-br2026.js?v=46"></script>
-  <script src="data-brazil-map.js?v=47"></script>
-  <script src="match-2d.js?v=46"></script>
-  <script src="game.js?v=46"></script>
+  <script src="game-data.js?v=48"></script>
+  <script src="data-br2026.js?v=48"></script>
+  <script src="data-brazil-map.js?v=48"></script>
+  <script src="match-2d.js?v=48"></script>
+  <script src="stadium-ct-builder.js?v=48"></script>
+  <script src="game.js?v=48"></script>
 </body>
 </html>
