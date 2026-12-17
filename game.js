@@ -1825,7 +1825,7 @@ function playCurrentRound() {
 
   // Prêmio de TV/desempenho básico por ponto conquistado (escalado pela divisão no Modo Carreira)
   const divNow = getCurrentDivision();
-  const tvScale = divNow ? divNow.tvScale : 1.0;
+  const tvScale = (divNow && typeof divNow.tvScale === "number") ? divNow.tvScale : 1.0;
   const tvBonus = Math.round((outcome === "W" ? 65000 : outcome === "D" ? 35000 : 20000) * tvScale);
   const sponsorAndPrizes = sponsorRevenue + tvBonus;
 

@@ -5,25 +5,25 @@ const BR2026_DIVISIONS = [
   {
     id: "D", name: "Série D (2026)", badge: "4ª Divisão • 20 Clubes",
     ovrOffset: -10, initialCash: 650000, initialMembers: 650,
-    tvQuota: 35000, promoteSlots: 4, relegateSlots: 0,
+    tvQuota: 35000, tvScale: 0.65, promoteSlots: 4, relegateSlots: 0,
     promotionPrize: 450000, titlePrize: 650000
   },
   {
     id: "C", name: "Série C (2026)", badge: "3ª Divisão • 20 Clubes",
     ovrOffset: -6, initialCash: 950000, initialMembers: 1300,
-    tvQuota: 58000, promoteSlots: 4, relegateSlots: 4,
+    tvQuota: 58000, tvScale: 0.85, promoteSlots: 4, relegateSlots: 4,
     promotionPrize: 750000, titlePrize: 950000
   },
   {
     id: "B", name: "Série B (2026)", badge: "2ª Divisão • 20 Clubes",
     ovrOffset: -2, initialCash: 1450000, initialMembers: 2400,
-    tvQuota: 95000, promoteSlots: 4, relegateSlots: 4,
+    tvQuota: 95000, tvScale: 1.15, promoteSlots: 4, relegateSlots: 4,
     promotionPrize: 1200000, titlePrize: 1500000
   },
   {
     id: "A", name: "Série A (2026)", badge: "Elite • 20 Clubes",
     ovrOffset: 2, initialCash: 2200000, initialMembers: 4200,
-    tvQuota: 165000, promoteSlots: 0, relegateSlots: 4,
+    tvQuota: 165000, tvScale: 1.55, promoteSlots: 0, relegateSlots: 4,
     promotionPrize: 0, titlePrize: 2500000
   }
 ];
