@@ -2587,3 +2587,46 @@ body[data-theme="prancheta"] .btn-primary {
   border: 1px solid var(--border);
   border-radius: 12px;
 }
+
+
+/* Fase 2: Mapa do Brasil, Logística de Viagens e Estádio na Partida */
+.travel-map-box {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.brazil-map-svg {
+  width: 112px;
+  height: 112px;
+  display: block;
+}
+.travel-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+}
+.match-stadium-banner {
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+@media (max-width: 560px) {
+  .travel-map-box {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+}

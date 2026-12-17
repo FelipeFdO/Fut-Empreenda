@@ -374,7 +374,7 @@ function getAllWorldClubIds(targetState = state) {
 }
 
 // ===================== CRIAÇÃO DO ESTADO INICIAL =====================
-function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode = "challenge", countryLeague = "BR", br2026StartDiv = 0, classOpponents = [] }) {
+function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode = "challenge", countryLeague = "BR", br2026StartDiv = 0, clubUf = "SP", stadiumName = "", classOpponents = [] }) {
   const seedNorm = seed.trim().toUpperCase() || "TURMA-2026";
   const rngInit = hashSeed(seedNorm);
   const isFullBr2026 = mode === "br2026";
@@ -493,6 +493,9 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     rngState: rngInit,
     managerName: managerName.trim(),
     clubName: clubName.trim(),
+    clubUf: (typeof BRAZIL_STATES !== "undefined" && BRAZIL_STATES[clubUf]) ? clubUf : "SP",
+    stadiumName: (stadiumName || "").trim() || `Arena ${clubName.trim()}`,
+    membersGoalRewardedSeason: 0,
     clubColor: finalCrest.primary,
     clubCrest: { ...finalCrest },
     round: 1,
@@ -602,6 +605,9 @@ function loadState() {
       if (!parsed.coachId) parsed.coachId = "coach_base";
       if (!parsed.staff) parsed.staff = { fitness: false, analyst: false, scout: false };
       if (!parsed.countryLeague || !PLAYABLE_LEAGUES_CATALOG[parsed.countryLeague]) parsed.countryLeague = "BR";
+      if (!parsed.clubUf || (typeof BRAZIL_STATES !== "undefined" && !BRAZIL_STATES[parsed.clubUf])) parsed.clubUf = "SP";
+      if (!parsed.stadiumName) parsed.stadiumName = `Arena ${parsed.clubName || "Clube"}`;
+      if (typeof parsed.membersGoalRewardedSeason !== "number") parsed.membersGoalRewardedSeason = 0;
       if (!parsed.infra) parsed.infra = {};
       ["stadium", "vip_boxes", "club_shop", "food_court", "pitch_lights", "training", "ct_defense", "ct_midfield", "ct_attack", "medical", "youth"].forEach(k => {
         if (!parsed.infra[k]) parsed.infra[k] = 1;
@@ -1124,11 +1130,33 @@ function simulateOtherDivisionsRound(roundIdx) {
 }
 
 function getMembersGoal() {
-  if (!state || state.mode !== "career") return 4000;
-  const byDiv = [2500, 4000, 6500, 10000];
-  const base = byDiv[clamp(state.divisionIndex || 0, 0, 3)] || 4000;
-  const extraSeasons = state.divisionIndex === 3 && state.season > 4 ? (state.season - 4) * 2000 : 0;
-  return base + extraSeasons;
+  if (!state) return 4000;
+  const byDiv = [2200, 3800, 6200, 9500];
+  const divBase = state.mode === "career"
+    ? (byDiv[clamp(state.divisionIndex || 0, 0, 3)] || 4000)
+    : 3500;
+  const ovrNow = typeof getTeamEffectiveOvr === "function" ? getTeamEffectiveOvr() : 68;
+  const ovrFactor = Math.max(0, Math.round((ovrNow - 64) * 160));
+  const stLvl = (state.infra && state.infra.stadium) || 1;
+  const stadiumFactor = (stLvl - 1) * 900;
+  const starsCount = Array.isArray(state.squad) ? state.squad.filter(p => p.isStar || p.isLegend).length : 0;
+  const trophyCount = Array.isArray(state.trophies) ? state.trophies.length : 0;
+  const prestigeFactor = starsCount * 400 + trophyCount * 600;
+  const raw = divBase + ovrFactor + stadiumFactor + prestigeFactor;
+  return Math.max(2000, Math.round(raw / 500) * 500);
+}
+
+function renameClubStadium() {
+  if (!state) return;
+  const current = state.stadiumName || `Arena ${state.clubName}`;
+  const next = prompt("Digite o novo nome do seu Estádio:", current);
+  if (next === null) return;
+  const trimmed = next.trim().slice(0, 36);
+  if (!trimmed) return;
+  state.stadiumName = trimmed;
+  saveState();
+  showToast(`🏟️ Estádio renomeado para: ${trimmed}!`);
+  renderAll();
 }
 
 function recordTrophy(label) {
@@ -1831,7 +1859,12 @@ function playCurrentRound() {
 
   const salaryExpense = getTotalPayroll();
   const upkeepExpense = getInfraUpkeepTotal();
-  const fixedCosts = salaryExpense + upkeepExpense;
+  const isBrLeague = (state.countryLeague || "BR") === "BR";
+  const travelInfo = (isBrLeague && typeof computeBrazilTravel === "function")
+    ? computeBrazilTravel(getClubUf(getClubById("player"), state), getClubUf(opponent, state), isHome)
+    : { isHome, km: 0, cost: 0, extraFatigue: 0, label: isHome ? "🏟️ Em Casa" : "✈️ Fora de Casa" };
+  const travelExpense = travelInfo.cost || 0;
+  const fixedCosts = salaryExpense + upkeepExpense + travelExpense;
   const interestExpense = Math.round(state.debt * GAME_CONFIG.LOAN_INTEREST_RATE);
 
   const operationalNet = ticketRevenue + memberRevenue + sponsorAndPrizes - fixedCosts - interestExpense;
@@ -1904,8 +1937,23 @@ function playCurrentRound() {
   const trainGrowthMult = state.training === "intensive" ? 2.0 : state.training === "recovery" ? 0.4 : 1.0;
 
   // DM + Preparador reduzem o desgaste em campo (sem jamais virar ganho de energia jogando 90 min!)
+  // Viagem interestadual fora de casa adiciona desgaste extra (DM nível 4 reduz 35%)
+  const travelFatigue = travelInfo.extraFatigue
+    ? Math.max(1, Math.round(travelInfo.extraFatigue * ((state.infra.medical || 1) >= 4 ? 0.65 : 1)))
+    : 0;
   const starterMitigation = Math.round((medBonus + fitnessBonus) * 0.45) + benchRelief;
-  const netStarterDrain = Math.max(6, tacticDrain - starterMitigation - (trainRecovery > 0 ? Math.round(trainRecovery * 0.4) : trainRecovery));
+  const netStarterDrain = Math.max(6, tacticDrain + travelFatigue - starterMitigation - (trainRecovery > 0 ? Math.round(trainRecovery * 0.4) : trainRecovery));
+  if (travelExpense > 0) {
+    addNews(`✈️ Logística (${travelInfo.fromUf} → ${travelInfo.toUf}, ${travelInfo.km} km): custo ${formatMoney(travelExpense)}${travelFatigue > 0 ? ` e -${travelFatigue}% energia extra na viagem.` : "."}`);
+  }
+  // Bônus ao bater a Meta Dinâmica de Sócios da temporada!
+  const dynGoal = getMembersGoal();
+  if (state.members >= dynGoal && state.membersGoalRewardedSeason !== state.season) {
+    state.membersGoalRewardedSeason = state.season;
+    state.cash += 150000;
+    state.morale = clamp(state.morale + 4, 15, 100);
+    addNews(`🎯 META DE SÓCIOS BATIDA (${dynGoal.toLocaleString("pt-BR")} sócios)! Bônus da diretoria: +R$ 150.000 e +4% moral!`);
+  }
 
   let hadInjury = false;
   const lightsInjRed = isHome ? (INFRA_CATALOG.pitch_lights.levels[(state.infra.pitch_lights || 1) - 1].injuryReduction || 0) : 0;
@@ -2856,6 +2904,20 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
   const goalFlash = document.getElementById("live-goal-flash");
 
   title.textContent = modalTitle || "Dia de Jogo";
+  const stadiumBanner = document.getElementById("match-stadium-banner");
+  if (stadiumBanner) {
+    if (dreEntry && dreEntry.isFifaWc) {
+      stadiumBanner.textContent = `🏟️ Sede Oficial FIFA • Copa do Mundo`;
+    } else if (typeof getClubStadiumName === "function") {
+      const stName = getClubStadiumName(homeClub, state);
+      const stUf = (state.countryLeague || "BR") === "BR" && !dreEntry.isWorldCup && !dreEntry.isLib
+        ? ` • ${getClubUf(homeClub, state)}`
+        : "";
+      stadiumBanner.textContent = `🏟️ Estádio: ${stName}${stUf}`;
+    } else {
+      stadiumBanner.textContent = "";
+    }
+  }
   clock.textContent = "00'";
   fill.style.width = "0%";
   eventsBox.innerHTML = "";
@@ -3569,6 +3631,36 @@ function renderDashboard() {
         <span>OVR ${away.isPlayer ? getTeamEffectiveOvr().toFixed(1) : away.ovr}</span>
       </div>
     `;
+
+    const travelBox = document.getElementById("travel-map-box");
+    if (travelBox && typeof getClubStadiumName === "function") {
+      const isBr = (state.countryLeague || "BR") === "BR" && !pendingCwc && !pendingLib;
+      const stadiumName = getClubStadiumName(home, state);
+      if (isBr) {
+        const myUf = getClubUf(getClubById("player"), state);
+        const destUf = getClubUf(home, state);
+        const tr = computeBrazilTravel(myUf, destUf, isHome);
+        travelBox.classList.remove("hidden");
+        travelBox.innerHTML = `
+          ${renderBrazilTravelMapSVG(myUf, destUf, isHome)}
+          <div class="travel-info-col">
+            <div><strong>🏟️ Local:</strong> ${stadiumName} (${destUf})</div>
+            <div><strong>🗺️ Logística:</strong> ${tr.label}</div>
+            ${!isHome ? `
+              <div><strong>📏 Distância:</strong> ${tr.km.toLocaleString("pt-BR")} km &bull; <strong>Custo:</strong> <span class="neg-val">${formatMoney(tr.cost)}</span></div>
+              <div><strong>🔋 Desgaste de Viagem:</strong> ${tr.extraFatigue > 0 ? `<span class="neg-val">-${tr.extraFatigue}% energia nos titulares</span>` : `<span class="pos-val">0% (viagem curta!)</span>`}</div>
+            ` : `<div><span class="pos-val">✅ Sem custo de viagem e sem desgaste extra!</span></div>`}
+          </div>
+        `;
+      } else {
+        travelBox.classList.remove("hidden");
+        travelBox.innerHTML = `
+          <div style="grid-column:1 / -1;font-size:0.84rem;text-align:center;">
+            <strong>🏟️ Estádio da Partida:</strong> ${stadiumName}
+          </div>
+        `;
+      }
+    }
   }
 
   const tacticNames = { offensive: "🔥 Ofensiva", balanced: "⚖️ Equilibrada", defensive: "🛡️ Defensiva" };
@@ -4074,7 +4166,8 @@ function renderInfraAndMarketing() {
   }
   const stBadge = document.getElementById("stadium-level-badge");
   if (stBadge) {
-    stBadge.textContent = `${INFRA_CATALOG.stadium.levels[stLvl - 1].label}`;
+    const customSt = state.stadiumName || `Arena ${state.clubName}`;
+    stBadge.textContent = `${customSt} • ${INFRA_CATALOG.stadium.levels[stLvl - 1].label}`;
   }
   const kpisEl = document.getElementById("stadium-business-kpis");
   if (kpisEl) {
@@ -5997,6 +6090,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const countryLeague = countryLeagueEl ? countryLeagueEl.value : "BR";
     const br26DivEl = document.getElementById("setup-br2026-div");
     const br2026StartDiv = br26DivEl ? Number(br26DivEl.value) : 0;
+    const clubUfEl = document.getElementById("setup-club-uf");
+    const clubUf = clubUfEl ? clubUfEl.value : "SP";
+    const stadiumNameEl = document.getElementById("setup-stadium-name");
+    const stadiumName = stadiumNameEl ? stadiumNameEl.value : "";
 
     let classOpponents = [];
     if (useClassOpps && countryLeague === "BR" && selectedMode !== "br2026" && selectedMode !== "worldcup_only") {
@@ -6013,6 +6110,8 @@ document.addEventListener("DOMContentLoaded", () => {
       mode: selectedMode,
       countryLeague,
       br2026StartDiv,
+      clubUf,
+      stadiumName,
       classOpponents
     });
     showScreen("game-screen");
