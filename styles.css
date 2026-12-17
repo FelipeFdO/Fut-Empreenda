@@ -2592,8 +2592,8 @@ body[data-theme="prancheta"] .btn-primary {
 /* Fase 2: Mapa do Brasil, Logística de Viagens e Estádio na Partida */
 .travel-map-box {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: 156px minmax(0, 1fr);
+  gap: 14px;
   align-items: center;
   margin: 10px 0;
   padding: 10px 12px;
@@ -2602,8 +2602,8 @@ body[data-theme="prancheta"] .btn-primary {
   border: 1px solid var(--border);
 }
 .brazil-map-svg {
-  width: 112px;
-  height: 112px;
+  width: 148px;
+  height: 148px;
   display: block;
 }
 .travel-info-col {
