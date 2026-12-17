@@ -2502,3 +2502,40 @@ body[data-theme="prancheta"] .btn-primary {
   border: 1px solid rgba(250, 204, 21, 0.45);
   font-size: 0.8rem;
 }
+
+
+/* Modal Central da Copa do Mundo (Convite + Escalação da Seleção) */
+.fwc-invite-banner {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.2), rgba(234, 179, 8, 0.16));
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  margin-bottom: 14px;
+}
+.fwc-lineup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.fwc-player-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+.fwc-player-row.from-club {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: rgba(250, 204, 21, 0.12);
+}
+.fwc-tactic-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}

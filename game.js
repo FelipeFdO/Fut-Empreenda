@@ -2469,7 +2469,8 @@ function playWorldCupStage() {
     operationalNet,
     endingCash: state.cash,
     isCup: true,
-    isWorldCup: true
+    isWorldCup: true,
+    isFifaWc: true
   };
   state.dreHistory.push(dreEntry);
 
@@ -2582,7 +2583,8 @@ function startNextCareerSeason() {
     state.worldCup = null;
     state.fifaWorldCup = null;
     state.scoutedClubs = {};
-    if (state.season % 4 === 0) {
+    const openedFifaWc = state.season % 4 === 0;
+    if (openedFifaWc) {
       createFifaWorldCup();
     }
     refreshMarket();
@@ -2592,6 +2594,7 @@ function startNextCareerSeason() {
     document.getElementById("end-modal").classList.add("hidden");
     switchTab("dashboard");
     renderAll();
+    if (openedFifaWc) openFifaWorldCupModal();
     return;
   }
 
@@ -2705,7 +2708,8 @@ function startNextCareerSeason() {
   state.worldCup = null;
   state.fifaWorldCup = null;
   state.scoutedClubs = {};
-  if (state.season % 4 === 0) {
+  const openedFifaWc = state.season % 4 === 0;
+  if (openedFifaWc) {
     createFifaWorldCup();
   }
 
@@ -2722,6 +2726,7 @@ function startNextCareerSeason() {
   document.getElementById("end-modal").classList.add("hidden");
   switchTab("dashboard");
   renderAll();
+  if (openedFifaWc) openFifaWorldCupModal();
   showToast(`Temporada ${state.season} iniciada — ${DIVISIONS_CATALOG[newDivIdx].name}!`);
 }
 
@@ -2787,8 +2792,10 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
 
   timeline.push({ min: 15, goal: false, text: "📢 Partida movimentada! As duas equipes estudam o adversário." });
   timeline.push({ min: 45, goal: false, text: "⏱️ Fim do 1º tempo! Equipes descem para o vestiário." });
-  if (topBench) {
+  if (topBench && !dreEntry.isFifaWc) {
     timeline.push({ min: 64, goal: false, text: `🔄 Substituição no ${state.clubName}: ${topBench.name} (OVR ${topBench.ovr}) entra descansado do banco!` });
+  } else if (dreEntry.isFifaWc) {
+    timeline.push({ min: 64, goal: false, text: `🔄 Substituições táticas nas Seleções! Ritmo intenso na Copa do Mundo!` });
   }
   timeline.push({ min: 76, goal: false, text: "🔥 Reta final de jogo! A torcida empurra das arquibancadas." });
   timeline.sort((a, b) => a.min - b.min);
@@ -2852,7 +2859,7 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
       <h3 style="margin-bottom:8px;">📑 Resumo Financeiro (${dreEntry.isCup ? dreEntry.round : `Rodada ${dreEntry.round}`})</h3>
       ${isHome ? `<div class="line-item"><span>🎟️ Bilheteria (${dreEntry.attendance.toLocaleString("pt-BR")} torcedores)</span><span class="pos-val">+ ${formatMoney(dreEntry.ticketRevenue)}</span></div>` : `<div class="line-item"><span>✈️ Jogo Fora de Casa (sem bilheteria)</span><span class="muted">R$ 0</span></div>`}
       ${!dreEntry.isCup ? `<div class="line-item"><span>👥 Sócio-Torcedor (${state.members.toLocaleString("pt-BR")} sócios)</span><span class="pos-val">+ ${formatMoney(dreEntry.memberRevenue)}</span></div>` : ""}
-      <div class="line-item"><span>${dreEntry.isWorldCup ? "🏆 Premiação do Mundial de Clubes" : dreEntry.isLib ? "🌎 Premiação da Libertadores" : dreEntry.isCup ? "🏆 Premiação da Copa do Brasil" : "🤝 Patrocínio + Cota de TV"}</span><span class="pos-val">+ ${formatMoney(dreEntry.sponsorAndPrizes)}</span></div>
+      <div class="line-item"><span>${dreEntry.isFifaWc ? "🌍 Premiação da Copa do Mundo (FIFA)" : dreEntry.isWorldCup ? "🏆 Premiação do Mundial de Clubes" : dreEntry.isLib ? "🌎 Premiação da Libertadores" : dreEntry.isCup ? "🏆 Premiação da Copa do Brasil" : "🤝 Patrocínio + Cota de TV"}</span><span class="pos-val">+ ${formatMoney(dreEntry.sponsorAndPrizes)}</span></div>
       <div class="line-item"><span>💸 ${dreEntry.isCup ? "Custos Operacionais da Partida" : "Folha Salarial + Manutenção"}</span><span class="neg-val">- ${formatMoney(dreEntry.fixedCosts)}</span></div>
       ${dreEntry.interestExpense > 0 ? `<div class="line-item"><span>🏦 Juros de Empréstimo (8%)</span><span class="neg-val">- ${formatMoney(dreEntry.interestExpense)}</span></div>` : ""}
       <div class="line-item total"><span>Resultado Operacional</span><span class="${opClass}">${dreEntry.operationalNet >= 0 ? "+" : ""}${formatMoney(dreEntry.operationalNet)}</span></div>
@@ -3187,9 +3194,12 @@ function renderTopbar() {
   const pendingFifaWc = getPendingFifaWorldCupInfo();
   btnPlay.classList.remove("cup-mode", "lib-mode", "cwc-mode", "fifa-wc-mode");
   if (pendingFifaWc) {
-    btnPlay.textContent = `🌍 Copa do Mundo: ${pendingFifaWc.stageName} ▶`;
+    const wcNeedInvite = state.fifaWorldCup && !state.fifaWorldCup.inviteAccepted;
+    btnPlay.textContent = wcNeedInvite
+      ? `🌍 Convite Copa do Mundo! Ver Convocação ▶`
+      : `🌍 Copa do Mundo: ${pendingFifaWc.stageName} ▶`;
     btnPlay.classList.add("fifa-wc-mode");
-    btnPlay.onclick = playFifaWorldCupStage;
+    btnPlay.onclick = wcNeedInvite ? openFifaWorldCupModal : playFifaWorldCupStage;
   } else if (pendingCwc) {
     btnPlay.textContent = `🏆 Jogar ${pendingCwc.match.name} ▶`;
     btnPlay.classList.add("cwc-mode");
@@ -4336,6 +4346,8 @@ function createFifaWorldCup(managedNationId = "nat_BR") {
   state.fifaWorldCup = {
     season: state.season,
     managedNationId: nations.some(n => n.id === managedNationId) ? managedNationId : "nat_BR",
+    inviteAccepted: false,
+    tactic: "balanced",
     nations,
     callups: eligibleCallups,
     fifaBonusTotal,
@@ -4344,14 +4356,212 @@ function createFifaWorldCup(managedNationId = "nat_BR") {
     finished: false,
     eliminated: false,
     championId: null,
-    playerStatus: "Oitavas de Final"
+    playerStatus: "Convite & Convocação"
   };
 
   if (eligibleCallups.length > 0) {
     addNews(`🌍 ANO DE COPA DO MUNDO! ${eligibleCallups.length} atleta(s) do seu elenco foram convocados (sem Lendas) — Bônus FIFA: +${formatMoney(fifaBonusTotal)}!`);
   } else {
-    addNews(`🌍 ANO DE COPA DO MUNDO (T${state.season})! Escolha uma Seleção em Tabela & Jogos para disputar o mata-mata!`);
+    addNews(`🌍 ANO DE COPA DO MUNDO (T${state.season})! Você recebeu convite para comandar uma Seleção!`);
   }
+}
+
+function buildNationLineup(nation, clubCallups = []) {
+  if (!nation) return [];
+  const natCode = nation.nat || "BR";
+  const slotsNeeded = [
+    { pos: "GOL", role: "GOL", count: 1 },
+    { pos: "DEF", role: "ZAG", count: 4 },
+    { pos: "MEI", role: "MC", count: 3 },
+    { pos: "ATA", role: "CA", count: 3 }
+  ];
+
+  // 1. Convocados do próprio clube (sem Lendas!)
+  const myPlayers = (clubCallups || [])
+    .filter(c => c.nat === natCode)
+    .map(c => {
+      const sq = state.squad.find(x => x.id === c.id);
+      return {
+        name: c.name,
+        pos: sq ? sq.pos : (c.role === "GOL" ? "GOL" : ["ZAG", "LAT"].includes(c.role) ? "DEF" : ["VOL", "MC", "MEI-A"].includes(c.role) ? "MEI" : "ATA"),
+        role: c.role,
+        ovr: c.ovr,
+        fromClub: true
+      };
+    });
+
+  // 2. Craques reais atuais daquela nacionalidade (sem Lendas!)
+  const realStars = [];
+  if (typeof WORLD_SUPERSTARS_CLUBS !== "undefined") {
+    WORLD_SUPERSTARS_CLUBS.forEach(cl => {
+      (cl.players || []).forEach(p => {
+        if (!p.isLegend && p.nat === natCode && !myPlayers.some(m => m.name === p.name)) {
+          realStars.push({ name: p.name, pos: p.pos, role: p.role || p.pos, ovr: p.ovr, fromClub: false });
+        }
+      });
+    });
+  }
+
+  const rng = createRng(hashSeed(`LINEUP_${nation.id}_${state.season}`));
+  const natInfo = NATIONALITIES_CATALOG[natCode] || NATIONALITIES_CATALOG.BR;
+  const usedNames = new Set([...myPlayers.map(p => p.name), ...realStars.map(p => p.name)]);
+
+  const lineup = [];
+  slotsNeeded.forEach(slot => {
+    const picked = [];
+    myPlayers.filter(p => p.pos === slot.pos).sort((a, b) => b.ovr - a.ovr).forEach(p => {
+      if (picked.length < slot.count) picked.push(p);
+    });
+    realStars.filter(p => p.pos === slot.pos).sort((a, b) => b.ovr - a.ovr).forEach(p => {
+      if (picked.length < slot.count && !picked.some(x => x.name === p.name)) picked.push(p);
+    });
+    while (picked.length < slot.count) {
+      let genName = "";
+      for (let tries = 0; tries < 8; tries++) {
+        const fn = natInfo.first[Math.floor(rng() * natInfo.first.length)];
+        const ln = natInfo.last[Math.floor(rng() * natInfo.last.length)];
+        genName = `${fn} ${ln}`;
+        if (!usedNames.has(genName)) break;
+      }
+      usedNames.add(genName);
+      const roleChoices = ROLE_OPTIONS_BY_POS[slot.pos] || [slot.role];
+      const genRole = roleChoices[Math.floor(rng() * roleChoices.length)];
+      const genOvr = clamp((nation.ovr || 82) + Math.floor(rng() * 5) - 2, 74, 92);
+      picked.push({ name: genName, pos: slot.pos, role: genRole, ovr: genOvr, fromClub: false });
+    }
+    lineup.push(...picked);
+  });
+
+  return lineup;
+}
+
+function setFifaWcTactic(tactic) {
+  if (!state.fifaWorldCup) return;
+  state.fifaWorldCup.tactic = tactic;
+  saveState();
+  openFifaWorldCupModal();
+}
+
+function acceptFifaWcInviteAndPlay(playNow = false) {
+  if (!state.fifaWorldCup) return;
+  state.fifaWorldCup.inviteAccepted = true;
+  if (state.fifaWorldCup.playerStatus === "Convite & Convocação") {
+    state.fifaWorldCup.playerStatus = FIFA_WC_STAGE_NAMES[state.fifaWorldCup.currentStage] || "Oitavas de Final";
+  }
+  saveState();
+  document.getElementById("fifa-wc-modal").classList.add("hidden");
+  renderAll();
+  if (playNow) {
+    playFifaWorldCupStage();
+  }
+}
+
+function openFifaWorldCupModal() {
+  const wc = state.fifaWorldCup;
+  const modal = document.getElementById("fifa-wc-modal");
+  if (!wc || !modal) return;
+  const getNat = id => wc.nations.find(n => n.id === id);
+  const myNat = getNat(wc.managedNationId) || wc.nations[0];
+  const pending = getPendingFifaWorldCupInfo();
+  const oppNat = pending
+    ? getNat(pending.match.home === wc.managedNationId ? pending.match.away : pending.match.home)
+    : null;
+
+  const canPick = wc.currentStage === 0 && !wc.finished && !wc.eliminated;
+  const callups = wc.callups || [];
+  const myClubInNat = callups.filter(c => c.nat === myNat.nat);
+  const legendsCount = state.squad.filter(p => p.isLegend).length;
+  const callupBoost = Math.min(3.5, myClubInNat.length * 0.8);
+  const lineup = buildNationLineup(myNat, callups);
+  const currTactic = wc.tactic || "balanced";
+
+  document.getElementById("fwc-modal-subtitle").textContent = wc.inviteAccepted
+    ? `🌍 Central da Seleção • Copa do Mundo (T${wc.season})`
+    : `📩 Convite Oficial FIFA • Copa do Mundo (T${wc.season})`;
+  document.getElementById("fwc-modal-title").textContent = `${myNat.name} — Convocação & Escalação`;
+
+  document.getElementById("fwc-modal-body").innerHTML = `
+    <div class="fwc-invite-banner">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        ${renderCrestSVG(myNat.crest, myNat.short, 52)}
+        <div style="flex:1;min-width:220px;">
+          <strong style="font-size:1rem;display:block;">👔 Convite Oficial para Treinar na Copa do Mundo!</strong>
+          <p style="font-size:0.84rem;margin-top:3px;opacity:0.92;">
+            Pelo destaque no comando do <strong>${state.clubName}</strong>, a FIFA e as confederações convidaram você (<strong>${state.managerName}</strong>) para assumir uma Seleção no mata-mata da Copa do Mundo!
+          </p>
+        </div>
+      </div>
+      ${canPick ? `
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;">
+          <label for="fwc-modal-nation-select" style="font-size:0.84rem;font-weight:700;">🌍 Escolher Seleção:</label>
+          <select id="fwc-modal-nation-select" class="select-input" style="font-size:0.84rem;padding:6px 10px;" onchange="selectFifaNation(this.value); openFifaWorldCupModal();">
+            ${wc.nations.map(n => `<option value="${n.id}" ${n.id === wc.managedNationId ? "selected" : ""}>${n.name} (OVR ${n.ovr})</option>`).join("")}
+          </select>
+        </div>
+      ` : ""}
+    </div>
+
+    <div style="margin-bottom:14px;">
+      <strong style="font-size:0.9rem;">✈️ Convocação do seu Clube (${state.clubName})</strong>
+      ${callups.length === 0
+        ? `<p class="muted" style="font-size:0.82rem;margin-top:4px;">Nenhum atleta atual do seu clube atingiu OVR 76+ para convocação nesta edição (você ainda pode treinar sua Seleção normalmente!).</p>`
+        : `
+          <p style="font-size:0.82rem;margin-top:4px;">
+            <strong>${callups.length} atleta(s) convocado(s)</strong> &bull;
+            Indenização FIFA recebida: <strong class="pos-val">+${formatMoney(wc.fifaBonusTotal || 0)}</strong> (+10% valor de mercado).
+          </p>
+          <div class="wc-callup-pills">
+            ${callups.map(c => `<span class="wc-callup-pill">${renderFlagSVG(c.nat)} <strong>${c.name}</strong> (${c.role} • OVR ${c.ovr})</span>`).join("")}
+          </div>
+        `}
+      ${legendsCount > 0 ? `<small class="muted" style="display:block;margin-top:6px;">🏛️ Nota: ${legendsCount} Lenda(s) histórica(s) do elenco não participam da convocação oficial da Copa.</small>` : ""}
+    </div>
+
+    <div style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <strong style="font-size:0.9rem;">⚽ Escalação Titular — ${myNat.name} (OVR ${(myNat.ovr + callupBoost).toFixed(1)}${callupBoost > 0 ? ` • +${callupBoost.toFixed(1)} dos seus convocados!` : ""})</strong>
+        <span class="badge badge-info">4-3-3 Seleção</span>
+      </div>
+      <div class="fwc-lineup-grid">
+        ${lineup.map(p => `
+          <div class="fwc-player-row ${p.fromClub ? "from-club" : ""}">
+            <span style="display:flex;align-items:center;gap:6px;min-width:0;">
+              <span class="pos-tag pos-${p.pos}">${p.role}</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}${p.fromClub ? " ⭐" : ""}</span>
+            </span>
+            <strong>${p.ovr}</strong>
+          </div>
+        `).join("")}
+      </div>
+      <small class="muted" style="display:block;margin-top:5px;">⭐ Jogadores destacados em dourado são convocados do seu próprio clube!</small>
+    </div>
+
+    ${pending ? `
+      <div class="squad-summary-box">
+        <div class="line-item">
+          <span>⚔️ Próximo Jogo (${pending.stageName})</span>
+          <strong>${renderFlagSVG(myNat.nat)} ${myNat.name} vs ${renderFlagSVG(oppNat.nat)} ${oppNat.name} (OVR ${oppNat.ovr})</strong>
+        </div>
+        <div style="margin-top:8px;">
+          <small style="font-weight:700;display:block;">🎯 Postura Tática da Seleção:</small>
+          <div class="fwc-tactic-pills">
+            <button type="button" class="pill ${currTactic === "offensive" ? "active" : ""}" onclick="setFifaWcTactic('offensive')">🔥 Ofensiva</button>
+            <button type="button" class="pill ${currTactic === "balanced" ? "active" : ""}" onclick="setFifaWcTactic('balanced')">⚖️ Equilibrada</button>
+            <button type="button" class="pill ${currTactic === "defensive" ? "active" : ""}" onclick="setFifaWcTactic('defensive')">🛡️ Defensiva</button>
+          </div>
+        </div>
+      </div>
+    ` : `<div class="alert-banner" style="margin:0;">${wc.playerStatus}</div>`}
+  `;
+
+  document.getElementById("fwc-modal-footer").innerHTML = pending
+    ? `
+      <button type="button" class="btn btn-secondary" onclick="acceptFifaWcInviteAndPlay(false)">Confirmar Seleção &amp; Voltar</button>
+      <button type="button" class="btn btn-primary" onclick="acceptFifaWcInviteAndPlay(true)">🌍 ${wc.inviteAccepted ? `Jogar ${pending.stageName} ▶` : `Aceitar Convite & Jogar ${pending.stageName} ▶`}</button>
+    `
+    : `<button type="button" class="btn btn-primary" onclick="document.getElementById('fifa-wc-modal').classList.add('hidden')">Fechar</button>`;
+
+  modal.classList.remove("hidden");
 }
 
 function selectFifaNation(nationId) {
@@ -4395,7 +4605,9 @@ function playFifaWorldCupStage() {
     const a = getNat(m.away);
     const hOvr = h.ovr + (m.home === wc.managedNationId ? callupBoost : 0);
     const aOvr = a.ovr + (m.away === wc.managedNationId ? callupBoost : 0);
-    const res = simulateMatchResult(hOvr, aOvr, h.style, a.style);
+    const hStyle = m.home === wc.managedNationId ? (wc.tactic || h.style) : h.style;
+    const aStyle = m.away === wc.managedNationId ? (wc.tactic || a.style) : a.style;
+    const res = simulateMatchResult(hOvr, aOvr, hStyle, aStyle);
     m.homeGoals = res.homeGoals;
     m.awayGoals = res.awayGoals;
     m.played = true;
@@ -4510,7 +4722,8 @@ function playFifaWorldCupStage() {
     operationalNet: bonusPrize,
     endingCash: state.cash,
     isCup: true,
-    isWorldCup: true
+    isWorldCup: true,
+    isFifaWc: true
   };
 
   saveState();
@@ -4567,12 +4780,14 @@ function renderFifaWorldCupBracket() {
           <select id="fifa-wc-nation-select" class="select-input" style="font-size:0.84rem;padding:6px 10px;" onchange="selectFifaNation(this.value)">
             ${wc.nations.map(n => `<option value="${n.id}" ${n.id === wc.managedNationId ? "selected" : ""}>${n.name} (OVR ${n.ovr})</option>`).join("")}
           </select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openFifaWorldCupModal()">📋 Convocação &amp; Escalação</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="playFifaWorldCupStage()">🌍 Jogar ${FIFA_WC_STAGE_NAMES[0]} ▶</button>
         </div>
       `
       : `
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <span class="badge badge-info">Comandando: ${myNat ? myNat.name : "—"}</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openFifaWorldCupModal()">📋 Ver Escalação da Seleção</button>
           ${!wc.finished && !wc.eliminated ? `<button type="button" class="btn btn-primary btn-sm" onclick="playFifaWorldCupStage()">🌍 Jogar ${FIFA_WC_STAGE_NAMES[wc.currentStage]} ▶</button>` : ""}
         </div>
       `;
@@ -5460,6 +5675,13 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("player-detail-modal").classList.add("hidden");
   });
 
+  const btnCloseFwc = document.getElementById("btn-close-fwc");
+  if (btnCloseFwc) {
+    btnCloseFwc.addEventListener("click", () => {
+      document.getElementById("fifa-wc-modal").classList.add("hidden");
+    });
+  }
+
   // Debug Menu Secreto: 5 cliques no escudo ou Ctrl+Shift+D (PIN: PROF2026)
   let crestClickCount = 0;
   let crestClickTimer = null;
@@ -6184,8 +6406,12 @@ function debugAction(action, arg = null) {
     }
     case "enableFifaWorldCup": {
       createFifaWorldCup("nat_BR");
-      showToast("🛠️ 🌍 Copa do Mundo de Seleções ATIVADA! Veja o botão verde/ouro no topo e a aba Tabela & Jogos.");
-      break;
+      document.getElementById("debug-modal").classList.add("hidden");
+      saveState();
+      renderAll();
+      openFifaWorldCupModal();
+      showToast("🛠️ 🌍 Copa do Mundo ATIVADA! Veja o convite oficial e a escalação da Seleção!");
+      return;
     }
     case "makeStar": {
       const cand = state.squad.find(p => !p.isStar && p.pos === "ATA") || state.squad.find(p => !p.isStar);

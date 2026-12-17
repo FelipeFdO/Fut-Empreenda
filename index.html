@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=38" />
+  <link rel="stylesheet" href="styles.css?v=39" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / CONFIGURAÇÃO DO DESAFIO -->
@@ -1043,6 +1043,22 @@
     </div>
   </div>
 
+  <!-- MODAL: CENTRAL DA COPA DO MUNDO (CONVITE, CONVOCAÇÃO & ESCALAÇÃO DA SELEÇÃO) -->
+  <div id="fifa-wc-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-success" id="fwc-modal-subtitle">🌍 Convocação Oficial FIFA</span>
+          <h2 id="fwc-modal-title">Copa do Mundo de Seleções</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-fwc">✕</button>
+      </div>
+      <div class="modal-body" id="fwc-modal-body"></div>
+      <div class="modal-footer" id="fwc-modal-footer"></div>
+    </div>
+  </div>
+
   <!-- MODAL: DEBUG MENU SECRETO (TESTES DO PROFESSOR) -->
   <div id="debug-modal" class="modal hidden">
     <div class="modal-backdrop"></div>
@@ -1124,7 +1140,7 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=38"></script>
-  <script src="game.js?v=38"></script>
+  <script src="game-data.js?v=39"></script>
+  <script src="game.js?v=39"></script>
 </body>
 </html>
