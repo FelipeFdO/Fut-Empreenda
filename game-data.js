@@ -1373,7 +1373,8 @@ const COACHES_CATALOG = [
     temperament: "🏆 Vencedor",
     prevClubs: "Flamengo, Palmeiras, São Paulo",
     careerWins: 245,
-    desc: "Treinador multicampeão: eleva o nível de todo o time, mas pesa na folha salarial.",
+    minDiv: 2, minCt: 2, prefForm: "4-3-3",
+    desc: "Treinador multicampeão: exige Série B+ e CT Nv.2+. Eleva o nível de todo o time!",
     hireCost: 340000, salary: 56000, ovrBonus: 2.6, atkBonus: 1.2, defBonus: 1.2, growthBonus: 0.2
   },
   {
@@ -1383,7 +1384,8 @@ const COACHES_CATALOG = [
     temperament: "👑 Perfeccionista",
     prevClubs: "AC Milan, Chelsea, River Plate",
     careerWins: 312,
-    desc: "Treinador de calibre mundial: máximo impacto técnico e tático para brigar pelo Mundial!",
+    minDiv: 3, minCt: 3, prefForm: "4-3-3",
+    desc: "Treinador de calibre mundial: exige Série A e CT Nv.3+. Máximo impacto tático!",
     hireCost: 520000, salary: 78000, ovrBonus: 3.3, atkBonus: 1.6, defBonus: 1.6, growthBonus: 0.28
   },
   // Técnicos Reais (adicionados ao catálogo!)
@@ -1424,7 +1426,8 @@ const COACHES_CATALOG = [
     temperament: "⚡ Competitivo",
     prevClubs: "Braga, PAOK, Palmeiras",
     careerWins: 265,
-    desc: "Bicampeão da Libertadores: defesa fortíssima, transições mortais e foco total em resultados.",
+    minDiv: 2, minCt: 2, prefForm: "3-5-2",
+    desc: "Bicampeão da Libertadores: exige Série B+ e CT Nv.2+. Defesa fortíssima e foco em resultados.",
     hireCost: 390000, salary: 64000, ovrBonus: 2.8, atkBonus: 1.3, defBonus: 1.8, growthBonus: 0.22
   },
   {
@@ -1434,7 +1437,8 @@ const COACHES_CATALOG = [
     temperament: "🛡️ Guerreiro",
     prevClubs: "Estudiantes, River Plate, Atlético de Madrid",
     careerWins: 445,
-    desc: "Mestre da disciplina tática e marcação implacável (+2.6 defesa). Difícil sofrer gols!",
+    minDiv: 3, minCt: 3, prefForm: "4-5-1",
+    desc: "Mestre da disciplina tática (+2.6 defesa). Exige Série A e CT Nv.3+.",
     hireCost: 480000, salary: 76000, ovrBonus: 3.1, atkBonus: 0.7, defBonus: 2.6, growthBonus: 0.18
   },
   {
@@ -1444,7 +1448,8 @@ const COACHES_CATALOG = [
     temperament: "👑 Provocador",
     prevClubs: "Porto, Chelsea, Inter de Milão, Real Madrid",
     careerWins: 620,
-    desc: "Estrategista lendário de finais: forte sistema defensivo e contra-ataques letais.",
+    minDiv: 3, minCt: 3, prefForm: "4-5-1",
+    desc: "Estrategista lendário de finais. Exige Série A e CT Nv.3+.",
     hireCost: 540000, salary: 84000, ovrBonus: 3.3, atkBonus: 1.4, defBonus: 2.2, growthBonus: 0.18
   },
   {
@@ -1454,7 +1459,8 @@ const COACHES_CATALOG = [
     temperament: "🔥 Carismático",
     prevClubs: "Mainz, Borussia Dortmund, Liverpool",
     careerWins: 560,
-    desc: "Pressão total e futebol rock'n'roll: ataque avassalador (+2.4) e rápida evolução de talentos.",
+    minDiv: 3, minCt: 3, prefForm: "4-3-3",
+    desc: "Pressão total e futebol rock'n'roll (+2.4 ataque). Exige Série A e CT Nv.3+.",
     hireCost: 620000, salary: 94000, ovrBonus: 3.6, atkBonus: 2.4, defBonus: 1.3, growthBonus: 0.30
   },
   {
@@ -1464,7 +1470,8 @@ const COACHES_CATALOG = [
     temperament: "😌 Frio & Sábio",
     prevClubs: "AC Milan, Chelsea, Bayern, Real Madrid",
     careerWins: 710,
-    desc: "Maior campeão da Champions: equilíbrio supremo, leitura de jogo impecável e paz no vestiário.",
+    minDiv: 3, minCt: 4, prefForm: "4-4-2",
+    desc: "Maior campeão da Champions: exige Série A e CT Nv.4! Equilíbrio supremo no elenco.",
     hireCost: 690000, salary: 105000, ovrBonus: 3.9, atkBonus: 2.0, defBonus: 2.0, growthBonus: 0.24
   },
   {
@@ -1474,7 +1481,8 @@ const COACHES_CATALOG = [
     temperament: "📐 Gênio Obsessivo",
     prevClubs: "Barcelona, Bayern de Munique, Manchester City",
     careerWins: 660,
-    desc: "O maior revolucionário tático da era moderna: domínio total de jogo e máxima evolução do elenco!",
+    minDiv: 3, minCt: 4, prefForm: "3-4-3",
+    desc: "Maior revolucionário tático da era moderna: exige Série A e CT Nv.4! Máxima evolução!",
     hireCost: 760000, salary: 118000, ovrBonus: 4.2, atkBonus: 2.5, defBonus: 1.9, growthBonus: 0.34
   }
 ];
@@ -1490,7 +1498,7 @@ const STAFF_CATALOG = [
   {
     id: "analyst",
     name: "📊 Analista de Desempenho",
-    desc: "Estuda os rivais e concede +1.5 OVR tático efetivo nas partidas.",
+    desc: "Estuda os rivais, reduz o custo de Investigar Rival e concede +1.5 OVR tático.",
     hireCost: 85000,
     salary: 16000
   },
@@ -1500,6 +1508,34 @@ const STAFF_CATALOG = [
     desc: "Consegue 10% de desconto na compra de jogadores e melhora o mercado.",
     hireCost: 80000,
     salary: 15000
+  },
+  {
+    id: "assistant",
+    name: "📋 Auxiliar Técnico",
+    desc: "Auxilia nos treinos e leituras de jogo: +1.0 OVR tático extra em campo.",
+    hireCost: 75000,
+    salary: 14500
+  },
+  {
+    id: "gk_coach",
+    name: "🧤 Preparador de Goleiros",
+    desc: "Especialista em arqueiros: +0.9 defesa coletiva e acelera evolução de goleiros.",
+    hireCost: 65000,
+    salary: 12500
+  },
+  {
+    id: "physio",
+    name: "🧬 Fisiologista Esportivo",
+    desc: "Reduz risco de lesão em -35% e alivia o cansaço das viagens interestaduais!",
+    hireCost: 90000,
+    salary: 17000
+  },
+  {
+    id: "psychologist",
+    name: "🧠 Psicólogo do Clube",
+    desc: "Blinda o vestiário: reduz quedas de moral em derrotas/vendas e +1% moral em vitórias.",
+    hireCost: 72000,
+    salary: 13500
   }
 ];
 

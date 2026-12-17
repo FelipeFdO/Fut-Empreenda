@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=45" />
+  <link rel="stylesheet" href="styles.css?v=46" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
@@ -958,6 +958,7 @@
           <div class="live-ball" id="live-ball">⚽</div>
           <div class="live-goal-flash hidden" id="live-goal-flash">GOOOOL! ⚽</div>
         </div>
+        <div id="halftime-decision-box" class="halftime-box hidden"></div>
         <div class="match-progress-bar">
           <div class="match-progress-fill" id="match-progress-fill"></div>
         </div>
@@ -1250,6 +1251,9 @@
             <button type="button" class="btn btn-primary btn-sm" onclick="debugAction('enableFifaWorldCup')">🌍 Ativar Copa do Mundo (Seleções)</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('makeStar')">⭐ Promover Estrela</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('addTestTrophy')">🏆 Adicionar Troféu Teste</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('forceHalftimeDecision')">⚡ Forçar Decisão de Intervalo</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('levelUpCoach')">📈 Evoluir Técnico (+1 Nível)</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('seedPlayerStats')">📊 Gerar Estatísticas de Elenco</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('toggleSquadLimit')">🔓 Liberar/Restaurar Limite de Elenco (50)</button>
           </div>
         </div>
@@ -1279,9 +1283,10 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=43"></script>
-  <script src="data-br2026.js?v=43"></script>
-  <script src="data-brazil-map.js?v=45"></script>
-  <script src="game.js?v=43"></script>
+  <script src="game-data.js?v=46"></script>
+  <script src="data-br2026.js?v=46"></script>
+  <script src="data-brazil-map.js?v=46"></script>
+  <script src="match-2d.js?v=46"></script>
+  <script src="game.js?v=46"></script>
 </body>
 </html>
