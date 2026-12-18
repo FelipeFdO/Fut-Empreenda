@@ -366,3 +366,148 @@ const EXTRA_WORLD_LEAGUES = {
 if (typeof PLAYABLE_LEAGUES_CATALOG !== "undefined") {
   Object.assign(PLAYABLE_LEAGUES_CATALOG, EXTRA_WORLD_LEAGUES);
 }
+
+// Clubes reais extras para completar 18 clubes (34 rodadas) no modo "Ligas Completas do Mundo (2026)"
+const EXTRA_FULL_LEAGUE_CLUBS = {
+  ES: [
+    { id: "es_sev", name: "Sevilla FC", short: "SEV", color: "#dc2626", ovr: 76, style: "balanced", prestige: 84 },
+    { id: "es_val", name: "Valencia CF", short: "VAL", color: "#f97316", ovr: 76, style: "balanced", prestige: 84 },
+    { id: "es_gir", name: "Girona FC", short: "GIR", color: "#ef4444", ovr: 78, style: "offensive", prestige: 79 },
+    { id: "es_cel", name: "Celta de Vigo", short: "CEL", color: "#38bdf8", ovr: 75, style: "offensive", prestige: 78 },
+    { id: "es_osa", name: "CA Osasuna", short: "OSA", color: "#b91c1c", ovr: 74, style: "defensive", prestige: 76 },
+    { id: "es_mal", name: "RCD Mallorca", short: "MLL", color: "#dc2626", ovr: 74, style: "defensive", prestige: 75 },
+    { id: "es_get", name: "Getafe CF", short: "GET", color: "#2563eb", ovr: 73, style: "defensive", prestige: 75 },
+    { id: "es_ray", name: "Rayo Vallecano", short: "RAY", color: "#ef4444", ovr: 73, style: "offensive", prestige: 75 },
+    { id: "es_esp", name: "RCD Espanyol", short: "ESP", color: "#3b82f6", ovr: 72, style: "balanced", prestige: 77 },
+    { id: "es_ala", name: "Deportivo Alavés", short: "ALA", color: "#1d4ed8", ovr: 72, style: "defensive", prestige: 74 }
+  ],
+  EN: [
+    { id: "en_avl", name: "Aston Villa", short: "AVL", color: "#7f1d1d", ovr: 81, style: "offensive", prestige: 86 },
+    { id: "en_new", name: "Newcastle United", short: "NEW", color: "#1f2937", ovr: 80, style: "balanced", prestige: 85 },
+    { id: "en_bha", name: "Brighton & Hove", short: "BHA", color: "#2563eb", ovr: 78, style: "offensive", prestige: 80 },
+    { id: "en_whu", name: "West Ham United", short: "WHU", color: "#7f1d1d", ovr: 77, style: "balanced", prestige: 82 },
+    { id: "en_ful", name: "Fulham FC", short: "FUL", color: "#334155", ovr: 76, style: "balanced", prestige: 78 },
+    { id: "en_cry", name: "Crystal Palace", short: "CRY", color: "#1d4ed8", ovr: 76, style: "defensive", prestige: 78 },
+    { id: "en_bre", name: "Brentford FC", short: "BRE", color: "#dc2626", ovr: 75, style: "offensive", prestige: 76 },
+    { id: "en_nfo", name: "Nottingham Forest", short: "NFO", color: "#b91c1c", ovr: 75, style: "defensive", prestige: 80 },
+    { id: "en_eve", name: "Everton FC", short: "EVE", color: "#1e40af", ovr: 74, style: "defensive", prestige: 82 },
+    { id: "en_wol", name: "Wolverhampton", short: "WOL", color: "#eab308", ovr: 74, style: "balanced", prestige: 77 }
+  ],
+  IT: [
+    { id: "it_ata", name: "Atalanta BC", short: "ATA", color: "#1d4ed8", ovr: 82, style: "offensive", prestige: 86 },
+    { id: "it_fio", name: "ACF Fiorentina", short: "FIO", color: "#7c3aed", ovr: 78, style: "offensive", prestige: 83 },
+    { id: "it_bol", name: "Bologna FC", short: "BOL", color: "#991b1b", ovr: 78, style: "balanced", prestige: 81 },
+    { id: "it_tor", name: "Torino FC", short: "TOR", color: "#7f1d1d", ovr: 75, style: "defensive", prestige: 80 },
+    { id: "it_udi", name: "Udinese Calcio", short: "UDI", color: "#334155", ovr: 74, style: "defensive", prestige: 77 },
+    { id: "it_gen", name: "Genoa CFC", short: "GEN", color: "#b91c1c", ovr: 74, style: "balanced", prestige: 78 },
+    { id: "it_cag", name: "Cagliari Calcio", short: "CAG", color: "#991b1b", ovr: 73, style: "defensive", prestige: 76 },
+    { id: "it_par", name: "Parma Calcio", short: "PAR", color: "#eab308", ovr: 73, style: "offensive", prestige: 78 },
+    { id: "it_ver", name: "Hellas Verona", short: "VER", color: "#ca8a04", ovr: 72, style: "defensive", prestige: 75 },
+    { id: "it_lec", name: "US Lecce", short: "LEC", color: "#dc2626", ovr: 72, style: "defensive", prestige: 74 }
+  ],
+  AR: [
+    { id: "ar_arg", name: "Argentinos Juniors", short: "ARG", color: "#dc2626", ovr: 74, style: "offensive", prestige: 79 },
+    { id: "ar_hur", name: "Huracán", short: "HUR", color: "#ef4444", ovr: 74, style: "balanced", prestige: 78 },
+    { id: "ar_def", name: "Defensa y Justicia", short: "DYJ", color: "#16a34a", ovr: 73, style: "offensive", prestige: 76 },
+    { id: "ar_bel", name: "Belgrano", short: "BEL", color: "#38bdf8", ovr: 73, style: "defensive", prestige: 76 },
+    { id: "ar_god", name: "Godoy Cruz", short: "GOD", color: "#2563eb", ovr: 73, style: "balanced", prestige: 75 },
+    { id: "ar_uni", name: "Unión Santa Fe", short: "UNI", color: "#dc2626", ovr: 72, style: "defensive", prestige: 74 }
+  ],
+  US: [
+    { id: "us_aus", name: "Austin FC", short: "AUS", color: "#16a34a", ovr: 74, style: "balanced", prestige: 76 },
+    { id: "us_por", name: "Portland Timbers", short: "POR", color: "#15803d", ovr: 74, style: "offensive", prestige: 78 },
+    { id: "us_hou", name: "Houston Dynamo", short: "HOU", color: "#f97316", ovr: 74, style: "balanced", prestige: 77 },
+    { id: "us_min", name: "Minnesota United", short: "MIN", color: "#64748b", ovr: 73, style: "defensive", prestige: 75 },
+    { id: "us_dal", name: "FC Dallas", short: "DAL", color: "#dc2626", ovr: 73, style: "offensive", prestige: 76 },
+    { id: "us_skc", name: "Sporting Kansas City", short: "SKC", color: "#38bdf8", ovr: 73, style: "balanced", prestige: 77 }
+  ],
+  MX: [
+    { id: "mx_tij", name: "Club Tijuana", short: "TIJ", color: "#dc2626", ovr: 73, style: "offensive", prestige: 76 },
+    { id: "mx_nec", name: "Necaxa", short: "NEC", color: "#ef4444", ovr: 73, style: "balanced", prestige: 76 },
+    { id: "mx_pue", name: "Club Puebla", short: "PUE", color: "#2563eb", ovr: 72, style: "defensive", prestige: 74 },
+    { id: "mx_asl", name: "Atlético San Luis", short: "ASL", color: "#b91c1c", ovr: 73, style: "balanced", prestige: 74 },
+    { id: "mx_que", name: "Querétaro FC", short: "QUE", color: "#1e3a8a", ovr: 71, style: "defensive", prestige: 73 },
+    { id: "mx_jua", name: "FC Juárez", short: "JUA", color: "#16a34a", ovr: 71, style: "defensive", prestige: 72 }
+  ],
+  DE: [
+    { id: "de_uni", name: "Union Berlin", short: "FCU", color: "#dc2626", ovr: 75, style: "defensive", prestige: 79 },
+    { id: "de_mai", name: "Mainz 05", short: "M05", color: "#b91c1c", ovr: 75, style: "balanced", prestige: 78 },
+    { id: "de_aug", name: "FC Augsburg", short: "FCA", color: "#16a34a", ovr: 74, style: "defensive", prestige: 76 },
+    { id: "de_hei", name: "1. FC Heidenheim", short: "HDH", color: "#1d4ed8", ovr: 74, style: "defensive", prestige: 75 },
+    { id: "de_stp", name: "FC St. Pauli", short: "STP", color: "#78350f", ovr: 73, style: "balanced", prestige: 77 },
+    { id: "de_boc", name: "VfL Bochum", short: "BOC", color: "#2563eb", ovr: 72, style: "defensive", prestige: 75 }
+  ],
+  FR: [
+    { id: "fr_rei", name: "Stade de Reims", short: "SDR", color: "#dc2626", ovr: 75, style: "balanced", prestige: 78 },
+    { id: "fr_tou", name: "Toulouse FC", short: "TFC", color: "#7c3aed", ovr: 75, style: "balanced", prestige: 77 },
+    { id: "fr_aux", name: "AJ Auxerre", short: "AJA", color: "#2563eb", ovr: 73, style: "defensive", prestige: 76 },
+    { id: "fr_monp", name: "Montpellier HSC", short: "MHS", color: "#ea580c", ovr: 73, style: "balanced", prestige: 77 },
+    { id: "fr_ste", name: "AS Saint-Étienne", short: "ASS", color: "#16a34a", ovr: 73, style: "balanced", prestige: 82 },
+    { id: "fr_hav", name: "Le Havre AC", short: "HAC", color: "#38bdf8", ovr: 72, style: "defensive", prestige: 74 }
+  ],
+  PT: [
+    { id: "pt_cas", name: "Casa Pia AC", short: "CAS", color: "#1f2937", ovr: 72, style: "defensive", prestige: 73 },
+    { id: "pt_aro", name: "FC Arouca", short: "ARO", color: "#eab308", ovr: 72, style: "balanced", prestige: 73 },
+    { id: "pt_scl", name: "CD Santa Clara", short: "SCL", color: "#dc2626", ovr: 73, style: "balanced", prestige: 74 },
+    { id: "pt_far", name: "SC Farense", short: "FAR", color: "#334155", ovr: 71, style: "defensive", prestige: 73 },
+    { id: "pt_nac", name: "CD Nacional", short: "NAC", color: "#1f2937", ovr: 71, style: "balanced", prestige: 74 },
+    { id: "pt_estA", name: "Estrela Amadora", short: "EST", color: "#b91c1c", ovr: 71, style: "defensive", prestige: 72 }
+  ],
+  SAU: [
+    { id: "sa_rae", name: "Al-Raed", short: "RAE", color: "#dc2626", ovr: 72, style: "defensive", prestige: 74 },
+    { id: "sa_kha", name: "Al-Khaleej", short: "KHA", color: "#eab308", ovr: 72, style: "balanced", prestige: 73 },
+    { id: "sa_weh", name: "Al-Wehda", short: "WEH", color: "#b91c1c", ovr: 72, style: "defensive", prestige: 74 },
+    { id: "sa_riy", name: "Al-Riyadh", short: "RIY", color: "#dc2626", ovr: 71, style: "defensive", prestige: 73 },
+    { id: "sa_okh", name: "Al-Okhdood", short: "OKH", color: "#1d4ed8", ovr: 71, style: "defensive", prestige: 72 },
+    { id: "sa_oro", name: "Al-Orobah", short: "ORO", color: "#16a34a", ovr: 71, style: "balanced", prestige: 72 }
+  ],
+  JP: [
+    { id: "jp_mac", name: "Machida Zelvia", short: "MAC", color: "#2563eb", ovr: 75, style: "defensive", prestige: 76 },
+    { id: "jp_ver", name: "Tokyo Verdy", short: "VER", color: "#16a34a", ovr: 74, style: "balanced", prestige: 78 },
+    { id: "jp_kyo", name: "Kyoto Sanga", short: "KYO", color: "#7c3aed", ovr: 73, style: "balanced", prestige: 75 },
+    { id: "jp_sho", name: "Shonan Bellmare", short: "SHO", color: "#22c55e", ovr: 72, style: "offensive", prestige: 74 },
+    { id: "jp_rey", name: "Kashiwa Reysol", short: "REY", color: "#eab308", ovr: 73, style: "balanced", prestige: 77 },
+    { id: "jp_alb", name: "Albirex Niigata", short: "ALB", color: "#f97316", ovr: 72, style: "offensive", prestige: 74 }
+  ],
+  CN: [
+    { id: "cn_szp", name: "Shenzhen Peng City", short: "SZP", color: "#0284c7", ovr: 71, style: "balanced", prestige: 73 },
+    { id: "cn_mei", name: "Meizhou Hakka", short: "MEI", color: "#dc2626", ovr: 71, style: "defensive", prestige: 72 },
+    { id: "cn_qwc", name: "Qingdao West Coast", short: "QWC", color: "#1d4ed8", ovr: 71, style: "balanced", prestige: 72 },
+    { id: "cn_can", name: "Cangzhou Lions", short: "CAN", color: "#2563eb", ovr: 70, style: "defensive", prestige: 72 },
+    { id: "cn_nan", name: "Nantong Zhiyun", short: "NAN", color: "#1e40af", ovr: 70, style: "defensive", prestige: 71 },
+    { id: "cn_dal", name: "Dalian Yingbo", short: "DAL", color: "#38bdf8", ovr: 71, style: "balanced", prestige: 73 }
+  ],
+  EG: [
+    { id: "eg_pha", name: "Pharco FC", short: "PHA", color: "#f97316", ovr: 71, style: "defensive", prestige: 73 },
+    { id: "eg_gou", name: "El Gouna FC", short: "GOU", color: "#38bdf8", ovr: 71, style: "balanced", prestige: 73 },
+    { id: "eg_tal", name: "Tala'ea El Gaish", short: "TAL", color: "#dc2626", ovr: 71, style: "defensive", prestige: 74 },
+    { id: "eg_nbe", name: "National Bank SC", short: "NBE", color: "#15803d", ovr: 71, style: "balanced", prestige: 73 },
+    { id: "eg_pet", name: "Petrojet SC", short: "PET", color: "#2563eb", ovr: 70, style: "defensive", prestige: 73 },
+    { id: "eg_har", name: "Haras El Hodoud", short: "HAR", color: "#b91c1c", ovr: 70, style: "defensive", prestige: 72 }
+  ],
+  MA: [
+    { id: "ma_dif", name: "Difaâ El Jadida", short: "DHJ", color: "#16a34a", ovr: 71, style: "balanced", prestige: 74 },
+    { id: "ma_sou", name: "JS Soualem", short: "JSS", color: "#eab308", ovr: 70, style: "defensive", prestige: 72 },
+    { id: "ma_moh", name: "Chabab Mohammédia", short: "SCC", color: "#dc2626", ovr: 70, style: "balanced", prestige: 73 },
+    { id: "ma_zem", name: "RCA Zemamra", short: "RCA", color: "#2563eb", ovr: 70, style: "defensive", prestige: 72 },
+    { id: "ma_mek", name: "COD Meknès", short: "COD", color: "#b91c1c", ovr: 70, style: "balanced", prestige: 73 },
+    { id: "ma_mag", name: "Moghreb Fès", short: "MAF", color: "#ca8a04", ovr: 71, style: "balanced", prestige: 74 }
+  ],
+  ZA: [
+    { id: "za_chi", name: "Chippa United", short: "CHI", color: "#1d4ed8", ovr: 71, style: "defensive", prestige: 73 },
+    { id: "za_roy", name: "Royal AM", short: "RAM", color: "#eab308", ovr: 71, style: "balanced", prestige: 74 },
+    { id: "za_ric", name: "Richards Bay FC", short: "RIC", color: "#0284c7", ovr: 70, style: "defensive", prestige: 72 },
+    { id: "za_mar", name: "Marumo Gallants", short: "MAR", color: "#16a34a", ovr: 70, style: "balanced", prestige: 73 },
+    { id: "za_mag", name: "Magesi FC", short: "MAG", color: "#2563eb", ovr: 70, style: "defensive", prestige: 72 },
+    { id: "za_cap", name: "Cape Town Spurs", short: "CTS", color: "#dc2626", ovr: 70, style: "offensive", prestige: 73 }
+  ]
+};
+
+function getFullLeagueRivals(countryCode) {
+  const base = (typeof PLAYABLE_LEAGUES_CATALOG !== "undefined" && PLAYABLE_LEAGUES_CATALOG[countryCode] && PLAYABLE_LEAGUES_CATALOG[countryCode].rivals)
+    ? PLAYABLE_LEAGUES_CATALOG[countryCode].rivals
+    : [];
+  const extra = EXTRA_FULL_LEAGUE_CLUBS[countryCode] || [];
+  return [...base, ...extra].slice(0, 17); // 17 rivais + clube do jogador = 18 clubes (34 rodadas)
+}
+

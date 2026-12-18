@@ -376,12 +376,13 @@ function getAllWorldClubIds(targetState = state) {
 }
 
 // ===================== CRIAÇÃO DO ESTADO INICIAL =====================
-function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode = "challenge", countryLeague = "BR", br2026StartDiv = 0, clubUf = "SP", stadiumName = "", classOpponents = [] }) {
+function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode = "challenge", countryLeague = "BR", br2026StartDiv = 0, clubUf = "SP", stadiumName = "", wcNationId = "nat_BR", classOpponents = [] }) {
   const seedNorm = seed.trim().toUpperCase() || "TURMA-2026";
   const rngInit = hashSeed(seedNorm);
-  const isFullBr2026 = mode === "br2026";
   const isWorldCupOnly = mode === "worldcup_only";
-  const leagueMeta = (isFullBr2026 || isWorldCupOnly)
+  const isFullBr2026 = mode === "br2026" && countryLeague === "BR";
+  const isFullWorldLeague = mode === "br2026" && countryLeague !== "BR";
+  const leagueMeta = isWorldCupOnly
     ? PLAYABLE_LEAGUES_CATALOG.BR
     : (PLAYABLE_LEAGUES_CATALOG[countryLeague] || PLAYABLE_LEAGUES_CATALOG.BR);
   const isEuropean = Boolean(leagueMeta.isEuropean);
@@ -393,19 +394,25 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     ? BR2026_DIVISIONS[divIndex]
     : (isCareer ? DIVISIONS_CATALOG[0] : null);
 
-  const finalCrest = clubCrest || {
-    shape: "classic",
-    pattern: "vstripes",
-    icon: "initials",
-    primary: clubColor || "#10b981",
-    secondary: "#ffffff",
-    iconColor: "#facc15"
-  };
+  const wcNationObj = isWorldCupOnly && typeof WORLD_CUP_NATIONS !== "undefined"
+    ? (WORLD_CUP_NATIONS.find(n => n.id === wcNationId) || WORLD_CUP_NATIONS[0])
+    : null;
+  const resolvedClubName = wcNationObj ? wcNationObj.name : ((clubName || "Clube Gestor FC").trim());
+  const finalCrest = wcNationObj
+    ? { ...wcNationObj.crest }
+    : (clubCrest || {
+      shape: "classic",
+      pattern: "vstripes",
+      icon: "initials",
+      primary: clubColor || "#10b981",
+      secondary: "#ffffff",
+      iconColor: "#facc15"
+    });
 
   const playerClub = {
     id: "player",
-    name: clubName.trim(),
-    short: getInitials(clubName),
+    name: resolvedClubName,
+    short: wcNationObj ? wcNationObj.short : getInitials(resolvedClubName),
     color: finalCrest.primary,
     crest: { ...finalCrest },
     isPlayer: true,
@@ -435,7 +442,10 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     });
   } else if (isEuropean) {
     const euroRng = createRng(hashSeed(seedNorm + "_EURO_" + leagueMeta.id));
-    const euroRivals = leagueMeta.rivals.map(c => {
+    const rivalSource = (isFullWorldLeague && typeof getFullLeagueRivals === "function")
+      ? getFullLeagueRivals(leagueMeta.id)
+      : leagueMeta.rivals;
+    const euroRivals = rivalSource.map(c => {
       const clubObj = {
         ...c,
         crest: generateRandomCrest(euroRng, c.color),
@@ -447,7 +457,7 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     });
     clubs = [playerClub, ...euroRivals];
     schedule = generateSchedule(clubs.map(c => c.id));
-    cupIds = clubs.map(c => c.id);
+    cupIds = clubs.slice(0, 16).map(c => c.id);
   } else {
     worldDivisions = buildWorldDivisions(playerClub, divIndex, mode, seedNorm, 1, classOpponents);
     clubs = worldDivisions[divIndex].clubs;
@@ -494,11 +504,11 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     seed: seedNorm,
     rngState: rngInit,
     managerName: managerName.trim(),
-    clubName: clubName.trim(),
+    clubName: resolvedClubName,
     clubUf: isEuropean
       ? (clubUf || "ES-MD")
       : ((typeof BRAZIL_STATES !== "undefined" && BRAZIL_STATES[clubUf]) ? clubUf : "SP"),
-    stadiumName: (stadiumName || "").trim() || `Arena ${clubName.trim()}`,
+    stadiumName: (stadiumName || "").trim() || (wcNationObj ? `Estádio Nacional (${wcNationObj.short})` : `Arena ${resolvedClubName}`),
     stadiumStyle: "classic",
     stadiumSeatColor: "club",
     stadiumSectors: { north: 1, south: 1, east: 1, west: 1, roof: 0 },
@@ -601,7 +611,8 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
   state = newState;
   refreshMarket();
   if (isWorldCupOnly) {
-    createFifaWorldCup("nat_BR");
+    createFifaWorldCup(wcNationObj ? wcNationObj.id : "nat_BR");
+    if (state.fifaWorldCup) state.fifaWorldCup.inviteAccepted = true;
   }
   saveState();
   return state;
@@ -8147,6 +8158,46 @@ document.addEventListener("DOMContentLoaded", () => {
   const br26DivGroup = document.getElementById("setup-br2026-div-group");
   const countryGroup = document.getElementById("setup-country-league-group");
   const setupMapCard = document.getElementById("setup-map-preview-card");
+  const clubNameGroup = document.getElementById("setup-club-name-group");
+  const clubNameInput = document.getElementById("club-name");
+  const crestBuilderBox = document.getElementById("setup-crest-builder");
+  const ufStadiumRow = document.getElementById("setup-uf-stadium-row");
+  const wcNationPicker = document.getElementById("setup-wc-nation-picker");
+  const wcNationSel = document.getElementById("setup-wc-nation");
+  const managerLabelEl = document.getElementById("setup-manager-label");
+
+  if (wcNationSel && typeof WORLD_CUP_NATIONS !== "undefined") {
+    wcNationSel.innerHTML = WORLD_CUP_NATIONS.map(n =>
+      `<option value="${n.id}">${n.name} (${n.short}) — OVR ${n.ovr}</option>`
+    ).join("");
+  }
+
+  window.updateSetupWorldCupPreview = function() {
+    if (!wcNationSel || typeof WORLD_CUP_NATIONS === "undefined") return;
+    const nat = WORLD_CUP_NATIONS.find(n => n.id === wcNationSel.value) || WORLD_CUP_NATIONS[0];
+    const badge = document.getElementById("setup-wc-nation-badge");
+    const crestBox = document.getElementById("setup-wc-crest-preview");
+    const mapWrap = document.getElementById("setup-wc-worldmap-wrap");
+    if (badge) badge.textContent = `${nat.name} (${nat.short}) • OVR ${nat.ovr}`;
+    if (crestBox) {
+      crestBox.innerHTML = `
+        ${renderCrestSVG(nat.crest, nat.short, 44)}
+        <div style="font-size:0.8rem;">
+          <strong>${nat.name}</strong>
+          <div class="muted">${renderFlagSVG(nat.nat)} Estilo: ${nat.style} • OVR ${nat.ovr}</div>
+        </div>
+      `;
+    }
+    if (mapWrap && typeof renderCountrySelectorMapSVG === "function") {
+      const isoMap = { EN: "GB" };
+      const iso = isoMap[nat.nat] || nat.nat;
+      let svgHtml = renderCountrySelectorMapSVG("WORLD", iso);
+      svgHtml = svgHtml.replaceAll("selectSetupRegion(", "void(");
+      mapWrap.innerHTML = svgHtml;
+      if (typeof initSvgMapPan === "function") initSvgMapPan(mapWrap);
+    }
+  };
+  if (wcNationSel) wcNationSel.addEventListener("change", () => window.updateSetupWorldCupPreview());
 
   window.updateSetupCountryMap = function(preserveRegion = false) {
     const countrySel = document.getElementById("setup-country-league");
@@ -8156,7 +8207,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const mapBadge = document.getElementById("setup-map-selected-badge");
     if (!ufSel || !mapWrap || typeof getCountryRegionsList !== "function") return;
 
-    const effectiveCountry = (selectedMode === "br2026") ? "BR" : ((countrySel && countrySel.value) || "BR");
+    const effectiveCountry = (countrySel && countrySel.value) || "BR";
     const regions = getCountryRegionsList(effectiveCountry);
     if (!regions.length) return;
 
@@ -8193,14 +8244,30 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const updateModeFields = () => {
-    if (br26DivGroup) br26DivGroup.classList.toggle("hidden", selectedMode !== "br2026");
-    if (countryGroup) countryGroup.classList.toggle("hidden", selectedMode === "br2026" || selectedMode === "worldcup_only");
-    if (setupMapCard) setupMapCard.classList.toggle("hidden", selectedMode === "worldcup_only");
-    if (selectedMode !== "worldcup_only") window.updateSetupCountryMap(true);
+    const countrySel = document.getElementById("setup-country-league");
+    const curCountry = (countrySel && countrySel.value) || "BR";
+    const isWc = selectedMode === "worldcup_only";
+    if (br26DivGroup) br26DivGroup.classList.toggle("hidden", !(selectedMode === "br2026" && curCountry === "BR"));
+    if (countryGroup) countryGroup.classList.toggle("hidden", isWc);
+    if (setupMapCard) setupMapCard.classList.toggle("hidden", isWc);
+    if (clubNameGroup) clubNameGroup.classList.toggle("hidden", isWc);
+    if (clubNameInput) clubNameInput.required = !isWc;
+    if (crestBuilderBox) crestBuilderBox.classList.toggle("hidden", isWc);
+    if (ufStadiumRow) ufStadiumRow.classList.toggle("hidden", isWc);
+    if (wcNationPicker) wcNationPicker.classList.toggle("hidden", !isWc);
+    if (managerLabelEl) managerLabelEl.textContent = isWc ? "Nome do Técnico da Seleção" : "Nome do Aluno ou Dupla";
+    if (isWc) {
+      window.updateSetupWorldCupPreview();
+    } else {
+      window.updateSetupCountryMap(true);
+    }
   };
 
   const countrySelEl = document.getElementById("setup-country-league");
-  if (countrySelEl) countrySelEl.addEventListener("change", () => window.updateSetupCountryMap(false));
+  if (countrySelEl) countrySelEl.addEventListener("change", () => {
+    updateModeFields();
+    window.updateSetupCountryMap(false);
+  });
   const ufSelEl = document.getElementById("setup-club-uf");
   if (ufSelEl) ufSelEl.addEventListener("change", () => window.updateSetupCountryMap(true));
   window.updateSetupCountryMap(false);
@@ -8229,6 +8296,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const clubUf = clubUfEl ? clubUfEl.value : "SP";
     const stadiumNameEl = document.getElementById("setup-stadium-name");
     const stadiumName = stadiumNameEl ? stadiumNameEl.value : "";
+    const wcNationId = wcNationSel ? wcNationSel.value : "nat_BR";
 
     let classOpponents = [];
     if (useClassOpps && countryLeague === "BR" && selectedMode !== "br2026" && selectedMode !== "worldcup_only") {
@@ -8247,6 +8315,7 @@ document.addEventListener("DOMContentLoaded", () => {
       br2026StartDiv,
       clubUf,
       stadiumName,
+      wcNationId,
       classOpponents
     });
     showScreen("game-screen");

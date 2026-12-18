@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=61" />
+  <link rel="stylesheet" href="styles.css?v=62" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
@@ -82,29 +82,45 @@
                 <span>8 times por série (14 rodadas). Suba da Série D à A e jogue a Libertadores!</span>
               </button>
               <button type="button" class="choice-card" data-mode="br2026">
-                <strong>🇧🇷 Brasileirão Completo 2026</strong>
-                <span>80 clubes reais (20 por série), <strong>38 rodadas</strong> completas, Copa do Brasil e elenco até 50 atletas!</span>
+                <strong>🌍 Ligas Completas do Mundo (2026)</strong>
+                <span>Temporada longa em qualquer um dos <strong>16 países</strong>! Brasil: 80 clubes (38 rod.); demais países: <strong>18 clubes (34 rod.)</strong>!</span>
               </button>
               <button type="button" class="choice-card" data-mode="worldcup_only">
-                <strong>🌍 Copa do Mundo (Avulsa)</strong>
-                <span>Entre direto no mata-mata das 16 Seleções com campinho 2D, tática e banco!</span>
+                <strong>🏆 Copa do Mundo (Seleções)</strong>
+                <span>Escolha uma das <strong>16 Seleções</strong> no Mapa-Múndi e entre direto no mata-mata da Copa!</span>
               </button>
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label for="manager-name">Nome do Aluno ou Dupla</label>
+              <label for="manager-name" id="setup-manager-label">Nome do Aluno ou Dupla</label>
               <input type="text" id="manager-name" placeholder="Ex.: Ana e Lucas" maxlength="40" required />
             </div>
 
-            <div class="form-group">
+            <div class="form-group" id="setup-club-name-group">
               <label for="club-name">Nome do Clube</label>
               <input type="text" id="club-name" placeholder="Ex.: Atlântico FC" maxlength="28" required />
             </div>
           </div>
 
-          <div class="crest-builder">
+          <!-- SELETOR DE SELEÇÃO (MODO COPA DO MUNDO) -->
+          <div id="setup-wc-nation-picker" class="hidden" style="background:rgba(15,23,42,0.62);border:1px solid rgba(250,204,21,0.35);border-radius:12px;padding:14px;margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:0.95rem;">🏆 Escolha sua Seleção para a Copa do Mundo</strong>
+              <span class="badge badge-warning" id="setup-wc-nation-badge">🇧🇷 Seleção Brasileira • OVR 86</span>
+            </div>
+            <div style="display:grid;grid-template-columns:minmax(180px,1fr) minmax(200px,1.2fr);gap:12px;align-items:center;">
+              <div>
+                <label for="setup-wc-nation" style="font-size:0.8rem;display:block;margin-bottom:6px;">Seleção Nacional (16 classificadas)</label>
+                <select id="setup-wc-nation" class="select-input" style="width:100%;padding:10px 12px;font-size:0.9rem;margin-bottom:10px;"></select>
+                <div id="setup-wc-crest-preview" style="display:flex;align-items:center;gap:10px;background:rgba(30,41,59,0.6);padding:8px 10px;border-radius:10px;"></div>
+              </div>
+              <div id="setup-wc-worldmap-wrap" style="text-align:center;"></div>
+            </div>
+          </div>
+
+          <div class="crest-builder" id="setup-crest-builder">
             <div class="crest-builder-header">
               <strong>🎨 Criador de Escudo do Clube</strong>
               <button type="button" id="btn-random-crest" class="btn btn-secondary btn-sm">🎲 Aleatório</button>
@@ -191,7 +207,7 @@
             <small class="hint">16 países jogáveis nos 5 continentes! Escolha o país e clique no mapa abaixo para definir sua sede.</small>
           </div>
 
-          <div class="form-row">
+          <div class="form-row" id="setup-uf-stadium-row">
             <div class="form-group">
               <label for="setup-club-uf" id="setup-club-uf-label">📍 Estado / Região Sede do Clube</label>
               <select id="setup-club-uf" class="select-input" style="width:100%;padding:10px 12px;font-size:0.9rem;">
@@ -1578,14 +1594,14 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=61"></script>
-  <script src="data-world-leagues.js?v=61"></script>
-  <script src="data-br2026.js?v=61"></script>
-  <script src="data-brazil-map.js?v=61"></script>
-  <script src="data-world-maps.js?v=61"></script>
-  <script src="match-2d.js?v=61"></script>
-  <script src="stadium-ct-builder.js?v=61"></script>
-  <script src="finances-management.js?v=61"></script>
-  <script src="game.js?v=61"></script>
+  <script src="game-data.js?v=62"></script>
+  <script src="data-world-leagues.js?v=62"></script>
+  <script src="data-br2026.js?v=62"></script>
+  <script src="data-brazil-map.js?v=62"></script>
+  <script src="data-world-maps.js?v=62"></script>
+  <script src="match-2d.js?v=62"></script>
+  <script src="stadium-ct-builder.js?v=62"></script>
+  <script src="finances-management.js?v=62"></script>
+  <script src="game.js?v=62"></script>
 </body>
 </html>
