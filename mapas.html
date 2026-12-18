@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galeria de Mapas — Clube Gestor FC 2.0</title>
+  <link rel="stylesheet" href="styles.css?v=59" />
+  <style>
+    body { background: #070d1a; color: #f8fafc; min-height: 100vh; padding: 20px; }
+    .gallery-wrap { max-width: 1320px; margin: 0 auto; }
+    .gallery-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 18px;
+      padding-bottom: 14px; border-bottom: 1px solid rgba(148,163,184,0.2);
+    }
+    .maps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .map-card {
+      background: #0f172a;
+      border: 1px solid rgba(148,163,184,0.22);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .map-card-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .map-card-head h3 { margin: 0; font-size: 1rem; }
+    .map-svg-box {
+      background: #0b172a;
+      border-radius: 10px;
+      padding: 6px;
+      min-height: 215px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .map-svg-box svg { max-width: 100% !important; max-height: 250px; }
+    .map-footer {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 0.8rem;
+    }
+    .map-footer select {
+      background: #1e293b; color: #f8fafc; border: 1px solid rgba(148,163,184,0.3);
+      border-radius: 8px; padding: 5px 8px; font-size: 0.8rem; max-width: 190px;
+    }
+  </style>
+</head>
+<body>
+  <div class="gallery-wrap">
+    <div class="gallery-header">
+      <div>
+        <h1 style="margin:0 0 4px;">🗺️ Galeria Interativa dos 19 Mapas — Clube Gestor FC</h1>
+        <p class="muted" style="margin:0;font-size:0.86rem;">
+          Clique em qualquer estado, província ou país nos mapas abaixo para testar o destaque visual e conferir as ilhas aproximadas!
+        </p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div class="pill-group" id="cat-pills">
+          <button type="button" class="pill active" onclick="setCat('all', this)">Todos (19)</button>
+          <button type="button" class="pill" onclick="setCat('global', this)">🌍 Globais (3)</button>
+          <button type="button" class="pill" onclick="setCat('americas', this)">🌎 Américas (4)</button>
+          <button type="button" class="pill" onclick="setCat('europe', this)">🇪🇺 Europa (6)</button>
+          <button type="button" class="pill" onclick="setCat('asia', this)">🌏 Ásia (3)</button>
+          <button type="button" class="pill" onclick="setCat('africa', this)">🌍 África (3)</button>
+        </div>
+        <a href="index.html" class="btn btn-primary btn-sm" style="text-decoration:none;">← Voltar ao Jogo</a>
+      </div>
+    </div>
+
+    <div id="maps-grid" class="maps-grid"></div>
+  </div>
+
+  <script src="data-brazil-map.js?v=59"></script>
+  <script src="data-world-maps.js?v=59"></script>
+  <script>
+    const MAP_ITEMS = [
+      { code: "WORLD", cat: "global", title: "🌍 Mapa-Múndi (Mundial / Copa)" },
+      { code: "SA", cat: "global", title: "🌎 América do Sul (Libertadores)" },
+      { code: "EU", cat: "global", title: "🇪🇺 Europa (Champions League)" },
+      { code: "BR", cat: "americas", title: "🇧🇷 Brasil (27 Estados)" },
+      { code: "AR", cat: "americas", title: "🇦🇷 Argentina" },
+      { code: "US", cat: "americas", title: "🇺🇸 Estados Unidos (Alasca & Havaí inset)" },
+      { code: "MX", cat: "americas", title: "🇲🇽 México" },
+      { code: "ES", cat: "europe", title: "🇪🇸 Espanha (Canárias inset)" },
+      { code: "EN", cat: "europe", title: "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglaterra / Reino Unido" },
+      { code: "IT", cat: "europe", title: "🇮🇹 Itália" },
+      { code: "DE", cat: "europe", title: "🇩🇪 Alemanha" },
+      { code: "FR", cat: "europe", title: "🇫🇷 França" },
+      { code: "PT", cat: "europe", title: "🇵🇹 Portugal (Açores & Madeira inset)" },
+      { code: "SAU", cat: "asia", title: "🇸🇦 Arábia Saudita" },
+      { code: "JP", cat: "asia", title: "🇯🇵 Japão (Okinawa inset)" },
+      { code: "CN", cat: "asia", title: "🇨🇳 China" },
+      { code: "EG", cat: "africa", title: "🇪🇬 Egito" },
+      { code: "MA", cat: "africa", title: "🇲🇦 Marrocos" },
+      { code: "ZA", cat: "africa", title: "🇿🇦 África do Sul" }
+    ];
+
+    let activeCat = "all";
+    const selectedByCode = { BR: "SP", ES: "ES-MD", US: "US-CA", PT: "PT-11", JP: "JP-13", WORLD: "BR", SA: "BR", EU: "ES" };
+
+    function setCat(cat, btn) {
+      activeCat = cat;
+      document.querySelectorAll("#cat-pills .pill").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      renderGallery();
+    }
+
+    function renderSingleMapCard(code) {
+      const regions = getCountryRegionsList(code);
+      if (!selectedByCode[code] && regions.length) selectedByCode[code] = regions[0].id;
+      const selId = selectedByCode[code];
+      const activeReg = regions.find(r => r.id === selId || r.s === selId) || regions[0];
+
+      // Injeta handler por país para permitir clicar diretamente em cada card
+      let svgHtml = renderCountrySelectorMapSVG(code, activeReg ? activeReg.id : "");
+      svgHtml = svgHtml.replaceAll("selectSetupRegion(", `pickGalleryRegion('${code}',`);
+
+      const svgBox = document.getElementById(`svg-box-${code}`);
+      const badge = document.getElementById(`badge-${code}`);
+      const selEl = document.getElementById(`sel-${code}`);
+      if (svgBox) svgBox.innerHTML = svgHtml;
+      if (badge && activeReg) badge.textContent = `📍 ${activeReg.n} (${activeReg.s})`;
+      if (selEl && activeReg) selEl.value = activeReg.id;
+    }
+
+    window.pickGalleryRegion = function(code, regId) {
+      selectedByCode[code] = regId;
+      renderSingleMapCard(code);
+    };
+
+    function renderGallery() {
+      const grid = document.getElementById("maps-grid");
+      const list = activeCat === "all" ? MAP_ITEMS : MAP_ITEMS.filter(it => it.cat === activeCat);
+      grid.innerHTML = list.map(it => {
+        const regions = getCountryRegionsList(it.code);
+        if (!selectedByCode[it.code] && regions.length) selectedByCode[it.code] = regions[0].id;
+        return `
+          <div class="map-card">
+            <div class="map-card-head">
+              <h3>${it.title}</h3>
+              <span class="badge badge-info">${regions.length} áreas</span>
+            </div>
+            <div class="map-svg-box" id="svg-box-${it.code}"></div>
+            <div class="map-footer">
+              <span class="badge badge-success" id="badge-${it.code}">—</span>
+              <select id="sel-${it.code}" onchange="pickGalleryRegion('${it.code}', this.value)">
+                ${regions.map(r => `<option value="${r.id}">${r.s} — ${r.n}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+        `;
+      }).join("");
+      list.forEach(it => renderSingleMapCard(it.code));
+    }
+
+    renderGallery();
+  </script>
+</body>
+</html>
