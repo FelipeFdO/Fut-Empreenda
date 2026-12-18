@@ -495,7 +495,9 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     rngState: rngInit,
     managerName: managerName.trim(),
     clubName: clubName.trim(),
-    clubUf: (typeof BRAZIL_STATES !== "undefined" && BRAZIL_STATES[clubUf]) ? clubUf : "SP",
+    clubUf: isEuropean
+      ? (clubUf || "ES-MD")
+      : ((typeof BRAZIL_STATES !== "undefined" && BRAZIL_STATES[clubUf]) ? clubUf : "SP"),
     stadiumName: (stadiumName || "").trim() || `Arena ${clubName.trim()}`,
     stadiumStyle: "classic",
     stadiumSeatColor: "club",
@@ -635,7 +637,7 @@ function loadState() {
       if (!parsed.coachId) parsed.coachId = "coach_base";
       if (!parsed.staff) parsed.staff = { fitness: false, analyst: false, scout: false };
       if (!parsed.countryLeague || !PLAYABLE_LEAGUES_CATALOG[parsed.countryLeague]) parsed.countryLeague = "BR";
-      if (!parsed.clubUf || (typeof BRAZIL_STATES !== "undefined" && !BRAZIL_STATES[parsed.clubUf])) parsed.clubUf = "SP";
+      if (!parsed.clubUf || ((parsed.countryLeague || "BR") === "BR" && typeof BRAZIL_STATES !== "undefined" && !BRAZIL_STATES[parsed.clubUf])) parsed.clubUf = "SP";
       if (!parsed.stadiumName) parsed.stadiumName = `Arena ${parsed.clubName || "Clube"}`;
       if (!parsed.stadiumStyle) parsed.stadiumStyle = "classic";
       if (!parsed.stadiumSeatColor) parsed.stadiumSeatColor = "club";
@@ -870,10 +872,11 @@ function getRivalCoachAssignments() {
   const clubsToShow = [];
 
   // 1. Clubes da divisão atual
+  const currDivName = (getCurrentDivision() && getCurrentDivision().name) || (typeof getCurrentLeagueMeta === "function" ? getCurrentLeagueMeta().name : "Liga");
   (state.clubs || []).forEach(c => {
-    if (!c.isPlayer && !seenClub.has(c.name)) {
+    if (c && !c.isPlayer && !seenClub.has(c.name)) {
       seenClub.add(c.name);
-      clubsToShow.push({ club: c, divLabel: getCurrentDivision().name });
+      clubsToShow.push({ club: c, divLabel: currDivName });
     }
   });
 
@@ -2397,7 +2400,7 @@ function playCurrentRound() {
   } else {
     state.lossStreak = 0;
   }
-  const oppRank = getSortedTable().findIndex(c => c.id === opponent.id) + 1;
+  const oppRank = getStandings().findIndex(c => c.id === opponent.id) + 1;
   const pressCooldownOk = (state.round - (state.lastPressRound || 0)) >= 3;
   if (pressCooldownOk && (state.lossStreak >= 2 || (oppRank > 0 && oppRank <= 3 && state.round >= 3))) {
     state.pendingPressOutcome = outcome === "W" ? "win" : outcome === "L" ? "loss" : "any";
