@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=52" />
+  <link rel="stylesheet" href="styles.css?v=53" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
@@ -433,6 +433,17 @@
             <span class="badge badge-neutral" id="cash-chart-trend">Início: R$ 1.200.000</span>
           </div>
           <div id="dash-cash-chart" class="cash-chart-wrap"></div>
+        </div>
+
+        <div class="card mt-16" id="board-goals-card">
+          <div class="card-header">
+            <h3>🎯 Metas do Conselho &amp; Investidores (OKRs)</h3>
+            <span class="badge badge-info" id="board-trust-badge">Confiança: 75%</span>
+          </div>
+          <p class="muted" style="margin-bottom:10px;font-size:0.82rem;">
+            Cumpra os objetivos da temporada para receber bônus em dinheiro e aumentar a confiança dos investidores!
+          </p>
+          <div id="board-goals-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;"></div>
         </div>
       </div>
 
@@ -1373,6 +1384,20 @@
     </div>
   </div>
 
+  <!-- MODAL: COLETIVA DE IMPRENSA RÁPIDA (PACOTE 2) -->
+  <div id="press-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog" style="max-width:560px;">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-warning">🎙️ Coletiva de Imprensa Pós-Jogo</span>
+          <h2 id="press-title">Entrevista ao Vivo</h2>
+        </div>
+      </div>
+      <div class="modal-body" id="press-body"></div>
+    </div>
+  </div>
+
   <!-- MODAL: DEBUG MENU SECRETO (TESTES DO PROFESSOR) -->
   <div id="debug-modal" class="modal hidden">
     <div class="modal-backdrop"></div>
@@ -1434,6 +1459,8 @@
             <button type="button" class="btn btn-danger btn-sm" onclick="debugAction('lowTeamMorale')">📉 Crise Vestiário (Moral Interna 35%)</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('generateIncomingOffer')">📨 Gerar Proposta por Jogador</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('expireOneContract')">📄 Colocar 1 Contrato a Vencer</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('triggerPressConference')">🎙️ Abrir Coletiva de Imprensa</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('evaluateBoardGoalsNow')">🎯 Avaliar Metas do Conselho</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('toggleSquadLimit')">🔓 Liberar/Restaurar Limite de Elenco (50)</button>
           </div>
         </div>
@@ -1463,12 +1490,12 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=52"></script>
-  <script src="data-br2026.js?v=52"></script>
-  <script src="data-brazil-map.js?v=52"></script>
-  <script src="match-2d.js?v=52"></script>
-  <script src="stadium-ct-builder.js?v=52"></script>
-  <script src="finances-management.js?v=52"></script>
-  <script src="game.js?v=52"></script>
+  <script src="game-data.js?v=53"></script>
+  <script src="data-br2026.js?v=53"></script>
+  <script src="data-brazil-map.js?v=53"></script>
+  <script src="match-2d.js?v=53"></script>
+  <script src="stadium-ct-builder.js?v=53"></script>
+  <script src="finances-management.js?v=53"></script>
+  <script src="game.js?v=53"></script>
 </body>
 </html>

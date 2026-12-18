@@ -537,6 +537,12 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     clubOps: { cleaning: 0, marketing: 0, security: 0, finance: 0 },
     incomingOffers: [],
     loanedOutPlayers: [],
+    boardTrust: 75,
+    boardGoals: [],
+    boardGoalsEvaluatedSeason: 0,
+    lastPressRound: 0,
+    lossStreak: 0,
+    pendingPressOutcome: null,
     infra: {
       stadium: isEuropean ? 2 : 1,
       vip_boxes: 1,
@@ -668,6 +674,11 @@ function loadState() {
       }
       if (!Array.isArray(parsed.incomingOffers)) parsed.incomingOffers = [];
       if (!Array.isArray(parsed.loanedOutPlayers)) parsed.loanedOutPlayers = [];
+      if (typeof parsed.boardTrust !== "number") parsed.boardTrust = 75;
+      if (!Array.isArray(parsed.boardGoals)) parsed.boardGoals = [];
+      if (typeof parsed.boardGoalsEvaluatedSeason !== "number") parsed.boardGoalsEvaluatedSeason = 0;
+      if (typeof parsed.lastPressRound !== "number") parsed.lastPressRound = 0;
+      if (typeof parsed.lossStreak !== "number") parsed.lossStreak = 0;
       if (!parsed.mode) parsed.mode = "challenge";
       if (typeof parsed.season !== "number") parsed.season = 1;
       if (typeof parsed.divisionIndex !== "number") parsed.divisionIndex = 2;
@@ -2363,6 +2374,19 @@ function playCurrentRound() {
   } else if (outcome === "L") {
     state.members = Math.max(300, state.members - randInt(25, 70));
   }
+  // Controle de sequência de derrotas e gatilho de Coletiva de Imprensa (Pacote 2)
+  if (outcome === "L") {
+    state.lossStreak = (state.lossStreak || 0) + 1;
+  } else {
+    state.lossStreak = 0;
+  }
+  const oppRank = getSortedTable().findIndex(c => c.id === opponent.id) + 1;
+  const pressCooldownOk = (state.round - (state.lastPressRound || 0)) >= 3;
+  if (pressCooldownOk && (state.lossStreak >= 2 || (oppRank > 0 && oppRank <= 3 && state.round >= 3))) {
+    state.pendingPressOutcome = outcome === "W" ? "win" : outcome === "L" ? "loss" : "any";
+    state.lastPressRound = state.round;
+  }
+
   // Propostas de outros clubes pelos seus jogadores (Pacote 1)
   if (state.round >= 2 && typeof createIncomingOfferForSquad === "function" && Math.random() < 0.35) {
     const newOffer = createIncomingOfferForSquad(state, false);
@@ -3157,6 +3181,7 @@ function startNextCareerSeason() {
     state.marketingUsedThisRound = false;
     state.youthCooldown = 0;
     if (state.morale > 78) state.morale = 78;
+    state.boardGoals = [];
     processEndOfSeasonContractsAndLoans();
 
     state.squad.forEach(p => {
@@ -3280,6 +3305,7 @@ function startNextCareerSeason() {
   state.youthCooldown = 0;
   // Nova temporada renova a cobrança da torcida (evita carregar 100% infinito)
   if (state.morale > 78) state.morale = 78;
+  state.boardGoals = [];
   processEndOfSeasonContractsAndLoans();
 
   // Pré-temporada do elenco: +1 ano, energia 98%, zera gols/lesões, jovens evoluem e salários acompanham o nível
@@ -3609,46 +3635,161 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
 // ===================== DILEMAS & FIM DE TEMPORADA =====================
 function checkPostRoundEvents() {
   if (state.finished) {
+    evaluateSeasonBoardGoals(false);
     openEndSeasonModal();
     return;
   }
 
-  if (!DILEMMA_ROUNDS.includes(state.round)) return;
-  const roundTag = `S${state.season || 1}_R${state.round}`;
-  if (state.triggeredDilemmas.includes(roundTag)) return;
+  if (DILEMMA_ROUNDS.includes(state.round)) {
+    const roundTag = `S${state.season || 1}_R${state.round}`;
+    if (!state.triggeredDilemmas.includes(roundTag)) {
+      const available = MANAGEMENT_DILEMMAS.filter(d => !state.triggeredDilemmas.includes(d.id));
+      const pool = available.length > 0 ? available : MANAGEMENT_DILEMMAS;
+      const pickRng = createRng(hashSeed(`${state.seed}_${roundTag}_DILEMMA`));
+      const dilemma = pool[Math.floor(pickRng() * pool.length)];
+      if (dilemma) {
+        state.triggeredDilemmas.push(roundTag, dilemma.id);
+        saveState();
+        const modal = document.getElementById("event-modal");
+        document.getElementById("event-modal-title").textContent = dilemma.title;
+        document.getElementById("event-modal-desc").textContent = dilemma.desc;
+        const choicesEl = document.getElementById("event-modal-choices");
+        choicesEl.innerHTML = "";
+        dilemma.choices.forEach(ch => {
+          const btn = document.createElement("button");
+          btn.className = "event-choice-btn";
+          btn.innerHTML = `<strong>${ch.label}</strong><small>${ch.sub}</small>`;
+          btn.onclick = () => {
+            const msg = ch.effect(state);
+            addNews(msg);
+            showToast(msg);
+            saveState();
+            modal.classList.add("hidden");
+            renderAll();
+          };
+          choicesEl.appendChild(btn);
+        });
+        modal.classList.remove("hidden");
+        return;
+      }
+    }
+  }
 
-  // Escolhe um dilema do catálogo de 12 ainda não usado nesta temporada
-  const available = MANAGEMENT_DILEMMAS.filter(d => !state.triggeredDilemmas.includes(d.id));
-  const pool = available.length > 0 ? available : MANAGEMENT_DILEMMAS;
-  const pickRng = createRng(hashSeed(`${state.seed}_${roundTag}_DILEMMA`));
-  const dilemma = pool[Math.floor(pickRng() * pool.length)];
-  if (!dilemma) return;
+  if (state.pendingPressOutcome) {
+    const pType = state.pendingPressOutcome;
+    state.pendingPressOutcome = null;
+    saveState();
+    openPressConference(pType);
+  }
+}
 
-  state.triggeredDilemmas.push(roundTag, dilemma.id);
-  saveState();
+function ensureBoardGoals() {
+  if (!state) return [];
+  if (!Array.isArray(state.boardGoals) || state.boardGoals.length === 0) {
+    if (typeof generateSeasonBoardGoals === "function") {
+      state.boardGoals = generateSeasonBoardGoals(state);
+    }
+  }
+  return state.boardGoals || [];
+}
 
-  const modal = document.getElementById("event-modal");
-  document.getElementById("event-modal-title").textContent = dilemma.title;
-  document.getElementById("event-modal-desc").textContent = dilemma.desc;
-  const choicesEl = document.getElementById("event-modal-choices");
-  choicesEl.innerHTML = "";
+function renderBoardGoals() {
+  const listEl = document.getElementById("board-goals-list");
+  const trustEl = document.getElementById("board-trust-badge");
+  if (!listEl) return;
+  const goals = ensureBoardGoals();
+  const trust = clamp(typeof state.boardTrust === "number" ? state.boardTrust : 75, 0, 100);
+  if (trustEl) {
+    trustEl.textContent = `Confiança da Diretoria: ${trust}%`;
+    trustEl.className = `badge ${trust >= 70 ? "badge-success" : trust >= 45 ? "badge-warning" : "badge-danger"}`;
+  }
+  const rank = getPlayerPosition();
+  listEl.innerHTML = goals.map(g => {
+    const st = typeof checkBoardGoalStatus === "function"
+      ? checkBoardGoalStatus(g, state, rank)
+      : { met: false, progressText: "" };
+    return `
+      <div class="offer-card ${st.met ? "active" : ""}" style="flex-direction:column;align-items:stretch;gap:4px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <strong style="font-size:0.86rem;">${g.icon} ${g.title}</strong>
+          <span class="badge ${st.met ? "badge-success" : "badge-neutral"}">${st.met ? "✅ Cumprindo" : "⏳ Em aberto"}</span>
+        </div>
+        <div class="muted" style="font-size:0.78rem;">${st.progressText}</div>
+        <div style="font-size:0.76rem;color:#93c5fd;">Bônus: <strong>+${formatMoney(g.reward)}</strong> &bull; +${g.trustGain}% Confiança</div>
+      </div>
+    `;
+  }).join("");
+}
 
-  dilemma.choices.forEach(ch => {
-    const btn = document.createElement("button");
-    btn.className = "event-choice-btn";
-    btn.innerHTML = `<strong>${ch.label}</strong><small>${ch.sub}</small>`;
-    btn.onclick = () => {
-      const msg = ch.effect(state);
-      addNews(msg);
-      showToast(msg);
-      saveState();
-      modal.classList.add("hidden");
-      renderAll();
-    };
-    choicesEl.appendChild(btn);
+function evaluateSeasonBoardGoals(forced = false) {
+  if (!state) return;
+  if (!forced && state.boardGoalsEvaluatedSeason === state.season) return;
+  const goals = ensureBoardGoals();
+  const rank = getPlayerPosition();
+  let metCount = 0;
+  let totalBonus = 0;
+  let trustDelta = 0;
+  goals.forEach(g => {
+    const st = typeof checkBoardGoalStatus === "function" ? checkBoardGoalStatus(g, state, rank) : { met: false };
+    if (st.met) {
+      metCount++;
+      totalBonus += g.reward;
+      trustDelta += g.trustGain;
+    } else {
+      trustDelta -= 7;
+    }
   });
+  state.boardTrust = clamp((state.boardTrust ?? 75) + trustDelta, 10, 100);
+  if (totalBonus > 0) state.cash += totalBonus;
+  state.boardGoalsEvaluatedSeason = state.season;
+  addNews(`🎯 AVALIAÇÃO DO CONSELHO (T${state.season}): ${metCount}/${goals.length} metas cumpridas! Bônus: ${formatMoney(totalBonus)} • Confiança da Diretoria: ${state.boardTrust}%.`);
+  if (forced) {
+    showToast(`🎯 Conselho avaliou: ${metCount}/${goals.length} metas cumpridas (+${formatMoney(totalBonus)})!`);
+  }
+}
 
+function openPressConference(scenarioType = "any") {
+  if (typeof PRESS_CONFERENCE_SCENARIOS === "undefined") return;
+  const sc = PRESS_CONFERENCE_SCENARIOS.find(s => s.trigger === scenarioType) || PRESS_CONFERENCE_SCENARIOS[2];
+  const modal = document.getElementById("press-modal");
+  const titleEl = document.getElementById("press-title");
+  const bodyEl = document.getElementById("press-body");
+  if (!modal || !bodyEl) return;
+  if (titleEl) titleEl.textContent = sc.title;
+  bodyEl.innerHTML = `
+    <p style="font-size:0.9rem;margin-bottom:12px;">${sc.question}</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${sc.options.map((opt, idx) => `
+        <button type="button" class="event-choice-btn" onclick="choosePressOption('${sc.id}', ${idx})">
+          <strong>${opt.label}</strong>
+          <small>${opt.effectDesc}</small>
+        </button>
+      `).join("")}
+    </div>
+  `;
   modal.classList.remove("hidden");
+}
+
+function choosePressOption(scenarioId, optIdx) {
+  if (typeof PRESS_CONFERENCE_SCENARIOS === "undefined") return;
+  const sc = PRESS_CONFERENCE_SCENARIOS.find(s => s.id === scenarioId);
+  if (!sc || !sc.options[optIdx]) return;
+  const opt = sc.options[optIdx];
+  state.teamMorale = clamp((state.teamMorale ?? 75) + (opt.teamMorale || 0), 10, 100);
+  state.morale = clamp((state.morale ?? 70) + (opt.fanMorale || 0), 15, 100);
+  state.ultrasPressure = clamp((state.ultrasPressure ?? 30) + (opt.ultras || 0), 0, 100);
+  if (opt.members) state.members = Math.max(300, (state.members || 0) + opt.members);
+  if (opt.boostYouth && Array.isArray(state.squad)) {
+    const cap = typeof getMaxOvrCap === "function" ? getMaxOvrCap() : 99;
+    const candidates = state.squad.filter(p => p.ovr < cap).slice(0, 2);
+    candidates.forEach(p => { p.ovr = Math.min(cap, p.ovr + 1); });
+  }
+  addNews(`🎙️ Coletiva de Imprensa: "${opt.label}" (${opt.effectDesc}).`);
+  showToast(`🎙️ Declaração repercutiu! ${opt.effectDesc}`);
+  const modal = document.getElementById("press-modal");
+  if (modal) modal.classList.add("hidden");
+  saveState();
+  renderAll();
 }
 
 function calculateFinalScore() {
@@ -4276,6 +4417,7 @@ function renderDashboard() {
 
   // Boletim Esportivo Visual (Escudo + Boneco)
   renderWorldNews();
+  renderBoardGoals();
 }
 
 function renderWorldNews() {
@@ -8756,6 +8898,13 @@ function debugAction(action, arg = null) {
       }
       break;
     }
+    case "triggerPressConference":
+      document.getElementById("debug-modal").classList.add("hidden");
+      openPressConference("loss");
+      return;
+    case "evaluateBoardGoalsNow":
+      evaluateSeasonBoardGoals(true);
+      break;
     case "toggleSquadLimit":
       state.debugNoSquadLimit = !state.debugNoSquadLimit;
       showToast(state.debugNoSquadLimit

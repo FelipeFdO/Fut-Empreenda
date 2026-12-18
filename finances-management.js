@@ -225,3 +225,131 @@ function getRenewalTerms(player) {
   const bonusFee = Math.max(15000, Math.round((player.value * 0.05) / 5000) * 5000);
   return { newSalary, bonusFee, addSeasons: 2 };
 }
+
+// ===================== PACOTE 2: METAS DO CONSELHO & COLETIVA DE IMPRENSA =====================
+function generateSeasonBoardGoals(clubState) {
+  const divIdx = (clubState && typeof clubState.divisionIndex === "number") ? clubState.divisionIndex : 1;
+  const totalClubs = (clubState && Array.isArray(clubState.clubs)) ? clubState.clubs.length : 8;
+  const targetPos = totalClubs >= 16 ? (divIdx >= 3 ? 6 : 4) : (divIdx >= 3 ? 3 : 4);
+  const targetCash = [450000, 650000, 900000, 1400000][divIdx] || 600000;
+  const rewardScale = [0.7, 0.9, 1.15, 1.5][divIdx] || 1.0;
+
+  return [
+    {
+      id: "goal_position",
+      icon: "🏆",
+      title: `Terminar no Top ${targetPos} da Liga`,
+      target: targetPos,
+      reward: Math.round((180000 * rewardScale) / 10000) * 10000,
+      trustGain: 8
+    },
+    {
+      id: "goal_cash",
+      icon: "💰",
+      title: `Fechar com Caixa ≥ ${typeof formatMoney === "function" ? formatMoney(targetCash) : "R$ " + targetCash}`,
+      target: targetCash,
+      reward: Math.round((150000 * rewardScale) / 10000) * 10000,
+      trustGain: 7
+    },
+    {
+      id: "goal_youth",
+      icon: "🌱",
+      title: "Dar 3+ jogos a um jovem (≤ 22 anos)",
+      target: 3,
+      reward: Math.round((120000 * rewardScale) / 10000) * 10000,
+      trustGain: 6
+    }
+  ];
+}
+
+function checkBoardGoalStatus(goal, clubState, currentRank) {
+  if (!goal || !clubState) return { met: false, progressText: "" };
+  if (goal.id === "goal_position") {
+    const met = currentRank > 0 && currentRank <= goal.target;
+    return { met, progressText: `Posição atual: ${currentRank}º (meta: até ${goal.target}º)` };
+  }
+  if (goal.id === "goal_cash") {
+    const met = (clubState.cash || 0) >= goal.target;
+    return { met, progressText: `Caixa atual: ${typeof formatMoney === "function" ? formatMoney(clubState.cash) : clubState.cash}` };
+  }
+  if (goal.id === "goal_youth") {
+    const bestYouth = (clubState.squad || [])
+      .filter(p => (p.age || 25) <= 22)
+      .reduce((max, p) => Math.max(max, p.matchesPlayed || 0), 0);
+    const met = bestYouth >= goal.target;
+    return { met, progressText: `Melhor jovem: ${bestYouth}/${goal.target} jogos` };
+  }
+  return { met: false, progressText: "" };
+}
+
+const PRESS_CONFERENCE_SCENARIOS = [
+  {
+    id: "big_win",
+    trigger: "win",
+    title: "🎙️ Vitória de Peso no Campeonato!",
+    question: "Presidente, grande atuação do time hoje! A torcida já começa a sonhar alto na tabela. Qual é o seu recado na entrevista coletiva?",
+    options: [
+      {
+        label: "🤝 Elogiar o grupo e manter os pés no chão",
+        effectDesc: "+5% Moral Interna • -6% Pressão da Organizada",
+        teamMorale: 5, fanMorale: 1, ultras: -6, members: 20, boostYouth: false
+      },
+      {
+        label: "📣 Jogar para a torcida e prometer brigar pelo título!",
+        effectDesc: "+6% Moral da Torcida • +120 Sócios • +6% Pressão da Organizada",
+        teamMorale: 0, fanMorale: 6, ultras: 6, members: 120, boostYouth: false
+      },
+      {
+        label: "🔥 Cobrar ainda mais foco e intensidade nos treinos",
+        effectDesc: "+1 OVR para 2 atletas no treino • -2% Moral Interna",
+        teamMorale: -2, fanMorale: 2, ultras: -2, members: 0, boostYouth: true
+      }
+    ]
+  },
+  {
+    id: "tough_loss",
+    trigger: "loss",
+    title: "🎙️ Clima Quente Após Derrota!",
+    question: "Presidente, resultado duro e cobrança forte na saída do estádio. Como você responde aos jornalistas e à torcida?",
+    options: [
+      {
+        label: "🛡️ Assumir a responsabilidade e blindar os jogadores",
+        effectDesc: "+6% Moral Interna • -5% Pressão da Organizada",
+        teamMorale: 6, fanMorale: -1, ultras: -5, members: 0, boostYouth: false
+      },
+      {
+        label: "🔥 Cobrar postura diferente e resposta imediata em campo",
+        effectDesc: "+4% Moral da Torcida • +1 OVR em 2 atletas • -4% Moral Interna",
+        teamMorale: -4, fanMorale: 4, ultras: -3, members: 0, boostYouth: true
+      },
+      {
+        label: "📢 Pedir apoio da arquibancada e anunciar mobilização",
+        effectDesc: "+5% Moral da Torcida • +80 Sócios • +4% Pressão se tropeçar",
+        teamMorale: 1, fanMorale: 5, ultras: 4, members: 80, boostYouth: false
+      }
+    ]
+  },
+  {
+    id: "classic_draw",
+    trigger: "any",
+    title: "🎙️ Clássico Equilibrado — Entrevista Pós-Jogo",
+    question: "Um duelo tenso e muito disputado! Qual mensagem você deixa para o vestiário e para os sócios-torcedores?",
+    options: [
+      {
+        label: "🤝 Valorizar a entrega tática da equipe",
+        effectDesc: "+4% Moral Interna • -4% Pressão da Organizada",
+        teamMorale: 4, fanMorale: 1, ultras: -4, members: 30, boostYouth: false
+      },
+      {
+        label: "🔥 Dizer que o clube precisa ser mais agressivo para vencer",
+        effectDesc: "+1 OVR em 2 atletas • +2% Moral da Torcida • -3% Moral Interna",
+        teamMorale: -3, fanMorale: 2, ultras: -1, members: 0, boostYouth: true
+      },
+      {
+        label: "📣 Exaltar a festa da torcida e convocar casa cheia no próximo jogo",
+        effectDesc: "+5% Moral da Torcida • +100 Sócios • +3% Pressão",
+        teamMorale: 0, fanMorale: 5, ultras: 3, members: 100, boostYouth: false
+      }
+    ]
+  }
+];
