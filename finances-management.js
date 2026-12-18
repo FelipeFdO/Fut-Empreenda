@@ -73,3 +73,91 @@ function evaluateContractNegotiation(player, offerPrice, offerSalary, clubState,
     msg: `❌ ${player.name} achou a proposta muito baixa e encerrou a conversa por enquanto! (Valor de referência: ${formatMoney(fairPrice)}, salário: ${formatMoney(fairSalary)}/rod.)`
   };
 }
+
+// ===================== EQUIPE DE SUPORTE & OPERAÇÃO DO CLUBE =====================
+const STAFF_SUPPORT_INFO = {
+  fitness: { role: "Auxiliar Físico", max: 3, bonusText: "+2% energia/rod. por auxiliar" },
+  analyst: { role: "Analista Jr.", max: 3, bonusText: "+0.3 OVR tático por auxiliar" },
+  scout: { role: "Olheiro de Campo", max: 3, bonusText: "+2% desconto extra no mercado por auxiliar" },
+  assistant: { role: "Auxiliar de Campo", max: 3, bonusText: "+0.25 OVR em jogo por auxiliar" },
+  gk_coach: { role: "Auxiliar de Goleiros", max: 3, bonusText: "+0.2 OVR defensivo por auxiliar" },
+  physio: { role: "Fisioterapeuta Aux.", max: 3, bonusText: "-5% fadiga/risco de lesão por auxiliar" },
+  psychologist: { role: "Assistente de Vestiário", max: 3, bonusText: "+1% moral interna e -2% pressão organizada" }
+};
+
+const CLUB_OPS_CATALOG = [
+  {
+    id: "cleaning",
+    icon: "🧹",
+    name: "Limpeza & Manutenção da Arena",
+    desc: "Mantém o estádio limpo, gramado conservado e banheiros em dia. Se o estádio crescer sem equipe suficiente, a torcida reclama!",
+    baseSalary: 5500,
+    hireCost: 15000,
+    max: 5,
+    effectText: "Evita reclamações da torcida e dá +3% bilheteria por funcionário"
+  },
+  {
+    id: "marketing",
+    icon: "📢",
+    name: "Marketing & Sócio-Torcedor",
+    desc: "Cuida de redes sociais, campanhas de sócios e ativações comerciais do clube.",
+    baseSalary: 6500,
+    hireCost: 18000,
+    max: 5,
+    effectText: "+18% novos sócios nas vitórias e +R$ 6.000/rod. de receita comercial por func."
+  },
+  {
+    id: "security",
+    icon: "🛡️",
+    name: "Segurança & Bilheteria",
+    desc: "Organiza acessos, catracas e segurança em dias de jogo, evitando tumultos e perdas na portaria.",
+    baseSalary: 6000,
+    hireCost: 16000,
+    max: 5,
+    effectText: "+3% receita de bilheteria e protege a moral em jogos em casa"
+  },
+  {
+    id: "finance",
+    icon: "💼",
+    name: "Financeiro & Jurídico",
+    desc: "Negocia dívidas, reduz juros bancários e otimiza despesas fixas de manutenção do clube.",
+    baseSalary: 7000,
+    hireCost: 20000,
+    max: 5,
+    effectText: "-1% juros de empréstimo (até mín. 3%) e -3% manutenção de CT/Estádio por func."
+  }
+];
+
+// Curva exponencial de evolução do técnico (evita evoluir rápido demais)
+function getCoachWinsForNextLevel(level) {
+  return Math.round(5 * Math.pow(1.6, Math.max(0, level - 1)));
+}
+
+function getCoachProgressionInfo(coachId, clubState) {
+  const wins = (clubState && clubState.coachWins && clubState.coachWins[coachId]) || 0;
+  const extra = (clubState && clubState.coachBonusLevels && clubState.coachBonusLevels[coachId]) || 0;
+  const maxLvl = 10;
+  let lvl = 1;
+  let remaining = wins;
+  let reqNext = getCoachWinsForNextLevel(lvl);
+  while (lvl < maxLvl && remaining >= reqNext) {
+    remaining -= reqNext;
+    lvl++;
+    reqNext = getCoachWinsForNextLevel(lvl);
+  }
+  const finalLevel = Math.min(maxLvl, lvl + extra);
+  const nextReq = finalLevel >= maxLvl ? 0 : getCoachWinsForNextLevel(finalLevel);
+  const progressWins = finalLevel >= maxLvl ? 0 : Math.min(remaining, nextReq);
+  const pct = finalLevel >= maxLvl ? 100 : Math.round((progressWins / Math.max(1, nextReq)) * 100);
+  const evolvedOvr = Math.round((finalLevel - 1) * 0.25 * 100) / 100;
+  return {
+    level: finalLevel,
+    maxLevel: maxLvl,
+    winsAtClub: wins,
+    progressWins,
+    nextReq,
+    pct,
+    evolved: finalLevel > 1,
+    evolvedOvr
+  };
+}

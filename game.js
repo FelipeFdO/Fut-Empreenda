@@ -533,6 +533,8 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     scoutedClubs: {},
     worldNews: [],
     staff: { fitness: false, analyst: false, scout: false },
+    staffSupport: {},
+    clubOps: { cleaning: 0, marketing: 0, security: 0, finance: 0 },
     infra: {
       stadium: isEuropean ? 2 : 1,
       vip_boxes: 1,
@@ -671,6 +673,8 @@ function loadState() {
       if (typeof parsed.fifaWorldCup === "undefined") parsed.fifaWorldCup = null;
       if (typeof parsed.coachAutonomy !== "boolean") parsed.coachAutonomy = false;
       if (!parsed.coachWins || typeof parsed.coachWins !== "object") parsed.coachWins = {};
+      if (!parsed.staffSupport || typeof parsed.staffSupport !== "object") parsed.staffSupport = {};
+      if (!parsed.clubOps || typeof parsed.clubOps !== "object") parsed.clubOps = { cleaning: 0, marketing: 0, security: 0, finance: 0 };
       if (!parsed.scoutedClubs || typeof parsed.scoutedClubs !== "object") parsed.scoutedClubs = {};
       if (!Array.isArray(parsed.worldNews)) parsed.worldNews = [];
       if (!Array.isArray(parsed.worldDivisions) || parsed.worldDivisions.length !== 4) {
@@ -796,10 +800,106 @@ function getEffectiveStaffSalary(baseSalary) {
   return Math.max(4000, Math.round((baseSalary * getStaffWageScale()) / 500) * 500);
 }
 
+function getStaffSupportCount(staffId) {
+  if (!state || !state.staff || !state.staff[staffId]) return 0;
+  return clamp((state.staffSupport && state.staffSupport[staffId]) || 0, 0, 3);
+}
+
+function getClubOpsCount(opsId) {
+  if (!state || !state.clubOps) return 0;
+  return clamp(state.clubOps[opsId] || 0, 0, 5);
+}
+
+function getEffectiveLoanInterestRate() {
+  const finCount = getClubOpsCount("finance");
+  return Math.max(0.03, GAME_CONFIG.LOAN_INTEREST_RATE - finCount * 0.01);
+}
+
 function getCoachLevel(coachId) {
+  if (typeof getCoachProgressionInfo === "function") {
+    return getCoachProgressionInfo(coachId, state).level;
+  }
   const wins = (state && state.coachWins && state.coachWins[coachId]) || 0;
   const extra = (state && state.coachBonusLevels && state.coachBonusLevels[coachId]) || 0;
   return 1 + Math.floor(wins / 5) + extra;
+}
+
+function getCoachEvolvedOvr(coachId) {
+  if (typeof getCoachProgressionInfo === "function") {
+    return getCoachProgressionInfo(coachId, state).evolvedOvr;
+  }
+  return Math.round((getCoachLevel(coachId) - 1) * 0.25 * 100) / 100;
+}
+
+function getRivalCoachAssignments() {
+  const list = [];
+  if (!state) return list;
+  const seenClub = new Set();
+  const clubsToShow = [];
+
+  // 1. Clubes da divisão atual
+  (state.clubs || []).forEach(c => {
+    if (!c.isPlayer && !seenClub.has(c.name)) {
+      seenClub.add(c.name);
+      clubsToShow.push({ club: c, divLabel: getCurrentDivision().name });
+    }
+  });
+
+  // 2. Principais clubes da Série A (caso o jogador esteja em outra divisão)
+  if (Array.isArray(state.worldDivisions) && state.worldDivisions[3] && Array.isArray(state.worldDivisions[3].clubs)) {
+    state.worldDivisions[3].clubs.forEach(c => {
+      if (!c.isPlayer && !seenClub.has(c.name) && clubsToShow.length < 22) {
+        seenClub.add(c.name);
+        clubsToShow.push({ club: c, divLabel: state.worldDivisions[3].name || "Série A" });
+      }
+    });
+  }
+
+  // Pool de técnicos elegíveis (excluindo o interino e o técnico atual do jogador)
+  const pool = COACHES_CATALOG.filter(c => c.id !== "coach_base" && c.id !== state.coachId);
+  const usedCoachIds = new Set();
+  const extraNames = [
+    "Paulo Autuori Jr.", "Marcos Paquetá", "Enderson Moreira", "Claudinei Oliveira",
+    "Lisca Doido", "Hélio dos Anjos", "Mozart Santos", "Thiago Carpini",
+    "Jair Ventura", "Guto Ferreira", "Eduardo Baptista", "Allan Aal"
+  ];
+
+  clubsToShow.forEach((item, idx) => {
+    const c = item.club;
+    const h = hashSeed(`RIVAL_COACH_${c.name}_${state.season || 1}`);
+    let coach = null;
+    if (pool.length > 0 && idx < pool.length) {
+      // Escolhe de forma determinística um técnico ainda não usado
+      const start = h % pool.length;
+      for (let step = 0; step < pool.length; step++) {
+        const cand = pool[(start + step) % pool.length];
+        if (!usedCoachIds.has(cand.id)) {
+          coach = cand;
+          usedCoachIds.add(cand.id);
+          break;
+        }
+      }
+    }
+    if (coach) {
+      list.push({ club: c, divLabel: item.divLabel, coach, isCatalog: true });
+    } else {
+      const fName = extraNames[h % extraNames.length];
+      list.push({
+        club: c,
+        divLabel: item.divLabel,
+        coach: {
+          id: `npc_coach_${idx}`,
+          name: fName,
+          style: ["Equilibrado", "Ofensivo", "Retranca", "Posse"][h % 4],
+          temperament: ["😌 Calmo", "🔥 Intenso", "🧠 Tático"][h % 3],
+          ovrBonus: Math.round((0.6 + (h % 14) * 0.1) * 10) / 10,
+          careerWins: 40 + (h % 160)
+        },
+        isCatalog: false
+      });
+    }
+  });
+  return list;
 }
 
 function checkCoachRequirements(coach) {
@@ -819,8 +919,19 @@ function checkCoachRequirements(coach) {
 
 function getStaffSalaryTotal() {
   const coachSal = getEffectiveStaffSalary(getCurrentCoach().salary);
-  const specSal = STAFF_CATALOG.reduce((sum, s) => sum + (state.staff[s.id] ? getEffectiveStaffSalary(s.salary) : 0), 0);
-  return coachSal + specSal;
+  const specSal = STAFF_CATALOG.reduce((sum, s) => {
+    if (!state.staff[s.id]) return sum;
+    const leaderSal = getEffectiveStaffSalary(s.salary);
+    const supCount = getStaffSupportCount(s.id);
+    const supSal = supCount * Math.round((leaderSal * 0.35) / 500) * 500;
+    return sum + leaderSal + supSal;
+  }, 0);
+  const opsSal = (typeof CLUB_OPS_CATALOG !== "undefined" ? CLUB_OPS_CATALOG : []).reduce((sum, op) => {
+    const cnt = getClubOpsCount(op.id);
+    if (!cnt) return sum;
+    return sum + cnt * getEffectiveStaffSalary(op.baseSalary);
+  }, 0);
+  return coachSal + specSal + opsSal;
 }
 
 function getSquadSalaryTotal() {
@@ -888,7 +999,9 @@ function getInfraUpkeepTotal() {
     const lvl = state.infra[key] || 1;
     return sum + INFRA_CATALOG[key].levels[lvl - 1].upkeep;
   }, 0);
-  return baseUpkeep + getStadiumSectorsUpkeep() + getCtModulesUpkeep();
+  const gross = baseUpkeep + getStadiumSectorsUpkeep() + getCtModulesUpkeep();
+  const finDiscount = 1 - getClubOpsCount("finance") * 0.03;
+  return Math.round(gross * Math.max(0.82, finDiscount));
 }
 
 function getInfraAssetValue() {
@@ -1050,7 +1163,7 @@ function getTeamEffectiveOvr() {
 
   const ctBonus = INFRA_CATALOG.training.levels[(state.infra.training || 1) - 1].bonusOvr;
   const coachBonus = getCurrentCoach().ovrBonus;
-  const analystBonus = state.staff.analyst ? 1.5 : 0;
+  const analystBonus = state.staff.analyst ? (1.5 + getStaffSupportCount("analyst") * 0.3) : 0;
   const benchBonus = getBenchBonus() * 0.5;
   const moraleBonus = (state.morale - 65) * 0.06;
   return Math.round((avg + ctBonus + coachBonus + analystBonus + benchBonus + moraleBonus) * 10) / 10;
@@ -1589,7 +1702,7 @@ function recordMatchPlayerStats(teamGoals = 0, oppGoals = 0) {
   });
 }
 
-function hireCoach(coachId) {
+function hireCoach(coachId, buyoutMult = 1.0, fromClubName = "") {
   if (state.coachId === coachId) return;
   const coach = COACHES_CATALOG.find(c => c.id === coachId);
   if (!coach) return;
@@ -1598,15 +1711,20 @@ function hireCoach(coachId) {
     showToast(req.msg);
     return;
   }
-  const effHire = Math.round((coach.hireCost * getStaffWageScale()) / 5000) * 5000;
+  const effHire = Math.round((coach.hireCost * getStaffWageScale() * buyoutMult) / 5000) * 5000;
   if (state.cash < effHire) {
-    showToast("Caixa insuficiente para contratar este técnico!");
+    showToast(`Caixa insuficiente! Precisa de ${formatMoney(effHire)} para contratar.`);
+    return;
+  }
+  if (fromClubName && !confirm(`Pagar ${formatMoney(effHire)} (inclui multa rescisória) para tirar ${coach.name} do ${fromClubName}?`)) {
     return;
   }
   state.cash -= effHire;
   state.transferNetRound -= effHire;
   state.coachId = coach.id;
-  addNews(`Novo comando técnico! ${coach.name} assumiu o clube (${formatMoney(getEffectiveStaffSalary(coach.salary))}/rod.).`);
+  addNews(fromClubName
+    ? `🔥 BOMBA NO MERCADO! ${state.clubName} pagou a multa (${formatMoney(effHire)}) e tirou ${coach.name} do ${fromClubName}!`
+    : `Novo comando técnico! ${coach.name} assumiu o clube (${formatMoney(getEffectiveStaffSalary(coach.salary))}/rod.).`);
   showToast(`${coach.name} contratado!`);
   saveState();
   renderAll();
@@ -1617,28 +1735,88 @@ function toggleStaff(staffId) {
   if (!spec) return;
   if (state.staff[staffId]) {
     state.staff[staffId] = false;
-    addNews(`Comissão técnica enxugada: ${spec.name} desligado para reduzir custos.`);
+    if (state.staffSupport && state.staffSupport[staffId]) {
+      state.staffSupport[staffId] = 0;
+    }
+    addNews(`Comissão técnica enxugada: ${spec.name} (e sua equipe de suporte) desligados para reduzir custos.`);
     showToast(`${spec.name} dispensado.`);
   } else {
     const effHire = Math.round((spec.hireCost * getStaffWageScale()) / 5000) * 5000;
     if (state.cash < effHire) {
-      showToast("Caixa insuficiente para contratar este profissional!");
+      showToast("Caixa insuficiente para contratar este líder de área!");
       return;
     }
     state.cash -= effHire;
     state.transferNetRound -= effHire;
     state.staff[staffId] = true;
-    addNews(`Comissão reforçada: ${spec.name} contratado (${formatMoney(getEffectiveStaffSalary(spec.salary))}/rod.)!`);
-    showToast(`${spec.name} contratado!`);
+    addNews(`Comissão reforçada: Líder ${spec.name} contratado (${formatMoney(getEffectiveStaffSalary(spec.salary))}/rod.)!`);
+    showToast(`Líder ${spec.name} contratado! Agora você pode contratar auxiliares de suporte.`);
+  }
+  saveState();
+  renderAll();
+}
+
+function changeStaffSupport(staffId, delta) {
+  const spec = STAFF_CATALOG.find(s => s.id === staffId);
+  if (!spec) return;
+  if (!state.staff[staffId]) {
+    showToast(`Contrate primeiro o Líder (${spec.name}) antes de montar a equipe de suporte!`);
+    return;
+  }
+  if (!state.staffSupport) state.staffSupport = {};
+  const curr = getStaffSupportCount(staffId);
+  const next = clamp(curr + delta, 0, 3);
+  if (next === curr) return;
+  if (delta > 0) {
+    const hireFee = Math.max(5000, Math.round((spec.hireCost * getStaffWageScale() * 0.30) / 5000) * 5000);
+    if (state.cash < hireFee) {
+      showToast(`Caixa insuficiente! Contratação do auxiliar custa ${formatMoney(hireFee)}.`);
+      return;
+    }
+    state.cash -= hireFee;
+    state.transferNetRound -= hireFee;
+    state.staffSupport[staffId] = next;
+    showToast(`+1 auxiliar contratado para ${spec.name} (${next}/3)!`);
+  } else {
+    state.staffSupport[staffId] = next;
+    showToast(`-1 auxiliar dispensado em ${spec.name} (${next}/3).`);
+  }
+  saveState();
+  renderAll();
+}
+
+function changeClubOps(opsId, delta) {
+  if (typeof CLUB_OPS_CATALOG === "undefined") return;
+  const op = CLUB_OPS_CATALOG.find(o => o.id === opsId);
+  if (!op) return;
+  if (!state.clubOps) state.clubOps = { cleaning: 0, marketing: 0, security: 0, finance: 0 };
+  const curr = getClubOpsCount(opsId);
+  const next = clamp(curr + delta, 0, op.max || 5);
+  if (next === curr) return;
+  if (delta > 0) {
+    const hireFee = Math.max(5000, Math.round((op.hireCost * getStaffWageScale()) / 5000) * 5000);
+    if (state.cash < hireFee) {
+      showToast(`Caixa insuficiente! Custa ${formatMoney(hireFee)} para contratar.`);
+      return;
+    }
+    state.cash -= hireFee;
+    state.transferNetRound -= hireFee;
+    state.clubOps[opsId] = next;
+    showToast(`${op.icon} +1 funcionário em ${op.name} (${next}/${op.max})!`);
+  } else {
+    state.clubOps[opsId] = next;
+    showToast(`${op.icon} -1 funcionário em ${op.name} (${next}/${op.max}).`);
   }
   saveState();
   renderAll();
 }
 
 function getEffectiveMarketPrice(player) {
-  return state.staff && state.staff.scout
-    ? Math.round((player.value * 0.9) / 1000) * 1000
-    : player.value;
+  if (state.staff && state.staff.scout) {
+    const discount = 0.10 + getStaffSupportCount("scout") * 0.02;
+    return Math.round((player.value * (1 - discount)) / 1000) * 1000;
+  }
+  return player.value;
 }
 
 function isTransferWindowOpen() {
@@ -1976,9 +2154,9 @@ function playCurrentRound() {
   const scoutInfo = state.scoutedClubs && state.scoutedClubs[opponent.id];
   const scoutBonus = (scoutInfo && scoutInfo.recommendedTactic === state.tactic) ? 1.8 : 0;
 
-  const coachLevelBonus = (getCoachLevel(coach.id) - 1) * 0.2;
-  const assistantBonus = state.staff && state.staff.assistant ? 1.0 : 0;
-  const gkCoachBonus = state.staff && state.staff.gk_coach ? 0.9 : 0;
+  const coachLevelBonus = getCoachEvolvedOvr(coach.id);
+  const assistantBonus = state.staff && state.staff.assistant ? (1.0 + getStaffSupportCount("assistant") * 0.25) : 0;
+  const gkCoachBonus = state.staff && state.staff.gk_coach ? (0.9 + getStaffSupportCount("gk_coach") * 0.2) : 0;
   const ctCutMult = state.cutCtBudget ? 0.5 : 1.0;
   const ctModOvr = getCtModulesOvrBonus() * ctCutMult;
   const teamMoraleNow = state.teamMorale ?? 75;
@@ -2071,7 +2249,9 @@ function playCurrentRound() {
   const divNow = getCurrentDivision();
   const tvScale = (divNow && typeof divNow.tvScale === "number") ? divNow.tvScale : 1.0;
   const tvBonus = Math.round((outcome === "W" ? 65000 : outcome === "D" ? 35000 : 20000) * tvScale);
-  const sponsorAndPrizes = sponsorRevenue + extraSponsorRev + tvBonus;
+  const mktOpsRev = getClubOpsCount("marketing") * 6000;
+  const opsTicketBoost = isHome ? Math.round(ticketRevenue * ((getClubOpsCount("cleaning") + getClubOpsCount("security")) * 0.03)) : 0;
+  const sponsorAndPrizes = sponsorRevenue + extraSponsorRev + tvBonus + mktOpsRev + opsTicketBoost;
 
   const fullSalaryExpense = getTotalPayroll();
   let salaryExpense = fullSalaryExpense;
@@ -2095,7 +2275,7 @@ function playCurrentRound() {
     : { isHome, km: 0, cost: 0, extraFatigue: 0, label: isHome ? "🏟️ Em Casa" : "✈️ Fora de Casa" };
   const travelExpense = travelInfo.cost || 0;
   const fixedCosts = salaryExpense + upkeepExpense + travelExpense;
-  const interestExpense = Math.round(state.debt * GAME_CONFIG.LOAN_INTEREST_RATE);
+  const interestExpense = Math.round(state.debt * getEffectiveLoanInterestRate());
 
   const operationalNet = ticketRevenue + memberRevenue + sponsorAndPrizes - fixedCosts - interestExpense;
   state.cash += operationalNet;
@@ -2140,11 +2320,18 @@ function playCurrentRound() {
   if (benchUnrest < 0) {
     addNews(`😕 Clima pesado no banco: ${unusedReserves} reservas ainda não jogaram (-3% moral). Considere rodar ou enxugar o elenco.`);
   }
-  state.morale = clamp(state.morale + outcomeMorale + ticketMoraleDelta + highExpectationDecay + benchUnrest, 15, 100);
+  const cleaningRequired = Math.max(0, (state.infra.stadium || 1) - 1);
+  const cleaningPenalty = (isHome && cleaningRequired > 0 && getClubOpsCount("cleaning") < cleaningRequired) ? -2 : 0;
+  if (cleaningPenalty < 0) {
+    addNews(`🧹 Torcida reclamou da limpeza e manutenção da ${state.stadiumName || "Arena"}! Contrate equipe em Operação do Clube (${getClubOpsCount("cleaning")}/${cleaningRequired} recomendados).`);
+  }
+  const securityShield = (isHome && outcome === "L" && getClubOpsCount("security") >= 2) ? 2 : 0;
+  state.morale = clamp(state.morale + outcomeMorale + ticketMoraleDelta + highExpectationDecay + benchUnrest + cleaningPenalty + securityShield, 15, 100);
   // Moral Interna do Vestiário + Pressão da Torcida Organizada
   const teamDelta = outcome === "W" ? 4 : outcome === "D" ? 0 : -5;
-  state.teamMorale = clamp((state.teamMorale ?? 75) + teamDelta + benchUnrest, 10, 100);
-  const ultrasDelta = outcome === "W" ? -8 : outcome === "D" ? (isHome && ovrGap >= 4 ? 10 : 3) : 14;
+  const psychSup = getStaffSupportCount("psychologist");
+  state.teamMorale = clamp((state.teamMorale ?? 75) + teamDelta + benchUnrest + (state.staff.psychologist ? 1 + Math.floor(psychSup / 2) : 0), 10, 100);
+  const ultrasDelta = (outcome === "W" ? -8 : outcome === "D" ? (isHome && ovrGap >= 4 ? 10 : 3) : 14) - (psychSup * 2);
   state.ultrasPressure = clamp((state.ultrasPressure ?? 30) + ultrasDelta, 0, 100);
   if (state.ultrasPressure >= 75) {
     state.teamMorale = clamp(state.teamMorale - 5, 10, 100);
@@ -2155,13 +2342,14 @@ function playCurrentRound() {
 
   if (outcome === "W") {
     const starStarters = getStarters().filter(p => p.isStar).length;
-    state.members += randInt(40, 110) + starStarters * 25;
+    const mktMult = 1 + getClubOpsCount("marketing") * 0.18;
+    state.members += Math.round((randInt(40, 110) + starStarters * 25) * mktMult);
     if (!state.coachWins) state.coachWins = {};
     const prevLvl = getCoachLevel(coach.id);
     state.coachWins[coach.id] = (state.coachWins[coach.id] || 0) + 1;
     const newLvl = getCoachLevel(coach.id);
     if (newLvl > prevLvl) {
-      addNews(`📈 EVOLUÇÃO TÉCNICA! ${coach.name.split(" (")[0]} subiu para o Nível ${newLvl} (+0.2 OVR tático)!`);
+      addNews(`📈 EVOLUÇÃO TÉCNICA! ${coach.name.split(" (")[0]} subiu para o Nível ${newLvl} (+${getCoachEvolvedOvr(coach.id).toFixed(2)} OVR acumulado)!`);
     }
     if (coach.id === "coach_father") state.morale = clamp(state.morale + 2, 15, 100);
     if (state.staff && state.staff.psychologist) state.morale = clamp(state.morale + 1, 15, 100);
@@ -2172,7 +2360,7 @@ function playCurrentRound() {
 
   // Desgaste & recuperação realista (jogar 90 min sempre cansa no mínimo 6% de energia!)
   const medBonus = INFRA_CATALOG.medical.levels[(state.infra.medical || 1) - 1].recoveryBonus + getCtModulesRecoveryBonus();
-  const fitnessBonus = state.staff.fitness ? 6 : 0;
+  const fitnessBonus = state.staff.fitness ? (6 + getStaffSupportCount("fitness") * 2) : 0;
   const benchRelief = Math.round(getBenchBonus() * 1.5);
   const ctGrowth = INFRA_CATALOG.training.levels[(state.infra.training || 1) - 1].growthBonus;
   const ctDefGrowth = INFRA_CATALOG.ct_defense.levels[(state.infra.ct_defense || 1) - 1].growthBonus;
@@ -2186,7 +2374,8 @@ function playCurrentRound() {
 
   // DM + Preparador reduzem o desgaste em campo (sem jamais virar ganho de energia jogando 90 min!)
   // Viagem interestadual fora de casa adiciona desgaste extra (DM nível 4 reduz 35%)
-  const physioMult = state.staff && state.staff.physio ? 0.65 : 1.0;
+  const physioSup = getStaffSupportCount("physio");
+  const physioMult = state.staff && state.staff.physio ? Math.max(0.45, 0.65 - physioSup * 0.05) : 1.0;
   const travelFatigue = travelInfo.extraFatigue
     ? Math.max(1, Math.round(travelInfo.extraFatigue * ((state.infra.medical || 1) >= 4 ? 0.65 : 1) * (state.staff && state.staff.physio ? 0.75 : 1)))
     : 0;
@@ -3986,7 +4175,7 @@ function renderDashboard() {
   const memberRev = state.members * GAME_CONFIG.MEMBER_REVENUE_PER_ROUND;
   const sponsorFix = state.sponsor ? state.sponsor.fixedPerRound : 0;
   const fixedCosts = getTotalPayroll() + getInfraUpkeepTotal();
-  const interest = Math.round(state.debt * GAME_CONFIG.LOAN_INTEREST_RATE);
+  const interest = Math.round(state.debt * getEffectiveLoanInterestRate());
   const estNet = ticketEst + memberRev + sponsorFix - fixedCosts - interest;
 
   document.getElementById("dash-forecast").innerHTML = `
@@ -4255,67 +4444,286 @@ function renderSquad() {
   }).join("");
 }
 
+let staffSubView = "coaches";
+let coachMarketFilter = "all";
+
+function setStaffSubView(view = "coaches") {
+  staffSubView = view;
+  document.querySelectorAll("#staff-subtabs .pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.staffView === view);
+  });
+  const pCoaches = document.getElementById("staff-panel-coaches");
+  const pTeam = document.getElementById("staff-panel-team");
+  const pOps = document.getElementById("staff-panel-ops");
+  if (pCoaches) pCoaches.classList.toggle("hidden", view !== "coaches");
+  if (pTeam) pTeam.classList.toggle("hidden", view !== "team");
+  if (pOps) pOps.classList.toggle("hidden", view !== "ops");
+}
+
+function setCoachMarketFilter(filter = "all") {
+  coachMarketFilter = filter;
+  document.querySelectorAll("#coach-filter-pills .pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.cfilter === filter);
+  });
+  renderStaff();
+}
+
 function renderStaff() {
   const currentCoach = getCurrentCoach();
-  const currCoachLvl = getCoachLevel(currentCoach.id);
+  const prog = typeof getCoachProgressionInfo === "function"
+    ? getCoachProgressionInfo(currentCoach.id, state)
+    : { level: getCoachLevel(currentCoach.id), maxLevel: 10, winsAtClub: 0, progressWins: 0, nextReq: 5, pct: 0, evolved: false, evolvedOvr: 0 };
   const wageScale = getStaffWageScale();
-  document.getElementById("current-coach-badge").textContent = `${currentCoach.style} • Nv.${currCoachLvl} • ${currentCoach.temperament || "Calmo"}`;
-  document.getElementById("staff-cost-badge").textContent = `Folha Técnica (${Math.round(wageScale * 100)}% porte): ${formatMoney(getStaffSalaryTotal())}/rod.`;
+
+  const currBadge = document.getElementById("current-coach-badge");
+  if (currBadge) currBadge.textContent = `${currentCoach.style} • Nv.${prog.level} • ${currentCoach.temperament || "Calmo"}`;
+  const costBadge = document.getElementById("staff-cost-badge");
+  if (costBadge) costBadge.textContent = `Folha Técnica & Operação (${Math.round(wageScale * 100)}% porte): ${formatMoney(getStaffSalaryTotal())}/rod.`;
 
   const autoToggle = document.getElementById("coach-autonomy-toggle");
   if (autoToggle) autoToggle.checked = Boolean(state.coachAutonomy);
 
-  document.getElementById("coaches-list").innerHTML = COACHES_CATALOG.map(c => {
+  // 1. Card de destaque do Técnico Atual
+  const currCard = document.getElementById("current-coach-card");
+  if (currCard) {
+    const totalWins = (currentCoach.careerWins || 0) + prog.winsAtClub;
+    const effSal = getEffectiveStaffSalary(currentCoach.salary);
+    const totalOvrBonus = currentCoach.ovrBonus + prog.evolvedOvr;
+    const evolvedBadge = prog.evolved
+      ? `<span class="badge badge-success">📈 Evoluiu +${prog.evolvedOvr.toFixed(2)} OVR (Nv.${prog.level})</span>`
+      : `<span class="badge badge-neutral">🌱 Ainda sem evolução (Nv.1)</span>`;
+    const nextText = prog.level >= prog.maxLevel
+      ? `🏆 Nível Máximo atingido (Nv.${prog.maxLevel})!`
+      : `Faltam <strong>${Math.max(0, prog.nextReq - prog.progressWins)} vitória(s)</strong> para o Nv.${prog.level + 1} (${prog.progressWins}/${prog.nextReq} — curva exponencial)`;
+    currCard.innerHTML = `
+      <div class="offer-card active" style="display:block;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div>
+            <h3 style="margin:0 0 4px;">${currentCoach.name}</h3>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${evolvedBadge}
+              <span class="badge badge-info">${currentCoach.style}</span>
+              <span class="badge badge-neutral">${currentCoach.temperament || "😌 Calmo"}</span>
+            </div>
+          </div>
+          <div style="text-align:right;font-size:0.84rem;">
+            <div>Bônus OVR Total: <strong class="pos-val">+${totalOvrBonus.toFixed(2)}</strong> <small class="muted">(Base +${currentCoach.ovrBonus.toFixed(1)} | Evolução +${prog.evolvedOvr.toFixed(2)})</small></div>
+            <div>Salário atual: <strong class="neg-val">${formatMoney(effSal)}/rod.</strong></div>
+          </div>
+        </div>
+        <p class="muted" style="font-size:0.82rem;margin-bottom:8px;">${currentCoach.desc}</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px;font-size:0.8rem;">
+          <div>🏅 Vitórias no clube: <strong>${prog.winsAtClub}</strong></div>
+          <div>📊 Vitórias na carreira: <strong>${totalWins}</strong></div>
+          <div>📐 Formação preferida: <strong>${currentCoach.prefForm || "Flexível"}</strong></div>
+          <div>🏟️ Ex-clubes: <strong>${currentCoach.prevClubs || "Base"}</strong></div>
+        </div>
+        <div style="background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.2);border-radius:8px;padding:8px 10px;">
+          <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:5px;">
+            <span>Progresso de Evolução (Nv.${prog.level}/${prog.maxLevel})</span>
+            <span>${prog.pct}%</span>
+          </div>
+          <div class="progress-track" style="height:8px;margin-bottom:5px;">
+            <div class="progress-fill" style="width:${prog.pct}%;background:#22c55e;"></div>
+          </div>
+          <div class="muted" style="font-size:0.76rem;">${nextText}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Mapa de técnicos empregados em outros clubes
+  const rivalAssignments = getRivalCoachAssignments();
+  const employedMap = new Map();
+  rivalAssignments.forEach(item => {
+    if (item.isCatalog && item.coach) employedMap.set(item.coach.id, item);
+  });
+
+  // 2. Mercado de Técnicos
+  const filteredCoaches = COACHES_CATALOG.filter(c => {
+    const emp = employedMap.get(c.id);
+    if (coachMarketFilter === "free") return !emp || c.id === state.coachId;
+    if (coachMarketFilter === "employed") return Boolean(emp);
+    return true;
+  });
+
+  document.getElementById("coaches-list").innerHTML = filteredCoaches.map(c => {
     const isCurrent = c.id === state.coachId;
-    const totalWins = (c.careerWins || 0) + ((state.coachWins && state.coachWins[c.id]) || 0);
-    const lvl = getCoachLevel(c.id);
+    const emp = employedMap.get(c.id);
+    const cProg = typeof getCoachProgressionInfo === "function"
+      ? getCoachProgressionInfo(c.id, state)
+      : { level: getCoachLevel(c.id), winsAtClub: 0, evolved: false, evolvedOvr: 0 };
+    const totalWins = (c.careerWins || 0) + cProg.winsAtClub;
     const effSal = getEffectiveStaffSalary(c.salary);
-    const effHire = Math.round((c.hireCost * wageScale) / 5000) * 5000;
-    const effOvr = c.ovrBonus + (lvl - 1) * 0.2;
+    const buyoutMult = emp ? 1.35 : 1.0;
+    const effHire = Math.round((c.hireCost * wageScale * buyoutMult) / 5000) * 5000;
+    const effOvr = c.ovrBonus + cProg.evolvedOvr;
     const req = checkCoachRequirements(c);
+    const clubTag = emp
+      ? `<span class="badge badge-warning">🏟️ No ${emp.club.name}</span>`
+      : (!isCurrent ? `<span class="badge badge-success">Livre</span>` : "");
+    const safeClubName = emp ? emp.club.name.replace(/'/g, "") : "";
     return `
       <div class="offer-card ${isCurrent ? "active" : ""}">
         <div>
-          <h4>${c.name} ${isCurrent ? `<span class="badge badge-success">Atual • Nv.${lvl}</span>` : `<span class="badge badge-neutral">${c.style}</span>`} <span class="badge badge-info">${c.temperament || "Calmo"}</span></h4>
+          <h4>
+            ${c.name}
+            ${isCurrent ? `<span class="badge badge-success">Atual • Nv.${cProg.level}</span>` : `<span class="badge badge-neutral">${c.style}</span>`}
+            ${cProg.evolved ? `<span class="badge badge-info">📈 +${cProg.evolvedOvr.toFixed(2)}</span>` : ""}
+            ${clubTag}
+          </h4>
           <p>${c.desc}</p>
           <p style="margin-top:3px;font-size:0.78rem;">
-            Ex-clubes: <strong>${c.prevClubs || "Base"}</strong> &bull; Vitórias: <strong>${totalWins}</strong>
+            ${c.temperament || "😌 Calmo"} &bull; Vitórias: <strong>${totalWins}</strong>
             ${c.prefForm ? ` &bull; Gosta de: <strong>${c.prefForm}</strong>` : ""}
           </p>
           <p style="margin-top:3px;color:#e2e8f0;">
             Salário: <strong class="neg-val">${formatMoney(effSal)}/rod.</strong> &bull;
-            Bônus OVR: <strong>+${effOvr.toFixed(1)}</strong>
-            ${effHire > 0 && !isCurrent ? ` &bull; Luvas: <strong>${formatMoney(effHire)}</strong>` : ""}
+            Bônus OVR: <strong>+${effOvr.toFixed(2)}</strong>
+            ${effHire > 0 && !isCurrent ? ` &bull; ${emp ? "Multa + Luvas" : "Luvas"}: <strong>${formatMoney(effHire)}</strong>` : ""}
           </p>
           ${!isCurrent && !req.ok ? `<p style="margin-top:3px;font-size:0.76rem;" class="neg-val">${req.msg}</p>` : ""}
         </div>
-        <button class="btn ${isCurrent ? "btn-secondary" : "btn-primary"} btn-sm" onclick="hireCoach('${c.id}')" ${isCurrent || !req.ok || state.cash < effHire ? "disabled" : ""}>
-          ${isCurrent ? "No Cargo" : !req.ok ? "🔒 Recusa" : effHire > 0 ? `Contratar (${formatMoney(effHire)})` : "Assumir"}
+        <button class="btn ${isCurrent ? "btn-secondary" : "btn-primary"} btn-sm" onclick="hireCoach('${c.id}', ${buyoutMult}, '${safeClubName}')" ${isCurrent || !req.ok || state.cash < effHire ? "disabled" : ""}>
+          ${isCurrent ? "No Cargo" : !req.ok ? "🔒 Recusa" : emp ? `💸 Tirar (${formatMoney(effHire)})` : effHire > 0 ? `Contratar (${formatMoney(effHire)})` : "Assumir"}
         </button>
       </div>
     `;
   }).join("");
+
+  // 3. Técnicos dos Outros Times
+  const rivalCountEl = document.getElementById("rival-coaches-count");
+  if (rivalCountEl) rivalCountEl.textContent = `${rivalAssignments.length} clubes`;
+  const rivalListEl = document.getElementById("rival-coaches-list");
+  if (rivalListEl) {
+    rivalListEl.innerHTML = rivalAssignments.map(item => {
+      const c = item.club;
+      const t = item.coach;
+      const req = item.isCatalog ? checkCoachRequirements(t) : { ok: false };
+      const buyoutCost = item.isCatalog ? Math.round((t.hireCost * wageScale * 1.35) / 5000) * 5000 : 0;
+      const safeName = c.name.replace(/'/g, "");
+      const actionBtn = item.isCatalog
+        ? `<button class="btn btn-primary btn-sm" onclick="hireCoach('${t.id}', 1.35, '${safeName}')" ${!req.ok || state.cash < buyoutCost ? "disabled" : ""} title="${!req.ok ? req.msg : "Pagar multa rescisória"}">${!req.ok ? "🔒 Recusa" : `💸 Multa ${formatMoney(buyoutCost)}`}</button>`
+        : `<span class="badge badge-neutral">Contrato Fixo</span>`;
+      return `
+        <div class="offer-card">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+              ${renderCrestSVG(c.crest, c.short, 24)}
+              <strong>${c.name}</strong>
+              <span class="badge badge-neutral">${item.divLabel}</span>
+            </div>
+            <p style="margin:2px 0;color:#e2e8f0;font-size:0.84rem;">
+              👔 <strong>${t.name}</strong> &bull; ${t.style} &bull; ${t.temperament || "😌 Calmo"}
+            </p>
+            <p class="muted" style="font-size:0.76rem;margin:0;">
+              Bônus OVR: <strong>+${(t.ovrBonus || 0).toFixed(1)}</strong> &bull; Vitórias na carreira: <strong>${t.careerWins || 0}</strong>
+            </p>
+          </div>
+          ${actionBtn}
+        </div>
+      `;
+    }).join("");
+  }
+
+  // 4. Sub-aba 2: Comissão Técnica (Líder da Área + Equipe de Suporte 0..3)
+  let totalLeaders = 0;
+  let totalSupport = 0;
+  STAFF_CATALOG.forEach(s => {
+    if (state.staff[s.id]) {
+      totalLeaders++;
+      totalSupport += getStaffSupportCount(s.id);
+    }
+  });
+  const teamSumEl = document.getElementById("staff-team-summary");
+  if (teamSumEl) teamSumEl.textContent = `${totalLeaders}/${STAFF_CATALOG.length} líderes • ${totalSupport} auxiliares`;
 
   document.getElementById("staff-list").innerHTML = STAFF_CATALOG.map(s => {
     const hired = Boolean(state.staff[s.id]);
     const effSal = getEffectiveStaffSalary(s.salary);
     const effHire = Math.round((s.hireCost * wageScale) / 5000) * 5000;
+    const supInfo = (typeof STAFF_SUPPORT_INFO !== "undefined" && STAFF_SUPPORT_INFO[s.id])
+      ? STAFF_SUPPORT_INFO[s.id]
+      : { role: "Auxiliar", max: 3, bonusText: "Reforça o departamento" };
+    const supCount = getStaffSupportCount(s.id);
+    const supSalEach = Math.round((effSal * 0.35) / 500) * 500;
+    const supHireFee = Math.max(5000, Math.round((s.hireCost * wageScale * 0.30) / 5000) * 5000);
     return `
-      <div class="offer-card ${hired ? "active" : ""}">
-        <div>
-          <h4>${s.name} ${hired ? '<span class="badge badge-success">Contratado</span>' : ""}</h4>
-          <p>${s.desc}</p>
-          <p style="margin-top:4px;color:#e2e8f0;">
-            Salário: <strong class="neg-val">${formatMoney(effSal)}/rod.</strong>
-            ${!hired ? ` &bull; Contratação: <strong>${formatMoney(effHire)}</strong>` : ""}
-          </p>
+      <div class="offer-card ${hired ? "active" : ""}" style="flex-direction:column;align-items:stretch;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <h4>${s.name} ${hired ? '<span class="badge badge-success">Líder Ativo</span>' : '<span class="badge badge-neutral">Sem Líder</span>'}</h4>
+            <p>${s.desc}</p>
+            <p style="margin-top:4px;color:#e2e8f0;font-size:0.82rem;">
+              Salário do Líder: <strong class="neg-val">${formatMoney(effSal)}/rod.</strong>
+              ${!hired ? ` &bull; Contratação: <strong>${formatMoney(effHire)}</strong>` : ""}
+            </p>
+          </div>
+          <button class="btn ${hired ? "btn-danger" : "btn-primary"} btn-sm" onclick="toggleStaff('${s.id}')" ${!hired && state.cash < effHire ? "disabled" : ""}>
+            ${hired ? "Demitir Líder" : `Contratar Líder (${formatMoney(effHire)})`}
+          </button>
         </div>
-        <button class="btn ${hired ? "btn-danger" : "btn-primary"} btn-sm" onclick="toggleStaff('${s.id}')" ${!hired && state.cash < effHire ? "disabled" : ""}>
-          ${hired ? "Demitir" : `Contratar (${formatMoney(effHire)})`}
-        </button>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.18);">
+          <div style="font-size:0.8rem;">
+            <strong>👥 Equipe de Suporte (${supInfo.role}): ${supCount}/${supInfo.max}</strong>
+            <div class="muted" style="font-size:0.75rem;">${supInfo.bonusText} &bull; ${formatMoney(supSalEach)}/rod. cada ${hired ? `• Taxa +1: ${formatMoney(supHireFee)}` : "(contrate o Líder primeiro)"}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="changeStaffSupport('${s.id}', -1)" ${!hired || supCount <= 0 ? "disabled" : ""}>−1</button>
+            <span class="badge badge-info">${supCount}/${supInfo.max}</span>
+            <button type="button" class="btn btn-primary btn-sm" onclick="changeStaffSupport('${s.id}', 1)" ${!hired || supCount >= supInfo.max || state.cash < supHireFee ? "disabled" : ""}>+1 Auxiliar</button>
+          </div>
+        </div>
       </div>
     `;
   }).join("");
+
+  // 5. Sub-aba 3: Operação do Clube (Funcionários Administrativos)
+  const opsListEl = document.getElementById("club-ops-list");
+  const opsSumEl = document.getElementById("club-ops-summary");
+  const opsAlertEl = document.getElementById("club-ops-alert");
+  if (opsListEl && typeof CLUB_OPS_CATALOG !== "undefined") {
+    let totalOps = 0;
+    let totalOpsSal = 0;
+    CLUB_OPS_CATALOG.forEach(op => {
+      const cnt = getClubOpsCount(op.id);
+      totalOps += cnt;
+      totalOpsSal += cnt * getEffectiveStaffSalary(op.baseSalary);
+    });
+    if (opsSumEl) opsSumEl.textContent = `${totalOps} funcionário(s) • ${formatMoney(totalOpsSal)}/rod.`;
+
+    const cleanReq = Math.max(0, (state.infra.stadium || 1) - 1);
+    const cleanNow = getClubOpsCount("cleaning");
+    if (opsAlertEl) {
+      opsAlertEl.innerHTML = (cleanReq > 0 && cleanNow < cleanReq)
+        ? `<div class="alert-banner danger" style="margin:0;">🧹 Atenção: sua Arena (Nível ${state.infra.stadium}) precisa de pelo menos <strong>${cleanReq} funcionário(s) de Limpeza</strong> (você tem ${cleanNow}). Sem isso, a torcida reclama nos jogos em casa!</div>`
+        : `<div class="alert-banner" style="margin:0;border-color:rgba(34,197,94,0.4);background:rgba(34,197,94,0.08);">✅ Operação equilibrada! Juros atuais de empréstimo: <strong>${Math.round(getEffectiveLoanInterestRate() * 100)}%/rod.</strong> &bull; Desconto em manutenção: <strong>-${getClubOpsCount("finance") * 3}%</strong>.</div>`;
+    }
+
+    opsListEl.innerHTML = CLUB_OPS_CATALOG.map(op => {
+      const cnt = getClubOpsCount(op.id);
+      const salEach = getEffectiveStaffSalary(op.baseSalary);
+      const hireFee = Math.max(5000, Math.round((op.hireCost * wageScale) / 5000) * 5000);
+      return `
+        <div class="offer-card ${cnt > 0 ? "active" : ""}">
+          <div>
+            <h4>${op.icon} ${op.name} <span class="badge ${cnt > 0 ? "badge-success" : "badge-neutral"}">${cnt}/${op.max}</span></h4>
+            <p>${op.desc}</p>
+            <p style="margin-top:4px;font-size:0.8rem;color:#93c5fd;">✨ Efeito: <strong>${op.effectText}</strong></p>
+            <p style="margin-top:3px;font-size:0.8rem;color:#e2e8f0;">
+              Salário: <strong class="neg-val">${formatMoney(salEach)}/rod.</strong> cada (Total setor: <strong>${formatMoney(salEach * cnt)}/rod.</strong>) &bull; Contratação: <strong>${formatMoney(hireFee)}</strong>
+            </p>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="changeClubOps('${op.id}', -1)" ${cnt <= 0 ? "disabled" : ""}>−1</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="changeClubOps('${op.id}', 1)" ${cnt >= op.max || state.cash < hireFee ? "disabled" : ""}>+1 Contratar</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  setStaffSubView(staffSubView);
 }
 
 function normalizeSearchText(str) {
@@ -4551,7 +4959,7 @@ function renderFinances() {
 
   // Empréstimos
   document.getElementById("debt-badge").textContent = `Dívida: ${formatMoney(state.debt)}`;
-  const interest = Math.round(state.debt * GAME_CONFIG.LOAN_INTEREST_RATE);
+  const interest = Math.round(state.debt * getEffectiveLoanInterestRate());
   document.getElementById("loan-panel").innerHTML = `
     <div class="offer-card">
       <div>
@@ -8002,7 +8410,7 @@ function debugAction(action, arg = null) {
     case "levelUpCoach": {
       if (!state.coachBonusLevels) state.coachBonusLevels = {};
       state.coachBonusLevels[state.coachId] = (state.coachBonusLevels[state.coachId] || 0) + 1;
-      showToast(`🛠️ 📈 Técnico evoluiu para o Nível ${getCoachLevel(state.coachId)} (+0.2 OVR)!`);
+      showToast(`🛠️ 📈 Técnico evoluiu para o Nível ${getCoachLevel(state.coachId)} (+${getCoachEvolvedOvr(state.coachId).toFixed(2)} OVR acumulado)!`);
       break;
     }
     case "seedPlayerStats":

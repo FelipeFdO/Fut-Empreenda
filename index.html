@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=50" />
+  <link rel="stylesheet" href="styles.css?v=51" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
@@ -562,15 +562,23 @@
 
       <!-- ABA 2.5: COMISSÃO TÉCNICA -->
       <div class="tab-pane" id="tab-staff">
-        <div class="grid-2">
-          <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div class="pill-group" id="staff-subtabs">
+            <button type="button" class="pill active" data-staff-view="coaches" onclick="setStaffSubView('coaches')">👔 Técnicos &amp; Rivais</button>
+            <button type="button" class="pill" data-staff-view="team" onclick="setStaffSubView('team')">🧠 Comissão (Líderes + Suporte)</button>
+            <button type="button" class="pill" data-staff-view="ops" onclick="setStaffSubView('ops')">🏢 Operação do Clube</button>
+          </div>
+          <span class="badge badge-info" id="staff-cost-badge">Folha Técnica &amp; Operação: R$ 0</span>
+        </div>
+
+        <!-- SUB-ABA 1: TÉCNICOS -->
+        <div id="staff-panel-coaches">
+          <div class="card mb-16">
             <div class="card-header">
-              <h2>👔 Técnico Principal</h2>
+              <h2>👔 Técnico Atual &amp; Evolução</h2>
               <span class="badge badge-success" id="current-coach-badge">Interino</span>
             </div>
-            <p class="muted">
-              O treinador define a identidade tática e o ritmo de evolução do elenco. Atenção ao custo de contratação, temperamento e salário fixo por rodada!
-            </p>
+            <div id="current-coach-card" style="margin-bottom:12px;"></div>
             <div class="autonomy-box">
               <label class="checkbox-toggle">
                 <input type="checkbox" id="coach-autonomy-toggle" />
@@ -578,18 +586,63 @@
               </label>
               <small class="hint">Quando ativo, o técnico automaticamente roda titulares cansados, escolhe a melhor postura tática contra o adversário e pode contratar 1 reforço acessível na janela se o caixa passar de R$ 1,2M.</small>
             </div>
-            <div id="coaches-list" class="sponsors-list"></div>
           </div>
 
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2>📋 Mercado de Técnicos</h2>
+                <div class="pill-group" id="coach-filter-pills">
+                  <button type="button" class="pill active" data-cfilter="all" onclick="setCoachMarketFilter('all')">Todos</button>
+                  <button type="button" class="pill" data-cfilter="free" onclick="setCoachMarketFilter('free')">Livres</button>
+                  <button type="button" class="pill" data-cfilter="employed" onclick="setCoachMarketFilter('employed')">Em Clubes</button>
+                </div>
+              </div>
+              <p class="muted" style="margin-bottom:10px;">
+                Cada treinador tem estilo, temperamento, exigências e <strong>evolução exponencial</strong> por vitórias. Tirar um técnico empregado exige multa rescisória (+35%).
+              </p>
+              <div id="coaches-list" class="sponsors-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>🏟️ Técnicos dos Outros Times</h2>
+                <span class="badge badge-neutral" id="rival-coaches-count">0 clubes</span>
+              </div>
+              <p class="muted" style="margin-bottom:10px;">
+                Veja quem comanda os clubes da sua divisão e os principais gigantes do país. Você pode tentar tirá-los pagando a multa!
+              </p>
+              <div id="rival-coaches-list" class="sponsors-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 2: COMISSÃO TÉCNICA (LÍDER + SUPORTE) -->
+        <div id="staff-panel-team" class="hidden">
           <div class="card">
             <div class="card-header">
-              <h2>🧠 Comissão Técnica Especializada</h2>
-              <span class="badge badge-info" id="staff-cost-badge">Folha Técnica: R$ 0</span>
+              <h2>🧠 Departamentos Esportivos — Líderes &amp; Equipe de Suporte</h2>
+              <span class="badge badge-info" id="staff-team-summary">0 líderes • 0 auxiliares</span>
             </div>
-            <p class="muted">
-              Contrate especialistas para turbinar a parte física, tática e o mercado de transferências. Você pode demitir sem multa se precisar enxugar custos.
+            <p class="muted" style="margin-bottom:12px;">
+              Primeiro contrate o <strong>Líder da Área</strong>. Com a liderança ativa, você libera até <strong>3 auxiliares de suporte</strong> em cada setor para multiplicar os resultados em campo, no DM e no mercado.
             </p>
             <div id="staff-list" class="sponsors-list"></div>
+          </div>
+        </div>
+
+        <!-- SUB-ABA 3: OPERAÇÃO DO CLUBE -->
+        <div id="staff-panel-ops" class="hidden">
+          <div class="card">
+            <div class="card-header">
+              <h2>🏢 Funcionários &amp; Operação do Clube</h2>
+              <span class="badge badge-info" id="club-ops-summary">0 funcionários</span>
+            </div>
+            <p class="muted" style="margin-bottom:12px;">
+              Um clube grande é uma empresa! Monte equipes de <strong>Limpeza, Marketing, Segurança e Financeiro</strong> para manter a Arena bem avaliada, crescer sócios, proteger a bilheteria e reduzir juros/custos.
+            </p>
+            <div id="club-ops-alert" style="margin-bottom:12px;"></div>
+            <div id="club-ops-list" class="sponsors-list"></div>
           </div>
         </div>
       </div>
@@ -1384,12 +1437,12 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=50"></script>
-  <script src="data-br2026.js?v=50"></script>
-  <script src="data-brazil-map.js?v=50"></script>
-  <script src="match-2d.js?v=50"></script>
-  <script src="stadium-ct-builder.js?v=50"></script>
-  <script src="finances-management.js?v=50"></script>
-  <script src="game.js?v=50"></script>
+  <script src="game-data.js?v=51"></script>
+  <script src="data-br2026.js?v=51"></script>
+  <script src="data-brazil-map.js?v=51"></script>
+  <script src="match-2d.js?v=51"></script>
+  <script src="stadium-ct-builder.js?v=51"></script>
+  <script src="finances-management.js?v=51"></script>
+  <script src="game.js?v=51"></script>
 </body>
 </html>
