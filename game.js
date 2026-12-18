@@ -8175,6 +8175,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (mapBadge) mapBadge.textContent = `📍 ${activeReg.n} (${activeReg.s})`;
     if (typeof renderCountrySelectorMapSVG === "function") {
       mapWrap.innerHTML = renderCountrySelectorMapSVG(effectiveCountry, activeReg.id);
+      if (typeof initSvgMapPan === "function") initSvgMapPan(mapWrap);
     }
   };
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Galeria de Mapas — Clube Gestor FC 2.0</title>
-  <link rel="stylesheet" href="styles.css?v=59" />
+  <link rel="stylesheet" href="styles.css?v=60" />
   <style>
     body { background: #070d1a; color: #f8fafc; min-height: 100vh; padding: 20px; }
     .gallery-wrap { max-width: 1320px; margin: 0 auto; }
@@ -76,8 +76,8 @@
     <div id="maps-grid" class="maps-grid"></div>
   </div>
 
-  <script src="data-brazil-map.js?v=59"></script>
-  <script src="data-world-maps.js?v=59"></script>
+  <script src="data-brazil-map.js?v=60"></script>
+  <script src="data-world-maps.js?v=60"></script>
   <script>
     const MAP_ITEMS = [
       { code: "WORLD", cat: "global", title: "🌍 Mapa-Múndi (Mundial / Copa)" },
@@ -124,7 +124,10 @@
       const svgBox = document.getElementById(`svg-box-${code}`);
       const badge = document.getElementById(`badge-${code}`);
       const selEl = document.getElementById(`sel-${code}`);
-      if (svgBox) svgBox.innerHTML = svgHtml;
+      if (svgBox) {
+        svgBox.innerHTML = svgHtml;
+        if (typeof initSvgMapPan === "function") initSvgMapPan(svgBox);
+      }
       if (badge && activeReg) badge.textContent = `📍 ${activeReg.n} (${activeReg.s})`;
       if (selEl && activeReg) selEl.value = activeReg.id;
     }

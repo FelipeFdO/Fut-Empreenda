@@ -15,6 +15,107 @@ function projectWorldMapPoint(mapCode, lat, lon) {
   };
 }
 
+// Zoom vetorial (altera viewBox sem perder nitidez) + Arrastar (Pan) para mapas com províncias pequenas
+window.adjustSvgMapZoom = function(btnEl, factor) {
+  const wrap = btnEl.closest(".zoomable-map-wrap");
+  if (!wrap) return;
+  const svg = wrap.querySelector("svg");
+  if (!svg) return;
+  if (!svg.dataset.origVb) svg.dataset.origVb = svg.getAttribute("viewBox");
+  const [ox, oy, ow, oh] = svg.dataset.origVb.split(/\s+/).map(Number);
+  let [vx, vy, vw, vh] = svg.getAttribute("viewBox").split(/\s+/).map(Number);
+
+  if (factor === 0) {
+    svg.setAttribute("viewBox", `${ox} ${oy} ${ow} ${oh}`);
+  } else {
+    const cx = vx + vw / 2;
+    const cy = vy + vh / 2;
+    let nw = vw / factor;
+    let nh = vh / factor;
+    const minW = ow / 6;
+    if (nw > ow) { nw = ow; nh = oh; }
+    if (nw < minW) { nw = minW; nh = oh / 6; }
+    let nx = Math.max(ox, Math.min(ox + ow - nw, cx - nw / 2));
+    let ny = Math.max(oy, Math.min(oy + oh - nh, cy - nh / 2));
+    svg.setAttribute("viewBox", `${nx.toFixed(1)} ${ny.toFixed(1)} ${nw.toFixed(1)} ${nh.toFixed(1)}`);
+  }
+  const curW = Number(svg.getAttribute("viewBox").split(/\s+/)[2]);
+  const pct = Math.round((ow / curW) * 100);
+  const lbl = wrap.querySelector(".map-zoom-pct");
+  if (lbl) lbl.textContent = `${pct}%`;
+};
+
+window.initSvgMapPan = function(container) {
+  if (!container) return;
+  container.querySelectorAll(".zoomable-map-wrap svg").forEach(svg => {
+    if (svg.dataset.panBound) return;
+    svg.dataset.panBound = "1";
+    if (!svg.dataset.origVb) svg.dataset.origVb = svg.getAttribute("viewBox");
+
+    let dragging = false;
+    let moved = false;
+    let startClient = null;
+    let startVb = null;
+
+    svg.addEventListener("pointerdown", e => {
+      const [ox, oy, ow] = svg.dataset.origVb.split(/\s+/).map(Number);
+      const vb = svg.getAttribute("viewBox").split(/\s+/).map(Number);
+      if (vb[2] >= ow - 0.5) return; // só arrasta quando estiver com zoom > 100%
+      dragging = true;
+      moved = false;
+      startClient = { x: e.clientX, y: e.clientY };
+      startVb = vb;
+    });
+
+    window.addEventListener("pointermove", e => {
+      if (!dragging || !startClient || !startVb) return;
+      const dxPx = e.clientX - startClient.x;
+      const dyPx = e.clientY - startClient.y;
+      if (Math.abs(dxPx) > 3 || Math.abs(dyPx) > 3) moved = true;
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const [ox, oy, ow, oh] = svg.dataset.origVb.split(/\s+/).map(Number);
+      const [vx, vy, vw, vh] = startVb;
+      const nx = Math.max(ox, Math.min(ox + ow - vw, vx - (dxPx / rect.width) * vw));
+      const ny = Math.max(oy, Math.min(oy + oh - vh, vy - (dyPx / rect.height) * vh));
+      svg.setAttribute("viewBox", `${nx.toFixed(1)} ${ny.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
+    });
+
+    window.addEventListener("pointerup", () => {
+      dragging = false;
+    });
+
+    svg.addEventListener("wheel", e => {
+      if (!e.ctrlKey && !e.shiftKey) return;
+      e.preventDefault();
+      const wrap = svg.closest(".zoomable-map-wrap");
+      const dummyBtn = wrap && wrap.querySelector("button");
+      if (dummyBtn) window.adjustSvgMapZoom(dummyBtn, e.deltaY < 0 ? 1.35 : 1 / 1.35);
+    }, { passive: false });
+
+    svg.addEventListener("click", e => {
+      if (moved) {
+        e.stopPropagation();
+        moved = false;
+      }
+    }, true);
+  });
+};
+
+function wrapSvgWithZoomControls(svgMarkup) {
+  return `
+    <div class="zoomable-map-wrap" style="position:relative;display:inline-block;width:100%;max-width:290px;margin:0 auto;">
+      <div style="position:absolute;top:6px;right:6px;z-index:3;display:flex;gap:3px;align-items:center;background:rgba(15,23,42,0.82);padding:3px 5px;border-radius:8px;border:1px solid rgba(148,163,184,0.28);">
+        <button type="button" onclick="adjustSvgMapZoom(this, 1.45)" title="Aproximar (Zoom +)" style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:5px;width:22px;height:22px;font-size:0.8rem;font-weight:700;cursor:pointer;line-height:1;">+</button>
+        <button type="button" onclick="adjustSvgMapZoom(this, 0.69)" title="Afastar (Zoom -)" style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:5px;width:22px;height:22px;font-size:0.8rem;font-weight:700;cursor:pointer;line-height:1;">−</button>
+        <button type="button" onclick="adjustSvgMapZoom(this, 0)" title="Resetar zoom" style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:5px;padding:0 5px;height:22px;font-size:0.68rem;cursor:pointer;line-height:1;">↺</button>
+        <span class="map-zoom-pct" style="font-size:0.66rem;color:#94a3b8;min-width:28px;text-align:right;">100%</span>
+      </div>
+      ${svgMarkup}
+    </div>
+  `;
+}
+
 function getCountryRegionsList(countryCode) {
   if (countryCode === "BR" && typeof BRAZIL_STATES !== "undefined") {
     return Object.keys(BRAZIL_STATES).sort().map(uf => ({
@@ -44,14 +145,14 @@ function renderCountrySelectorMapSVG(countryCode, selectedId) {
       return `<path d="${info.d}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" style="cursor:pointer;transition:fill 0.15s;" onclick="selectSetupRegion('${uf}')"><title>${nm} (${uf}) — clique para selecionar</title></path>`;
     }).join("");
     const selInfo = BRAZIL_UF_SVG_DATA[sel] || { lx: 460, ly: 500 };
-    return `
+    return wrapSvgWithZoomControls(`
       <svg viewBox="0 0 740 720" style="width:100%;max-width:255px;height:auto;display:block;margin:0 auto;" xmlns="http://www.w3.org/2000/svg">
         <rect x="0" y="0" width="740" height="720" rx="28" fill="#0b172a"/>
         ${paths}
         <circle cx="${selInfo.lx}" cy="${selInfo.ly}" r="13" fill="#facc15" stroke="#0f172a" stroke-width="4"/>
         <text x="${Math.min(640, selInfo.lx + 20)}" y="${Math.max(40, selInfo.ly - 10)}" font-size="30" font-weight="800" fill="#fef08a" paint-order="stroke" stroke="#0b172a" stroke-width="7">${sel}</text>
       </svg>
-    `;
+    `);
   }
 
   const m = WORLD_MAPS_DATA[countryCode];
@@ -71,13 +172,13 @@ function renderCountrySelectorMapSVG(countryCode, selectedId) {
        <text x="${Math.min(m.w - 48, selReg.cx + 7)}" y="${Math.max(15, selReg.cy - 4)}" font-size="10" font-weight="800" fill="#fef08a" paint-order="stroke" stroke="#0b172a" stroke-width="2.5">${selReg.s}</text>`
     : "";
 
-  return `
+  return wrapSvgWithZoomControls(`
     <svg viewBox="0 0 ${m.w} ${m.h}" style="width:100%;max-width:270px;height:auto;display:block;margin:0 auto;" xmlns="http://www.w3.org/2000/svg">
       <rect x="0" y="0" width="${m.w}" height="${m.h}" rx="10" fill="#0b172a"/>
       ${paths}
       ${pinHtml}
     </svg>
-  `;
+  `);
 }
 
 // Mapa de rota aérea (América do Sul, Europa, Mapa-Múndi ou País) para jogos internacionais e ligas estrangeiras
