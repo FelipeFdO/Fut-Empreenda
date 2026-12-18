@@ -8159,7 +8159,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const countryGroup = document.getElementById("setup-country-league-group");
   const setupMapCard = document.getElementById("setup-map-preview-card");
   const clubNameGroup = document.getElementById("setup-club-name-group");
-  const clubNameInput = document.getElementById("club-name");
+  const clubNameFieldEl = document.getElementById("club-name");
   const crestBuilderBox = document.getElementById("setup-crest-builder");
   const ufStadiumRow = document.getElementById("setup-uf-stadium-row");
   const wcNationPicker = document.getElementById("setup-wc-nation-picker");
@@ -8251,7 +8251,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (countryGroup) countryGroup.classList.toggle("hidden", isWc);
     if (setupMapCard) setupMapCard.classList.toggle("hidden", isWc);
     if (clubNameGroup) clubNameGroup.classList.toggle("hidden", isWc);
-    if (clubNameInput) clubNameInput.required = !isWc;
+    if (clubNameFieldEl) clubNameFieldEl.required = !isWc;
     if (crestBuilderBox) crestBuilderBox.classList.toggle("hidden", isWc);
     if (ufStadiumRow) ufStadiumRow.classList.toggle("hidden", isWc);
     if (wcNationPicker) wcNationPicker.classList.toggle("hidden", !isWc);
