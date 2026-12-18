@@ -161,3 +161,67 @@ function getCoachProgressionInfo(coachId, clubState) {
     evolvedOvr
   };
 }
+
+// ===================== PACOTE 1: PROPOSTAS, EMPRÉSTIMOS E CONTRATOS =====================
+const BUYER_CLUBS_POOL = [
+  { name: "Flamengo", league: "🇧🇷 Série A" },
+  { name: "Palmeiras", league: "🇧🇷 Série A" },
+  { name: "Botafogo", league: "🇧🇷 Série A" },
+  { name: "Atlético-MG", league: "🇧🇷 Série A" },
+  { name: "Benfica", league: "🇵🇹 Liga Portugal" },
+  { name: "FC Porto", league: "🇵🇹 Liga Portugal" },
+  { name: "Sevilla", league: "🇪🇸 La Liga" },
+  { name: "Brighton", league: "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League" },
+  { name: "Ajax", league: "🇳🇱 Eredivisie" },
+  { name: "Al-Hilal", league: "🇸🇦 Saudi Pro League" },
+  { name: "Inter Miami", league: "🇺🇸 MLS" },
+  { name: "River Plate", league: "🇦🇷 Liga Argentina" }
+];
+
+const LOAN_PARTNER_CLUBS = [
+  "Ponte Preta", "Guarani", "Ceará", "Goiás", "Avaí", "Vila Nova",
+  "Novorizontino", "CRB", "Paysandu", "América-MG", "Náutico", "Figueirense"
+];
+
+function createIncomingOfferForSquad(clubState, forced = false) {
+  if (!clubState || !Array.isArray(clubState.squad) || clubState.squad.length <= 12) return null;
+  const existing = clubState.incomingOffers || [];
+  if (!forced && existing.length >= 2) return null;
+  const offeredIds = new Set(existing.map(o => o.playerId));
+  const candidates = clubState.squad.filter(p => !p.loanIn && !offeredIds.has(p.id));
+  if (candidates.length === 0) return null;
+
+  // Prioriza destaques (OVR alto, artilheiros ou jovens com alto potencial)
+  candidates.sort((a, b) => {
+    const scoreA = a.ovr + (a.goals || 0) * 1.5 + (a.age <= 22 ? 6 : 0) + (a.isStar ? 5 : 0);
+    const scoreB = b.ovr + (b.goals || 0) * 1.5 + (b.age <= 22 ? 6 : 0) + (b.isStar ? 5 : 0);
+    return scoreB - scoreA;
+  });
+  const topSlice = candidates.slice(0, Math.min(6, candidates.length));
+  const target = topSlice[Math.floor(Math.random() * topSlice.length)];
+  const buyers = BUYER_CLUBS_POOL.filter(b => b.name.toLowerCase() !== (clubState.clubName || "").toLowerCase());
+  const buyer = buyers[Math.floor(Math.random() * buyers.length)] || BUYER_CLUBS_POOL[0];
+  const mult = 1.08 + Math.random() * 0.28; // 108% a 136% do valor de mercado
+  const offerPrice = Math.max(80000, Math.round((target.value * mult) / 10000) * 10000);
+  return {
+    id: `off_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
+    playerId: target.id,
+    playerName: target.name,
+    playerPos: target.pos,
+    playerOvr: target.ovr,
+    playerAge: target.age,
+    baseValue: target.value,
+    buyerClub: buyer.name,
+    buyerLeague: buyer.league,
+    offerPrice,
+    counterTried: false,
+    roundCreated: clubState.round || 1
+  };
+}
+
+function getRenewalTerms(player) {
+  const growthBoost = Math.max(0, (player.ovr - 65) * 0.008);
+  const newSalary = Math.max(player.salary + 1000, Math.round((player.salary * (1.12 + growthBoost)) / 500) * 500);
+  const bonusFee = Math.max(15000, Math.round((player.value * 0.05) / 5000) * 5000);
+  return { newSalary, bonusFee, addSeasons: 2 };
+}

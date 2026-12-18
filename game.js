@@ -535,6 +535,8 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     staff: { fitness: false, analyst: false, scout: false },
     staffSupport: {},
     clubOps: { cleaning: 0, marketing: 0, security: 0, finance: 0 },
+    incomingOffers: [],
+    loanedOutPlayers: [],
     infra: {
       stadium: isEuropean ? 2 : 1,
       vip_boxes: 1,
@@ -661,8 +663,11 @@ function loadState() {
           if (typeof p.matchesPlayed !== "number") p.matchesPlayed = 0;
           if (typeof p.goals !== "number") p.goals = 0;
           if (typeof p.injuredRounds !== "number") p.injuredRounds = 0;
+          if (typeof p.contractSeasons !== "number") p.contractSeasons = p.age <= 22 ? 3 : 2;
         });
       }
+      if (!Array.isArray(parsed.incomingOffers)) parsed.incomingOffers = [];
+      if (!Array.isArray(parsed.loanedOutPlayers)) parsed.loanedOutPlayers = [];
       if (!parsed.mode) parsed.mode = "challenge";
       if (typeof parsed.season !== "number") parsed.season = 1;
       if (typeof parsed.divisionIndex !== "number") parsed.divisionIndex = 2;
@@ -935,7 +940,9 @@ function getStaffSalaryTotal() {
 }
 
 function getSquadSalaryTotal() {
-  return state.squad.reduce((sum, p) => sum + p.salary, 0);
+  const activeSal = state.squad.reduce((sum, p) => sum + p.salary, 0);
+  const loanedOutSal = (state.loanedOutPlayers || []).reduce((sum, p) => sum + Math.round((p.salary || 0) * 0.30), 0);
+  return activeSal + loanedOutSal;
 }
 
 function getTotalPayroll() {
@@ -2356,6 +2363,16 @@ function playCurrentRound() {
   } else if (outcome === "L") {
     state.members = Math.max(300, state.members - randInt(25, 70));
   }
+  // Propostas de outros clubes pelos seus jogadores (Pacote 1)
+  if (state.round >= 2 && typeof createIncomingOfferForSquad === "function" && Math.random() < 0.35) {
+    const newOffer = createIncomingOfferForSquad(state, false);
+    if (newOffer) {
+      if (!Array.isArray(state.incomingOffers)) state.incomingOffers = [];
+      state.incomingOffers.push(newOffer);
+      addNews(`📨 PROPOSTA OFICIAL! ${newOffer.buyerClub} (${newOffer.buyerLeague}) ofereceu ${formatMoney(newOffer.offerPrice)} por ${newOffer.playerName} (OVR ${newOffer.playerOvr})! Veja em Mercado & Base.`);
+    }
+  }
+
   recordMatchPlayerStats(playerGoals, oppGoals);
 
   // Desgaste & recuperação realista (jogar 90 min sempre cansa no mínimo 6% de energia!)
@@ -3140,6 +3157,7 @@ function startNextCareerSeason() {
     state.marketingUsedThisRound = false;
     state.youthCooldown = 0;
     if (state.morale > 78) state.morale = 78;
+    processEndOfSeasonContractsAndLoans();
 
     state.squad.forEach(p => {
       p.age++;
@@ -3262,6 +3280,7 @@ function startNextCareerSeason() {
   state.youthCooldown = 0;
   // Nova temporada renova a cobrança da torcida (evita carregar 100% infinito)
   if (state.morale > 78) state.morale = 78;
+  processEndOfSeasonContractsAndLoans();
 
   // Pré-temporada do elenco: +1 ano, energia 98%, zera gols/lesões, jovens evoluem e salários acompanham o nível
   const wasPromoted = newDivIdx > prevDivIdx;
@@ -4420,13 +4439,20 @@ function renderSquad() {
     const injured = p.injuredRounds > 0;
     const disableCheck = (!p.starter && isFullLineup) || (!p.starter && injured);
     const role = getPlayerRole(p);
+    const cSeasons = typeof p.contractSeasons === "number" ? p.contractSeasons : 2;
+    const contractTag = p.loanIn
+      ? `<span class="badge badge-info" title="Jogador emprestado de ${p.loanFrom || "outro clube"}">🔁 Emprestado</span>`
+      : cSeasons <= 1
+        ? `<span class="badge badge-danger" title="Contrato termina no fim desta temporada!">⚠️ 1 temp.</span>`
+        : `<span class="badge badge-neutral" title="Contrato vigente por ${cSeasons} temporada(s)">📄 ${cSeasons}t</span>`;
+    const canLoanOut = !p.starter && !p.loanIn && p.age <= 23 && state.squad.length >= 14;
     return `
       <tr>
         <td>
           <input type="checkbox" ${p.starter ? "checked" : ""} ${disableCheck ? `disabled title="${injured ? "Jogador lesionado (1 rod.)" : "Limite de 11 titulares atingido. Desmarque um titular primeiro."}"` : ""} onchange="toggleStarter('${p.id}')" />
         </td>
         <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
-        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<button type="button" class="player-link" onclick="openPlayerDetail('squad','${p.id}')">${p.name}</button>${p.isStar ? '<span class="badge badge-warning">⭐ Estrela</span>' : ""}${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}${injured ? '<span class="badge badge-danger">🏥 DM</span>' : ""}</span></td>
+        <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<button type="button" class="player-link" onclick="openPlayerDetail('squad','${p.id}')">${p.name}</button>${p.isStar ? '<span class="badge badge-warning">⭐ Estrela</span>' : ""}${p.fromYouth ? '<span class="badge badge-success">Base</span>' : ""}${injured ? '<span class="badge badge-danger">🏥 DM</span>' : ""}${contractTag}</span></td>
         <td>${p.age}</td>
         <td><span class="ovr-pill">${p.ovr}</span></td>
         <td><span class="energy-pill ${energyClass}">${p.energy}%</span></td>
@@ -4435,9 +4461,11 @@ function renderSquad() {
         <td>${formatMoney(p.salary)}</td>
         <td>${formatMoney(p.value)}</td>
         <td>
-          <button class="btn btn-danger btn-sm" onclick="sellPlayer('${p.id}')" title="Vender por ${formatMoney(sellVal)}">
-            Vender (${formatMoney(sellVal)})
-          </button>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            ${!p.loanIn && cSeasons <= 1 ? `<button class="btn btn-primary btn-sm" onclick="renewPlayerContract('${p.id}')" title="Renovar contrato por +2 temporadas">📄 Renovar</button>` : ""}
+            ${canLoanOut ? `<button class="btn btn-secondary btn-sm" onclick="loanOutPlayer('${p.id}')" title="Emprestar por 1 temp. (+2 a +4 OVR e economiza 70% do salário)">🔁 Emprestar</button>` : ""}
+            ${!p.loanIn ? `<button class="btn btn-danger btn-sm" onclick="sellPlayer('${p.id}')" title="Vender por ${formatMoney(sellVal)}">Vender (${formatMoney(sellVal)})</button>` : `<span class="muted" style="font-size:0.75rem;">Empréstimo</span>`}
+          </div>
         </td>
       </tr>
     `;
@@ -4792,6 +4820,9 @@ function renderMarketAndYouth() {
             <button class="btn btn-secondary btn-sm" onclick="openNegotiationModal('${p.id}')" ${!windowOpen ? "disabled" : ""} title="Propor valor e salário diretamente ao jogador">
               🤝 Negociar
             </button>
+            <button class="btn btn-ghost btn-sm" onclick="loanInMarketPlayer('${p.id}')" ${!windowOpen || isSquadFull() ? "disabled" : ""} title="Pegar emprestado por 1 temporada pagando taxa reduzida + salário">
+              🔁 Empréstimo
+            </button>
           </div>
         </td>
       </tr>
@@ -4923,6 +4954,278 @@ function renderMarketAndYouth() {
       </div>
     `;
   }
+  renderIncomingOffersAndLoans();
+}
+
+// ===================== PACOTE 1: PROPOSTAS, EMPRÉSTIMOS & CONTRATOS =====================
+function processEndOfSeasonContractsAndLoans() {
+  if (!state) return;
+  // 1. Retorno de jogadores emprestados para fora (evoluídos!)
+  if (Array.isArray(state.loanedOutPlayers) && state.loanedOutPlayers.length > 0) {
+    state.loanedOutPlayers.forEach(lp => {
+      const gain = randInt(2, 4);
+      const maxCap = typeof getMaxOvrCap === "function" ? getMaxOvrCap() : 99;
+      const targetPot = Math.max(lp.pot || lp.ovr + 4, lp.ovr + gain);
+      lp.ovr = Math.min(maxCap, Math.min(targetPot, lp.ovr + gain));
+      lp.age = (lp.age || 19) + 1;
+      lp.energy = 98;
+      lp.starter = false;
+      lp.matchesPlayed = 0;
+      lp.goals = 0;
+      lp.value = Math.round((lp.value * (1 + gain * 0.12)) / 10000) * 10000;
+      delete lp.loanedToClub;
+      state.squad.push(lp);
+      addNews(`🔁 RETORNO DE EMPRÉSTIMO! ${lp.name} voltou do empréstimo com +${gain} OVR (agora OVR ${lp.ovr})!`);
+    });
+    state.loanedOutPlayers = [];
+  }
+
+  // 2. Fim de empréstimos recebidos (loanIn)
+  const returningLoans = state.squad.filter(p => p.loanIn);
+  if (returningLoans.length > 0) {
+    state.squad = state.squad.filter(p => !p.loanIn);
+    addNews(`🔁 Fim de empréstimo: ${returningLoans.map(p => p.name).join(", ")} retornou(ram) ao clube de origem.`);
+  }
+
+  // 3. Decremento de contratos e saída de graça de quem venceu
+  const expiredNames = [];
+  const nextSquad = [];
+  state.squad.forEach(p => {
+    const curr = typeof p.contractSeasons === "number" ? p.contractSeasons : 2;
+    p.contractSeasons = curr - 1;
+    if (p.contractSeasons <= 0 && nextSquad.length + (state.squad.length - expiredNames.length - nextSquad.length) > 13) {
+      expiredNames.push(p.name);
+    } else {
+      if (p.contractSeasons <= 0) p.contractSeasons = 1; // renovação emergencial para não faltar time
+      nextSquad.push(p);
+    }
+  });
+  state.squad = nextSquad;
+  if (expiredNames.length > 0) {
+    addNews(`📄 FIM DE CONTRATO! ${expiredNames.join(", ")} saiu(ram) de graça por falta de renovação!`);
+  }
+  state.incomingOffers = [];
+  if (typeof autoFixStarters === "function") autoFixStarters();
+}
+
+function renderIncomingOffersAndLoans() {
+  const offers = Array.isArray(state.incomingOffers) ? state.incomingOffers : [];
+  const offBadge = document.getElementById("incoming-offers-badge");
+  const offList = document.getElementById("incoming-offers-list");
+  if (offBadge) {
+    offBadge.textContent = `${offers.length} oferta(s)`;
+    offBadge.className = `badge ${offers.length > 0 ? "badge-warning" : "badge-neutral"}`;
+  }
+  if (offList) {
+    if (offers.length === 0) {
+      offList.innerHTML = `<p class="muted" style="font-size:0.82rem;">Nenhuma proposta recebida no momento. Jogue rodadas para outros clubes observarem seu elenco!</p>`;
+    } else {
+      offList.innerHTML = offers.map(o => {
+        const counterVal = Math.round((o.offerPrice * 1.2) / 10000) * 10000;
+        return `
+          <div class="offer-card active" style="flex-direction:column;align-items:stretch;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+              <div>
+                <h4 style="margin:0 0 3px;">${o.buyerClub} <span class="badge badge-info">${o.buyerLeague}</span></h4>
+                <p style="margin:0;font-size:0.84rem;">Quer comprar <strong>${o.playerName}</strong> (${o.playerPos} • OVR ${o.playerOvr} • ${o.playerAge}a)</p>
+                <p class="muted" style="margin:2px 0 0;font-size:0.78rem;">Oferta: <strong class="pos-val">${formatMoney(o.offerPrice)}</strong> (valor de mercado: ${formatMoney(o.baseValue)})</p>
+              </div>
+              <strong class="pos-val" style="font-size:1.05rem;">${formatMoney(o.offerPrice)}</strong>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="acceptIncomingOffer('${o.id}')">✅ Aceitar (${formatMoney(o.offerPrice)})</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="counterIncomingOffer('${o.id}')" ${o.counterTried ? "disabled" : ""}>💬 Pedir +20% (${formatMoney(counterVal)})</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="rejectIncomingOffer('${o.id}')">❌ Recusar</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  const loanedOut = Array.isArray(state.loanedOutPlayers) ? state.loanedOutPlayers : [];
+  const loanedIn = (state.squad || []).filter(p => p.loanIn);
+  const loanBadge = document.getElementById("loans-summary-badge");
+  const loanList = document.getElementById("loans-panel-list");
+  if (loanBadge) loanBadge.textContent = `${loanedOut.length} cedido(s) • ${loanedIn.length} recebido(s)`;
+  if (loanList) {
+    if (loanedOut.length === 0 && loanedIn.length === 0) {
+      loanList.innerHTML = `<p class="muted" style="font-size:0.82rem;">Nenhum empréstimo ativo. Você pode clicar em <strong>🔁 Emprestar</strong> nos jovens reservas do Elenco ou <strong>🔁 Empréstimo</strong> no Mercado.</p>`;
+    } else {
+      const outHtml = loanedOut.map(p => `
+        <div class="offer-card">
+          <div>
+            <h4>📤 ${p.name} <span class="badge badge-info">Emprestado ao ${p.loanedToClub || "Clube Parceiro"}</span></h4>
+            <p class="muted" style="font-size:0.78rem;">${p.pos} • OVR ${p.ovr} • ${p.age}a • Você paga só 30% (${formatMoney(Math.round(p.salary * 0.3))}/rod.) • Volta com +2 a +4 OVR na próxima temporada!</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="recallLoanedPlayer('${p.id}')">Chamar de Volta</button>
+        </div>
+      `).join("");
+      const inHtml = loanedIn.map(p => `
+        <div class="offer-card active">
+          <div>
+            <h4>📥 ${p.name} <span class="badge badge-success">Recebido por Empréstimo</span></h4>
+            <p class="muted" style="font-size:0.78rem;">${p.pos} • OVR ${p.ovr} • ${p.age}a • Salário: ${formatMoney(p.salary)}/rod. • Permanece até o fim desta temporada.</p>
+          </div>
+        </div>
+      `).join("");
+      loanList.innerHTML = outHtml + inHtml;
+    }
+  }
+}
+
+function acceptIncomingOffer(offerId) {
+  const offers = state.incomingOffers || [];
+  const offer = offers.find(o => o.id === offerId);
+  if (!offer) return;
+  if (state.squad.length <= 12) {
+    showToast("Você precisa manter pelo menos 12 jogadores no elenco!");
+    return;
+  }
+  const idx = state.squad.findIndex(p => p.id === offer.playerId);
+  if (idx < 0) {
+    state.incomingOffers = offers.filter(o => o.id !== offerId);
+    saveState();
+    renderAll();
+    return;
+  }
+  const player = state.squad[idx];
+  state.squad.splice(idx, 1);
+  state.cash += offer.offerPrice;
+  state.transferNetRound += offer.offerPrice;
+  state.incomingOffers = offers.filter(o => o.id !== offerId && o.playerId !== offer.playerId);
+  if (player.isStar) {
+    state.morale = clamp(state.morale - 6, 15, 100);
+  }
+  if (typeof autoFixStarters === "function") autoFixStarters();
+  addNews(`💰 VENDA FECHADA! ${player.name} foi vendido ao ${offer.buyerClub} por ${formatMoney(offer.offerPrice)}!`);
+  showToast(`✅ ${player.name} vendido por ${formatMoney(offer.offerPrice)}!`);
+  saveState();
+  renderAll();
+}
+
+function counterIncomingOffer(offerId) {
+  const offers = state.incomingOffers || [];
+  const offer = offers.find(o => o.id === offerId);
+  if (!offer || offer.counterTried) return;
+  offer.counterTried = true;
+  const newPrice = Math.round((offer.offerPrice * 1.2) / 10000) * 10000;
+  if (Math.random() < 0.55) {
+    offer.offerPrice = newPrice;
+    showToast(`🔥 ${offer.buyerClub} ACEITOU a contraproposta de ${formatMoney(newPrice)}! Clique em Aceitar para fechar.`);
+  } else {
+    state.incomingOffers = offers.filter(o => o.id !== offerId);
+    showToast(`❌ ${offer.buyerClub} achou caro (${formatMoney(newPrice)}) e retirou a proposta!`);
+  }
+  saveState();
+  renderAll();
+}
+
+function rejectIncomingOffer(offerId) {
+  const offers = state.incomingOffers || [];
+  const offer = offers.find(o => o.id === offerId);
+  if (!offer) return;
+  state.incomingOffers = offers.filter(o => o.id !== offerId);
+  if (offer.offerPrice >= offer.baseValue * 1.2) {
+    state.teamMorale = clamp((state.teamMorale ?? 75) - 2, 10, 100);
+    showToast(`❌ Proposta recusada! ${offer.playerName} ficou um pouco frustrado (-2% Moral Interna).`);
+  } else {
+    showToast(`❌ Proposta do ${offer.buyerClub} recusada.`);
+  }
+  saveState();
+  renderAll();
+}
+
+function loanOutPlayer(playerId) {
+  const idx = state.squad.findIndex(p => p.id === playerId);
+  if (idx < 0) return;
+  const p = state.squad[idx];
+  if (p.starter || p.loanIn || p.age > 23 || state.squad.length < 14) {
+    showToast("Só é possível emprestar reservas até 23 anos mantendo pelo menos 13 atletas no elenco.");
+    return;
+  }
+  const partner = (typeof LOAN_PARTNER_CLUBS !== "undefined")
+    ? LOAN_PARTNER_CLUBS[Math.floor(Math.random() * LOAN_PARTNER_CLUBS.length)]
+    : "Clube Parceiro";
+  if (!confirm(`Emprestar ${p.name} (OVR ${p.ovr}, ${p.age}a) ao ${partner} até o fim da temporada?\n\n• Você economiza 70% do salário dele.\n• Ele retorna na próxima temporada com +2 a +4 OVR!`)) {
+    return;
+  }
+  state.squad.splice(idx, 1);
+  if (!Array.isArray(state.loanedOutPlayers)) state.loanedOutPlayers = [];
+  state.loanedOutPlayers.push({ ...p, starter: false, loanedToClub: partner });
+  addNews(`🔁 EMPRÉSTIMO! ${p.name} foi emprestado ao ${partner} para ganhar rodagem (+2 a +4 OVR no retorno).`);
+  showToast(`🔁 ${p.name} emprestado ao ${partner}!`);
+  saveState();
+  renderAll();
+}
+
+function recallLoanedPlayer(playerId) {
+  if (!Array.isArray(state.loanedOutPlayers)) return;
+  const idx = state.loanedOutPlayers.findIndex(p => p.id === playerId);
+  if (idx < 0) return;
+  if (isSquadFull()) {
+    showToast("Elenco cheio! Libere uma vaga antes de chamar de volta.");
+    return;
+  }
+  const p = state.loanedOutPlayers.splice(idx, 1)[0];
+  delete p.loanedToClub;
+  state.squad.push(p);
+  showToast(`✅ ${p.name} chamado de volta ao elenco!`);
+  saveState();
+  renderAll();
+}
+
+function loanInMarketPlayer(marketId) {
+  if (!isTransferWindowOpen()) {
+    showToast("🔒 Janela de transferências fechada!");
+    return;
+  }
+  if (isSquadFull()) {
+    showToast(`🚫 Elenco cheio (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})!`);
+    return;
+  }
+  const p = state.market.find(x => x.id === marketId);
+  if (!p) return;
+  const loanFee = p.age <= 22 ? 0 : Math.max(20000, Math.round((p.value * 0.08) / 5000) * 5000);
+  if (state.cash < loanFee) {
+    showToast(`Caixa insuficiente para taxa de empréstimo (${formatMoney(loanFee)})!`);
+    return;
+  }
+  if (!confirm(`Trazer ${p.name} (OVR ${p.ovr}) por EMPRÉSTIMO até o fim da temporada?\n\n• Taxa de empréstimo: ${loanFee > 0 ? formatMoney(loanFee) : "GRÁTIS (jovem)"}\n• Salário: ${formatMoney(p.salary)}/rod.`)) {
+    return;
+  }
+  state.cash -= loanFee;
+  state.transferNetRound -= loanFee;
+  state.market = state.market.filter(x => x.id !== p.id);
+  state.squad.push({ ...p, starter: false, loanIn: true, loanFrom: "Mercado", contractSeasons: 1 });
+  addNews(`🔁 REFORÇO POR EMPRÉSTIMO! ${p.name} (OVR ${p.ovr}) chegou por 1 temporada (taxa ${formatMoney(loanFee)}).`);
+  showToast(`🔁 ${p.name} chegou por empréstimo!`);
+  saveState();
+  renderAll();
+}
+
+function renewPlayerContract(playerId) {
+  const p = state.squad.find(x => x.id === playerId);
+  if (!p || p.loanIn) return;
+  const terms = typeof getRenewalTerms === "function"
+    ? getRenewalTerms(p)
+    : { newSalary: Math.round((p.salary * 1.15) / 500) * 500, bonusFee: 25000, addSeasons: 2 };
+  if (state.cash < terms.bonusFee) {
+    showToast(`Caixa insuficiente para luvas de renovação (${formatMoney(terms.bonusFee)})!`);
+    return;
+  }
+  if (!confirm(`Renovar contrato de ${p.name} (OVR ${p.ovr}) por +${terms.addSeasons} temporadas?\n\n• Salário atual: ${formatMoney(p.salary)}/rod. → Novo salário: ${formatMoney(terms.newSalary)}/rod.\n• Luvas de assinatura: ${formatMoney(terms.bonusFee)}`)) {
+    return;
+  }
+  state.cash -= terms.bonusFee;
+  state.transferNetRound -= terms.bonusFee;
+  p.salary = terms.newSalary;
+  p.contractSeasons = (typeof p.contractSeasons === "number" ? p.contractSeasons : 1) + terms.addSeasons;
+  state.teamMorale = clamp((state.teamMorale ?? 75) + 1, 10, 100);
+  addNews(`📄 RENOVAÇÃO! ${p.name} renovou contrato por +${terms.addSeasons} temporadas (salário ${formatMoney(terms.newSalary)}/rod.).`);
+  showToast(`✅ Contrato de ${p.name} renovado!`);
+  saveState();
+  renderAll();
 }
 
 function renderFinances() {
@@ -8432,6 +8735,27 @@ function debugAction(action, arg = null) {
       state.teamMorale = 35;
       showToast("🛠️ 📉 Moral Interna do Vestiário reduzida para 35%!");
       break;
+    case "generateIncomingOffer": {
+      const off = typeof createIncomingOfferForSquad === "function" ? createIncomingOfferForSquad(state, true) : null;
+      if (off) {
+        if (!Array.isArray(state.incomingOffers)) state.incomingOffers = [];
+        state.incomingOffers.push(off);
+        showToast(`🛠️ 📨 Oferta gerada: ${off.buyerClub} ofereceu ${formatMoney(off.offerPrice)} por ${off.playerName}!`);
+      } else {
+        showToast("🛠️ Nenhum atleta elegível para gerar oferta agora.");
+      }
+      break;
+    }
+    case "expireOneContract": {
+      const target = state.squad.find(p => !p.loanIn && (p.contractSeasons ?? 2) > 1);
+      if (target) {
+        target.contractSeasons = 1;
+        showToast(`🛠️ 📄 Contrato de ${target.name} reduzido para 1 temporada (botão Renovar ativo no Elenco)!`);
+      } else {
+        showToast("🛠️ Já existe contrato a vencer no elenco.");
+      }
+      break;
+    }
     case "toggleSquadLimit":
       state.debugNoSquadLimit = !state.debugNoSquadLimit;
       showToast(state.debugNoSquadLimit

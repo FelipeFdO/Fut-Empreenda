@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=51" />
+  <link rel="stylesheet" href="styles.css?v=52" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
@@ -699,6 +699,30 @@
               Formar atletas na base gera alto retorno (ROI): salários baixos, rápida evolução e ótimo valor de revenda.
             </p>
             <div id="youth-panel" class="youth-panel"></div>
+          </div>
+        </div>
+
+        <div class="grid-2 mt-16">
+          <div class="card">
+            <div class="card-header">
+              <h2>📨 Propostas pelos Seus Jogadores</h2>
+              <span class="badge badge-warning" id="incoming-offers-badge">0 ofertas</span>
+            </div>
+            <p class="muted" style="margin-bottom:10px;">
+              Clubes rivais e europeus observam seus destaques e jovens da base! Decida se vale <strong>vender e fazer caixa</strong>, pedir <strong>+20%</strong> ou <strong>recusar</strong>.
+            </p>
+            <div id="incoming-offers-list" class="sponsors-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>🔁 Empréstimos Ativos</h2>
+              <span class="badge badge-info" id="loans-summary-badge">0 emprestados</span>
+            </div>
+            <p class="muted" style="margin-bottom:10px;">
+              Empreste jovens reservas (até 23 anos) no <strong>Elenco</strong> para ganharem +2 a +4 OVR e economizar 70% do salário, ou traga reforços por empréstimo pagando só o salário!
+            </p>
+            <div id="loans-panel-list" class="sponsors-list"></div>
           </div>
         </div>
       </div>
@@ -1408,6 +1432,8 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('seedPlayerStats')">📊 Gerar Estatísticas de Elenco</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="debugAction('triggerUltrasProtest')">🥁 Protesto da Organizada (85%)</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="debugAction('lowTeamMorale')">📉 Crise Vestiário (Moral Interna 35%)</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('generateIncomingOffer')">📨 Gerar Proposta por Jogador</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('expireOneContract')">📄 Colocar 1 Contrato a Vencer</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('toggleSquadLimit')">🔓 Liberar/Restaurar Limite de Elenco (50)</button>
           </div>
         </div>
@@ -1437,12 +1463,12 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=51"></script>
-  <script src="data-br2026.js?v=51"></script>
-  <script src="data-brazil-map.js?v=51"></script>
-  <script src="match-2d.js?v=51"></script>
-  <script src="stadium-ct-builder.js?v=51"></script>
-  <script src="finances-management.js?v=51"></script>
-  <script src="game.js?v=51"></script>
+  <script src="game-data.js?v=52"></script>
+  <script src="data-br2026.js?v=52"></script>
+  <script src="data-brazil-map.js?v=52"></script>
+  <script src="match-2d.js?v=52"></script>
+  <script src="stadium-ct-builder.js?v=52"></script>
+  <script src="finances-management.js?v=52"></script>
+  <script src="game.js?v=52"></script>
 </body>
 </html>
