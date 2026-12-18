@@ -543,6 +543,13 @@ function createNewGame({ managerName, clubName, clubColor, clubCrest, seed, mode
     lastPressRound: 0,
     lossStreak: 0,
     pendingPressOutcome: null,
+    kits: {
+      home: { pattern: "vstripes", primary: clubColor || "#16a34a", secondary: "#ffffff", accent: "#facc15" },
+      away: { pattern: "sash", primary: "#f8fafc", secondary: clubColor || "#16a34a", accent: "#0f172a" }
+    },
+    kitLaunchedSeason: 0,
+    seasonAwardsHistory: [],
+    lastSeasonAwardsSeason: 0,
     infra: {
       stadium: isEuropean ? 2 : 1,
       vip_boxes: 1,
@@ -679,6 +686,15 @@ function loadState() {
       if (typeof parsed.boardGoalsEvaluatedSeason !== "number") parsed.boardGoalsEvaluatedSeason = 0;
       if (typeof parsed.lastPressRound !== "number") parsed.lastPressRound = 0;
       if (typeof parsed.lossStreak !== "number") parsed.lossStreak = 0;
+      if (!parsed.kits || typeof parsed.kits !== "object") {
+        parsed.kits = {
+          home: { pattern: "vstripes", primary: parsed.clubColor || "#16a34a", secondary: "#ffffff", accent: "#facc15" },
+          away: { pattern: "sash", primary: "#f8fafc", secondary: parsed.clubColor || "#16a34a", accent: "#0f172a" }
+        };
+      }
+      if (typeof parsed.kitLaunchedSeason !== "number") parsed.kitLaunchedSeason = 0;
+      if (!Array.isArray(parsed.seasonAwardsHistory)) parsed.seasonAwardsHistory = [];
+      if (typeof parsed.lastSeasonAwardsSeason !== "number") parsed.lastSeasonAwardsSeason = 0;
       if (!parsed.mode) parsed.mode = "challenge";
       if (typeof parsed.season !== "number") parsed.season = 1;
       if (typeof parsed.divisionIndex !== "number") parsed.divisionIndex = 2;
@@ -2268,8 +2284,9 @@ function playCurrentRound() {
   const tvScale = (divNow && typeof divNow.tvScale === "number") ? divNow.tvScale : 1.0;
   const tvBonus = Math.round((outcome === "W" ? 65000 : outcome === "D" ? 35000 : 20000) * tvScale);
   const mktOpsRev = getClubOpsCount("marketing") * 6000;
+  const kitSalesRev = getKitSalesRoundRevenue();
   const opsTicketBoost = isHome ? Math.round(ticketRevenue * ((getClubOpsCount("cleaning") + getClubOpsCount("security")) * 0.03)) : 0;
-  const sponsorAndPrizes = sponsorRevenue + extraSponsorRev + tvBonus + mktOpsRev + opsTicketBoost;
+  const sponsorAndPrizes = sponsorRevenue + extraSponsorRev + tvBonus + mktOpsRev + kitSalesRev + opsTicketBoost;
 
   const fullSalaryExpense = getTotalPayroll();
   let salaryExpense = fullSalaryExpense;
@@ -3636,6 +3653,7 @@ function openMatchModal({ modalTitle, homeClub, awayClub, homeGoals, awayGoals, 
 function checkPostRoundEvents() {
   if (state.finished) {
     evaluateSeasonBoardGoals(false);
+    runSeasonAwardsGala(false);
     openEndSeasonModal();
     return;
   }
@@ -3871,8 +3889,21 @@ function openEndSeasonModal() {
     : `${state.clubName} — Fim da Temporada`;
   document.getElementById("end-total-score").textContent = `${score.total} / 1000`;
 
+  const latestAward = (state.seasonAwardsHistory || []).find(a => a.season === state.season);
+  const awardsBannerHtml = latestAward ? `
+    <div class="offer-card active" style="flex-direction:column;align-items:stretch;gap:6px;margin-bottom:14px;">
+      <strong style="font-size:0.9rem;">🏆 Gala da Temporada ${latestAward.season} — Bola de Ouro</strong>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;font-size:0.8rem;">
+        <div>🥇 <strong>Bola de Ouro:</strong> ${latestAward.mvp.name} (${latestAward.mvp.clubName} • OVR ${latestAward.mvp.ovr})</div>
+        <div>🌟 <strong>Revelação Sub-21:</strong> ${latestAward.youth.name} (${latestAward.youth.clubName} • ${latestAward.youth.age}a)</div>
+        <div>👔 <strong>Melhor Técnico:</strong> ${latestAward.coach.name}</div>
+      </div>
+    </div>
+  ` : "";
+
   const body = document.getElementById("end-modal-body");
   body.innerHTML = `
+    ${awardsBannerHtml}
     ${state.bankrupt ? `
       <div class="bankrupt-banner">
         <strong>🚨 INTERVENÇÃO JUDICIAL:</strong> ${state.bankruptReason}
@@ -5765,10 +5796,156 @@ function setInfraSubView(view = "stadium") {
   });
   const pSt = document.getElementById("infra-panel-stadium");
   const pCt = document.getElementById("infra-panel-ct");
+  const pKt = document.getElementById("infra-panel-kits");
   const pTr = document.getElementById("infra-panel-trophies");
   if (pSt) pSt.classList.toggle("hidden", view !== "stadium");
   if (pCt) pCt.classList.toggle("hidden", view !== "ct");
+  if (pKt) pKt.classList.toggle("hidden", view !== "kits");
   if (pTr) pTr.classList.toggle("hidden", view !== "trophies");
+}
+
+let activeKitSlot = "home";
+
+function setActiveKitSlot(slot = "home") {
+  activeKitSlot = slot;
+  document.querySelectorAll("#kit-slot-pills .pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.kitslot === slot);
+  });
+  renderKitsAndShop();
+}
+
+function getClubKitsSafe() {
+  if (!state.kits || typeof state.kits !== "object") {
+    state.kits = {
+      home: { pattern: "vstripes", primary: state.clubColor || "#16a34a", secondary: "#ffffff", accent: "#facc15" },
+      away: { pattern: "sash", primary: "#f8fafc", secondary: state.clubColor || "#16a34a", accent: "#0f172a" }
+    };
+  }
+  return state.kits;
+}
+
+function updateClubKit(field, value) {
+  const kits = getClubKitsSafe();
+  if (!kits[activeKitSlot]) kits[activeKitSlot] = { pattern: "vstripes", primary: "#16a34a", secondary: "#ffffff", accent: "#facc15" };
+  kits[activeKitSlot][field] = value;
+  saveState();
+  renderKitsAndShop();
+}
+
+function getKitSalesRoundRevenue() {
+  if (!state || typeof computeShirtSalesRanking !== "function") return 0;
+  const ranking = computeShirtSalesRanking(state);
+  return ranking.slice(0, 8).reduce((sum, item) => sum + item.revenue, 0);
+}
+
+function launchSeasonKitCollection() {
+  if (!state) return;
+  if (state.kitLaunchedSeason === state.season) {
+    showToast("Coleção desta temporada já foi lançada! Você poderá lançar uma nova na próxima temporada.");
+    return;
+  }
+  const shopLvl = (state.infra && state.infra.club_shop) || 1;
+  const bonusRev = 60000 + (shopLvl - 1) * 30000 + getClubOpsCount("marketing") * 12000;
+  state.kitLaunchedSeason = state.season;
+  state.cash += bonusRev;
+  state.members = (state.members || 0) + 150;
+  state.morale = clamp((state.morale ?? 70) + 3, 15, 100);
+  addNews(`👕 LANÇAMENTO DE UNIFORME (T${state.season})! A nova coleção esgotou na loja: +${formatMoney(bonusRev)}, +150 sócios e +3% moral da torcida!`);
+  showToast(`👕 Coleção lançada! +${formatMoney(bonusRev)} e +150 sócios!`);
+  saveState();
+  renderAll();
+}
+
+function renderKitsAndShop() {
+  const prevEl = document.getElementById("kit-preview-box");
+  const ctrlEl = document.getElementById("kit-controls-box");
+  const rankEl = document.getElementById("kit-sales-ranking");
+  const revBadge = document.getElementById("kit-sales-revenue-badge");
+  if (!prevEl || !ctrlEl || !rankEl) return;
+
+  const kits = getClubKitsSafe();
+  const kit = kits[activeKitSlot] || kits.home;
+  const sponsorName = state.sponsor ? state.sponsor.name.split(" ")[0] : state.clubName.slice(0, 10);
+  const shortClub = getInitials(state.clubName);
+
+  if (typeof renderJerseySVG === "function") {
+    prevEl.innerHTML = `
+      ${renderJerseySVG(kit, sponsorName, shortClub, 160)}
+      <div class="muted" style="font-size:0.78rem;margin-top:6px;">
+        <strong>${activeKitSlot === "home" ? "Uniforme 1 (Titular)" : "Uniforme 2 (Reserva)"}</strong> &bull; ${state.clubName}
+      </div>
+    `;
+  }
+
+  const launched = state.kitLaunchedSeason === state.season;
+  const patterns = typeof KIT_PATTERNS !== "undefined" ? KIT_PATTERNS : [];
+  ctrlEl.innerHTML = `
+    <div class="form-group" style="margin-bottom:10px;">
+      <label style="font-size:0.8rem;">Estampa da Camisa</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+        ${patterns.map(pt => `
+          <button type="button" class="pill ${kit.pattern === pt.id ? "active" : ""}" onclick="updateClubKit('pattern','${pt.id}')">${pt.label}</button>
+        `).join("")}
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+      <div class="form-group">
+        <label style="font-size:0.76rem;">Cor Principal</label>
+        <input type="color" value="${kit.primary}" onchange="updateClubKit('primary', this.value)" style="width:100%;height:34px;cursor:pointer;" />
+      </div>
+      <div class="form-group">
+        <label style="font-size:0.76rem;">Cor Secundária</label>
+        <input type="color" value="${kit.secondary}" onchange="updateClubKit('secondary', this.value)" style="width:100%;height:34px;cursor:pointer;" />
+      </div>
+      <div class="form-group">
+        <label style="font-size:0.76rem;">Gola &amp; Detalhes</label>
+        <input type="color" value="${kit.accent}" onchange="updateClubKit('accent', this.value)" style="width:100%;height:34px;cursor:pointer;" />
+      </div>
+    </div>
+    <button type="button" class="btn btn-primary btn-lg" style="width:100%;" onclick="launchSeasonKitCollection()" ${launched ? "disabled" : ""}>
+      ${launched ? `✅ Coleção da Temporada ${state.season} Já Lançada` : `🚀 Lançar Coleção da Temporada ${state.season} (+Sócios & Receita)`}
+    </button>
+  `;
+
+  if (typeof computeShirtSalesRanking === "function") {
+    const ranking = computeShirtSalesRanking(state);
+    const totalRev = ranking.slice(0, 8).reduce((s, x) => s + x.revenue, 0);
+    if (revBadge) revBadge.textContent = `+${formatMoney(totalRev)}/rod.`;
+    rankEl.innerHTML = ranking.slice(0, 6).map((item, idx) => `
+      <div class="offer-card ${idx === 0 ? "active" : ""}">
+        <div>
+          <h4 style="margin:0 0 2px;">${idx + 1}º ${item.player.name} <span class="badge badge-info">OVR ${item.player.ovr}</span> ${item.player.isStar ? '<span class="badge badge-warning">⭐</span>' : ""}</h4>
+          <p class="muted" style="margin:0;font-size:0.78rem;">${item.units} camisas/rod. &bull; ${item.player.goals || 0} gol(s) na temporada</p>
+        </div>
+        <strong class="pos-val">+${formatMoney(item.revenue)}/rod.</strong>
+      </div>
+    `).join("");
+  }
+}
+
+function runSeasonAwardsGala(forced = false) {
+  if (!state || typeof computeSeasonAwards !== "function") return null;
+  if (!forced && state.lastSeasonAwardsSeason === state.season) {
+    return (state.seasonAwardsHistory || []).find(a => a.season === state.season) || null;
+  }
+  const awards = computeSeasonAwards(state);
+  if (!awards) return null;
+  state.lastSeasonAwardsSeason = state.season;
+  if (!Array.isArray(state.seasonAwardsHistory)) state.seasonAwardsHistory = [];
+  state.seasonAwardsHistory = state.seasonAwardsHistory.filter(a => a.season !== state.season);
+  state.seasonAwardsHistory.unshift(awards);
+
+  // Valorização de +15% para premiados do clube do jogador
+  [awards.mvp, awards.youth].forEach(w => {
+    if (w && w.isPlayerClub) {
+      const pl = state.squad.find(p => p.id === w.playerId);
+      if (pl) {
+        pl.value = Math.round((pl.value * 1.15) / 10000) * 10000;
+      }
+    }
+  });
+  addNews(`🏆 GALA DA TEMPORADA ${state.season}! 🥇 Bola de Ouro: ${awards.mvp.name} (${awards.mvp.clubName}) • 🌟 Revelação: ${awards.youth.name} (${awards.youth.clubName})!`);
+  return awards;
 }
 
 function setStadiumStyle(styleId) {
@@ -6016,6 +6193,7 @@ function renderInfraAndMarketing() {
   const infraEl = document.getElementById("infra-list");
   if (infraEl) infraEl.innerHTML = renderInfraCards(ctKeys);
 
+  renderKitsAndShop();
   renderTrophyRoom();
 }
 
@@ -6024,6 +6202,25 @@ function renderTrophyRoom() {
   const checkEl = document.getElementById("trophy-checklist");
   const badgeEl = document.getElementById("trophy-count-badge");
   if (!shelfEl || !checkEl) return;
+
+  const awardsHistEl = document.getElementById("season-awards-history");
+  if (awardsHistEl) {
+    const hist = Array.isArray(state.seasonAwardsHistory) ? state.seasonAwardsHistory : [];
+    awardsHistEl.innerHTML = hist.length === 0
+      ? `<p class="muted" style="font-size:0.8rem;">Conclua uma temporada para registrar os vencedores da Bola de Ouro e Revelação Sub-21!</p>`
+      : hist.map(a => `
+          <div class="offer-card">
+            <div>
+              <strong>🏆 Temporada ${a.season}</strong>
+              <p class="muted" style="margin:2px 0 0;font-size:0.78rem;">
+                🥇 Bola de Ouro: <strong>${a.mvp.name}</strong> (${a.mvp.clubName}) &bull;
+                🌟 Revelação: <strong>${a.youth.name}</strong> (${a.youth.clubName}) &bull;
+                👔 Técnico: <strong>${a.coach.name}</strong>
+              </p>
+            </div>
+          </div>
+        `).join("");
+  }
 
   const trophies = Array.isArray(state.trophies) ? state.trophies : [];
   if (badgeEl) {
@@ -8905,6 +9102,13 @@ function debugAction(action, arg = null) {
     case "evaluateBoardGoalsNow":
       evaluateSeasonBoardGoals(true);
       break;
+    case "triggerSeasonGala": {
+      const aw = runSeasonAwardsGala(true);
+      if (aw) {
+        showToast(`🏆 Gala T${aw.season}! Bola de Ouro: ${aw.mvp.name} (${aw.mvp.clubName}) • Revelação: ${aw.youth.name}!`);
+      }
+      break;
+    }
     case "toggleSquadLimit":
       state.debugNoSquadLimit = !state.debugNoSquadLimit;
       showToast(state.debugNoSquadLimit

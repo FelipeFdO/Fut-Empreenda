@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=53" />
+  <link rel="stylesheet" href="styles.css?v=54" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
@@ -818,6 +818,7 @@
         <div class="comp-switcher-bar" id="infra-subtabs">
           <button type="button" class="pill active" data-infra-view="stadium" onclick="setInfraSubView('stadium')">🏟️ Montar Estádio &amp; Negócios</button>
           <button type="button" class="pill" data-infra-view="ct" onclick="setInfraSubView('ct')">🏋️ Montar o CT &amp; Base</button>
+          <button type="button" class="pill" data-infra-view="kits" onclick="setInfraSubView('kits')">👕 Uniformes &amp; Loja</button>
           <button type="button" class="pill" data-infra-view="trophies" onclick="setInfraSubView('trophies')">🏛️ Sala de Troféus</button>
         </div>
 
@@ -949,6 +950,41 @@
             <div style="margin-top:12px;">
               <small class="muted" style="display:block;margin-bottom:6px;font-weight:700;">🎯 Galeria de Metas Históricas:</small>
               <div id="trophy-checklist" class="trophy-checklist"></div>
+            </div>
+            <div style="margin-top:14px;">
+              <small class="muted" style="display:block;margin-bottom:6px;font-weight:700;">🥇 Gala Anual &amp; Prêmios Individuais (Bola de Ouro):</small>
+              <div id="season-awards-history" class="sponsors-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-PAINEL 4: UNIFORMES & LOJA DO CLUBE (PACOTE 3) -->
+        <div id="infra-panel-kits" class="hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>👕 Criador de Uniformes</h2>
+                  <small class="muted">Desenhe a camisa titular e reserva do seu clube e lance a coleção da temporada!</small>
+                </div>
+                <div class="pill-group" id="kit-slot-pills">
+                  <button type="button" class="pill active" data-kitslot="home" onclick="setActiveKitSlot('home')">Uniforme 1</button>
+                  <button type="button" class="pill" data-kitslot="away" onclick="setActiveKitSlot('away')">Uniforme 2</button>
+                </div>
+              </div>
+              <div id="kit-preview-box" style="text-align:center;padding:12px 0;"></div>
+              <div id="kit-controls-box"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>🛍️ Top Vendedores de Camisas</h2>
+                  <small class="muted">Estrelas, artilheiros e o nível da Loja aumentam a receita por rodada!</small>
+                </div>
+                <span class="badge badge-success" id="kit-sales-revenue-badge">+R$ 0/rod.</span>
+              </div>
+              <div id="kit-sales-ranking" class="sponsors-list"></div>
             </div>
           </div>
         </div>
@@ -1461,6 +1497,7 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('expireOneContract')">📄 Colocar 1 Contrato a Vencer</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('triggerPressConference')">🎙️ Abrir Coletiva de Imprensa</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('evaluateBoardGoalsNow')">🎯 Avaliar Metas do Conselho</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('triggerSeasonGala')">🏆 Gala / Bola de Ouro</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="debugAction('toggleSquadLimit')">🔓 Liberar/Restaurar Limite de Elenco (50)</button>
           </div>
         </div>
@@ -1490,12 +1527,12 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=53"></script>
-  <script src="data-br2026.js?v=53"></script>
-  <script src="data-brazil-map.js?v=53"></script>
-  <script src="match-2d.js?v=53"></script>
-  <script src="stadium-ct-builder.js?v=53"></script>
-  <script src="finances-management.js?v=53"></script>
-  <script src="game.js?v=53"></script>
+  <script src="game-data.js?v=54"></script>
+  <script src="data-br2026.js?v=54"></script>
+  <script src="data-brazil-map.js?v=54"></script>
+  <script src="match-2d.js?v=54"></script>
+  <script src="stadium-ct-builder.js?v=54"></script>
+  <script src="finances-management.js?v=54"></script>
+  <script src="game.js?v=54"></script>
 </body>
 </html>
