@@ -4364,6 +4364,81 @@ function renderDashboard() {
             ` : `<div><span class="pos-val">✅ Sem custo de viagem e sem desgaste extra!</span></div>`}
           </div>
         `;
+      } else if (typeof renderInternationalTravelMapSVG === "function" && typeof WORLD_MAPS_DATA !== "undefined") {
+        const myUf = getClubUf(getClubById("player"), state);
+        const myBr = (typeof BRAZIL_STATES !== "undefined" && BRAZIL_STATES[myUf]) || { lat: -23.55, lon: -46.63 };
+        const oppName = ((opponent && opponent.name) || (home && home.name) || "").toLowerCase();
+
+        if (pendingLib) {
+          let destCode = "AR";
+          if (/peñarol|penarol|nacional.*uru|defensor|montevid/.test(oppName)) destCode = "UY";
+          else if (/colo|universidad.*chile|cat[oó]lica/.test(oppName)) destCode = "CL";
+          else if (/olimpia|cerro|libertad/.test(oppName)) destCode = "PY";
+          else if (/ldu|independiente.*valle|barcelona.*guay|quito/.test(oppName)) destCode = "EC";
+          else if (/millonarios|am[eé]rica.*cali|nacional.*med|junior|santa fe/.test(oppName)) destCode = "CO";
+          else if (/alianza|universitario|sporting cristal/.test(oppName)) destCode = "PE";
+          const destInfo = INTERNATIONAL_DESTINATIONS[destCode] || INTERNATIONAL_DESTINATIONS.AR;
+          const tr = computeInternationalTravel(myBr.lat, myBr.lon, destInfo, isHome);
+          const origPt = { lat: myBr.lat, lon: myBr.lon, iso: "BR", label: myUf };
+          const destPt = { lat: destInfo.lat, lon: destInfo.lon, iso: destInfo.iso, label: destInfo.iso };
+          travelBox.classList.remove("hidden");
+          travelBox.innerHTML = `
+            ${renderInternationalTravelMapSVG("SA", origPt, destPt, isHome)}
+            <div class="travel-info-col">
+              <div><strong>🌎 Libertadores:</strong> ${isHome ? `${stadiumName} (${myUf})` : `${destInfo.city} (${destInfo.country})`}</div>
+              <div><strong>✈️ Logística:</strong> ${tr.label}</div>
+              ${!isHome ? `
+                <div><strong>📏 Distância:</strong> ${tr.km.toLocaleString("pt-BR")} km &bull; <strong>Voo Fretado:</strong> <span class="neg-val">${formatMoney(tr.cost)}</span></div>
+                <div><strong>🔋 Desgaste:</strong> <span class="neg-val">-${tr.extraFatigue}% energia${tr.altitude ? " (inclui ⛰️ Altitude!)" : ""}</span></div>
+              ` : `<div><span class="pos-val">✅ Mando de campo no Brasil — sem voo internacional!</span></div>`}
+            </div>
+          `;
+        } else if (pendingCwc) {
+          let destCode = "QA";
+          if (/real madrid|barcelona|atl[eé]tico/.test(oppName)) destCode = "ES";
+          else if (/city|liverpool|arsenal|chelsea|united/.test(oppName)) destCode = "GB";
+          else if (/bayern|dortmund|leverkusen/.test(oppName)) destCode = "DE";
+          else if (/psg|paris/.test(oppName)) destCode = "FR";
+          else if (/inter|milan|juventus/.test(oppName)) destCode = "IT";
+          const destInfo = INTERNATIONAL_DESTINATIONS[destCode] || INTERNATIONAL_DESTINATIONS.QA;
+          const tr = computeInternationalTravel(myBr.lat, myBr.lon, destInfo, false);
+          const origPt = { lat: myBr.lat, lon: myBr.lon, iso: "BR", label: "BRA" };
+          const destPt = { lat: destInfo.lat, lon: destInfo.lon, iso: destInfo.iso, label: destInfo.iso };
+          travelBox.classList.remove("hidden");
+          travelBox.innerHTML = `
+            ${renderInternationalTravelMapSVG("WORLD", origPt, destPt, false)}
+            <div class="travel-info-col">
+              <div><strong>🏆 Mundial de Clubes:</strong> Sede em ${destInfo.city} (${destInfo.country})</div>
+              <div><strong>✈️ Logística:</strong> ${tr.label}</div>
+              <div><strong>📏 Distância:</strong> ${tr.km.toLocaleString("pt-BR")} km &bull; <strong>Viagem Intercontinental</strong></div>
+            </div>
+          `;
+        } else if (WORLD_MAPS_DATA[state.countryLeague]) {
+          const cCode = state.countryLeague;
+          const cMap = WORLD_MAPS_DATA[cCode];
+          const myReg = cMap.regions.find(r => r.id === state.clubUf || r.s === state.clubUf) || cMap.regions[0];
+          const oppHash = hashSeed(`REG_${(home && home.name) || "OPP"}`);
+          const oppReg = isHome ? myReg : cMap.regions[oppHash % cMap.regions.length];
+          const km = isHome ? 0 : Math.round(haversineKm(myReg.lat, myReg.lon, oppReg.lat, oppReg.lon));
+          const origPt = { lat: myReg.lat, lon: myReg.lon, iso: myReg.id, label: myReg.s };
+          const destPt = { lat: oppReg.lat, lon: oppReg.lon, iso: oppReg.id, label: oppReg.s };
+          travelBox.classList.remove("hidden");
+          travelBox.innerHTML = `
+            ${renderInternationalTravelMapSVG(cCode, origPt, destPt, isHome)}
+            <div class="travel-info-col">
+              <div><strong>🏟️ Local:</strong> ${stadiumName} (${oppReg.n})</div>
+              <div><strong>🗺️ Liga ${cMap.flag} ${cMap.name}:</strong> ${isHome ? "Em Casa" : `Viagem para ${oppReg.n}`}</div>
+              ${!isHome ? `<div><strong>📏 Distância:</strong> ${km.toLocaleString("pt-BR")} km</div>` : `<div><span class="pos-val">✅ Jogo em casa na sua região!</span></div>`}
+            </div>
+          `;
+        } else {
+          travelBox.classList.remove("hidden");
+          travelBox.innerHTML = `
+            <div style="grid-column:1 / -1;font-size:0.84rem;text-align:center;">
+              <strong>🏟️ Estádio da Partida:</strong> ${stadiumName}
+            </div>
+          `;
+        }
       } else {
         travelBox.classList.remove("hidden");
         travelBox.innerHTML = `
@@ -8062,10 +8137,63 @@ document.addEventListener("DOMContentLoaded", () => {
   let selectedMode = "challenge";
   const br26DivGroup = document.getElementById("setup-br2026-div-group");
   const countryGroup = document.getElementById("setup-country-league-group");
+  const setupMapCard = document.getElementById("setup-map-preview-card");
+
+  window.updateSetupCountryMap = function(preserveRegion = false) {
+    const countrySel = document.getElementById("setup-country-league");
+    const ufSel = document.getElementById("setup-club-uf");
+    const mapWrap = document.getElementById("setup-map-svg-wrap");
+    const mapTitle = document.getElementById("setup-map-title");
+    const mapBadge = document.getElementById("setup-map-selected-badge");
+    if (!ufSel || !mapWrap || typeof getCountryRegionsList !== "function") return;
+
+    const effectiveCountry = (selectedMode === "br2026") ? "BR" : ((countrySel && countrySel.value) || "BR");
+    const regions = getCountryRegionsList(effectiveCountry);
+    if (!regions.length) return;
+
+    const prevVal = preserveRegion ? ufSel.value : "";
+    const defaultVal = effectiveCountry === "BR" ? "SP" : regions[0].id;
+    const chosenVal = regions.some(r => r.id === prevVal || r.s === prevVal) ? prevVal : defaultVal;
+
+    ufSel.innerHTML = regions.map(r =>
+      `<option value="${r.id}" ${r.id === chosenVal ? "selected" : ""}>${r.s} — ${r.n}</option>`
+    ).join("");
+    ufSel.value = chosenVal;
+
+    const activeReg = regions.find(r => r.id === chosenVal) || regions[0];
+    const countryLabel = effectiveCountry === "BR"
+      ? "🇧🇷 Brasil"
+      : (typeof WORLD_MAPS_DATA !== "undefined" && WORLD_MAPS_DATA[effectiveCountry])
+        ? `${WORLD_MAPS_DATA[effectiveCountry].flag} ${WORLD_MAPS_DATA[effectiveCountry].name}`
+        : effectiveCountry;
+
+    if (mapTitle) mapTitle.textContent = `🗺️ Mapa Interativo — ${countryLabel}`;
+    if (mapBadge) mapBadge.textContent = `📍 ${activeReg.n} (${activeReg.s})`;
+    if (typeof renderCountrySelectorMapSVG === "function") {
+      mapWrap.innerHTML = renderCountrySelectorMapSVG(effectiveCountry, activeReg.id);
+    }
+  };
+
+  window.selectSetupRegion = function(regionId) {
+    const ufSel = document.getElementById("setup-club-uf");
+    if (ufSel) {
+      ufSel.value = regionId;
+      window.updateSetupCountryMap(true);
+    }
+  };
+
   const updateModeFields = () => {
     if (br26DivGroup) br26DivGroup.classList.toggle("hidden", selectedMode !== "br2026");
     if (countryGroup) countryGroup.classList.toggle("hidden", selectedMode === "br2026" || selectedMode === "worldcup_only");
+    if (setupMapCard) setupMapCard.classList.toggle("hidden", selectedMode === "worldcup_only");
+    if (selectedMode !== "worldcup_only") window.updateSetupCountryMap(true);
   };
+
+  const countrySelEl = document.getElementById("setup-country-league");
+  if (countrySelEl) countrySelEl.addEventListener("change", () => window.updateSetupCountryMap(false));
+  const ufSelEl = document.getElementById("setup-club-uf");
+  if (ufSelEl) ufSelEl.addEventListener("change", () => window.updateSetupCountryMap(true));
+  window.updateSetupCountryMap(false);
   document.querySelectorAll("#game-mode-picker .choice-card").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("#game-mode-picker .choice-card").forEach(b => b.classList.remove("active"));
