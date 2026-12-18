@@ -4424,6 +4424,8 @@ function renderDashboard() {
           const oppHash = hashSeed(`REG_${(home && home.name) || "OPP"}`);
           const oppReg = isHome ? myReg : cMap.regions[oppHash % cMap.regions.length];
           const km = isHome ? 0 : Math.round(haversineKm(myReg.lat, myReg.lon, oppReg.lat, oppReg.lon));
+          const tripCost = isHome ? 0 : Math.min(95000, Math.max(8000, Math.round((8000 + km * 22) / 1000) * 1000));
+          const tripFat = isHome ? 0 : (km >= 1800 ? 4 : km >= 800 ? 2 : km >= 300 ? 1 : 0);
           const origPt = { lat: myReg.lat, lon: myReg.lon, iso: myReg.id, label: myReg.s };
           const destPt = { lat: oppReg.lat, lon: oppReg.lon, iso: oppReg.id, label: oppReg.s };
           travelBox.classList.remove("hidden");
@@ -4432,7 +4434,10 @@ function renderDashboard() {
             <div class="travel-info-col">
               <div><strong>🏟️ Local:</strong> ${stadiumName} (${oppReg.n})</div>
               <div><strong>🗺️ Liga ${cMap.flag} ${cMap.name}:</strong> ${isHome ? "Em Casa" : `Viagem para ${oppReg.n}`}</div>
-              ${!isHome ? `<div><strong>📏 Distância:</strong> ${km.toLocaleString("pt-BR")} km</div>` : `<div><span class="pos-val">✅ Jogo em casa na sua região!</span></div>`}
+              ${!isHome ? `
+                <div><strong>📏 Distância:</strong> ${km.toLocaleString("pt-BR")} km &bull; <strong>Custo:</strong> <span class="neg-val">${formatMoney(tripCost)}</span></div>
+                <div><strong>🔋 Desgaste:</strong> ${tripFat > 0 ? `<span class="neg-val">-${tripFat}% energia</span>` : `<span class="pos-val">0% (viagem curta!)</span>`}</div>
+              ` : `<div><span class="pos-val">✅ Jogo em casa na sua região!</span></div>`}
             </div>
           `;
         } else {
@@ -6357,8 +6362,8 @@ function renderTrophyRoom() {
   const allLower = trophies.map(x => x.toLowerCase());
   const lm = getCurrentLeagueMeta();
   const milestones = [
-    { label: `Título de Liga (${lm.isEuropean ? lm.leagueTitle : "Séries D–A"})`, done: allLower.some(x => x.includes("série") || x.includes("liga") || x.includes("premier") || x.includes("serie a")) },
-    { label: `Copa Nacional (${lm.cupName})`, done: allLower.some(x => x.includes("copa") || x.includes("fa cup") || x.includes("coppa")) },
+    { label: `Título de Liga (${lm.isEuropean ? lm.leagueTitle : "Séries D–A"})`, done: allLower.some(x => x.includes("série") || x.includes("liga") || x.includes("premier") || x.includes("serie a") || x.includes("bundesliga") || x.includes("ligue 1") || x.includes("mls") || x.includes("j1") || x.includes("botola") || x.includes("saudi")) },
+    { label: `Copa Nacional (${lm.cupName})`, done: allLower.some(x => x.includes("copa") || x.includes("cup") || x.includes("coppa") || x.includes("taça") || x.includes("pokal") || x.includes("coupe")) },
     { label: `Continental (${lm.intlCupName})`, done: allLower.some(x => x.includes("libertadores") || x.includes("champions")) },
     { label: "Mundial de Clubes", done: allLower.some(x => x.includes("mundial")) },
     { label: "Copa do Mundo de Seleções (T4+)", done: allLower.some(x => x.includes("copa do mundo")) }

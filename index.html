@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=60" />
+  <link rel="stylesheet" href="styles.css?v=61" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
@@ -161,12 +161,34 @@
           <div class="form-group" id="setup-country-league-group">
             <label for="setup-country-league">🌍 País / Liga do Clube</label>
             <select id="setup-country-league" class="select-input" style="width:100%;padding:10px 12px;font-size:0.9rem;">
-              <option value="BR">🇧🇷 Brasil (Brasileirão • Séries D → A ou Desafio • Copa do Brasil)</option>
-              <option value="ES">🇪🇸 Espanha (La Liga • Copa del Rey • Champions League)</option>
-              <option value="EN">🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglaterra (Premier League • FA Cup • Champions League)</option>
-              <option value="IT">🇮🇹 Itália (Serie A • Coppa Italia • Champions League)</option>
+              <optgroup label="🌎 América do Sul">
+                <option value="BR">🇧🇷 Brasil (Brasileirão • Séries D → A ou Desafio • Libertadores)</option>
+                <option value="AR">🇦🇷 Argentina (Liga Profesional • Copa Argentina • Libertadores)</option>
+              </optgroup>
+              <optgroup label="🌎 América do Norte">
+                <option value="US">🇺🇸 Estados Unidos (MLS • US Open Cup • Concacaf Champions)</option>
+                <option value="MX">🇲🇽 México (Liga MX • Copa MX • Concacaf Champions)</option>
+              </optgroup>
+              <optgroup label="🇪🇺 Europa">
+                <option value="ES">🇪🇸 Espanha (La Liga • Copa del Rey • Champions League)</option>
+                <option value="EN">🏴󠁧󠁢󠁥󠁮󠁧󠁿 Inglaterra (Premier League • FA Cup • Champions League)</option>
+                <option value="IT">🇮🇹 Itália (Serie A • Coppa Italia • Champions League)</option>
+                <option value="DE">🇩🇪 Alemanha (Bundesliga • DFB-Pokal • Champions League)</option>
+                <option value="FR">🇫🇷 França (Ligue 1 • Coupe de France • Champions League)</option>
+                <option value="PT">🇵🇹 Portugal (Liga Portugal • Taça de Portugal • Champions League)</option>
+              </optgroup>
+              <optgroup label="🌏 Ásia &amp; Oriente Médio">
+                <option value="SAU">🇸🇦 Arábia Saudita (Saudi Pro League • King's Cup • AFC Champions)</option>
+                <option value="JP">🇯🇵 Japão (J1 League • Emperor's Cup • AFC Champions)</option>
+                <option value="CN">🇨🇳 China (Super League • CFA Cup • AFC Champions)</option>
+              </optgroup>
+              <optgroup label="🌍 África">
+                <option value="EG">🇪🇬 Egito (Premier League • Egypt Cup • CAF Champions)</option>
+                <option value="MA">🇲🇦 Marrocos (Botola Pro • Taça do Trono • CAF Champions)</option>
+                <option value="ZA">🇿🇦 África do Sul (Premiership • Nedbank Cup • CAF Champions)</option>
+              </optgroup>
             </select>
-            <small class="hint">No Brasil você pode jogar o Desafio ou subir da Série D até a A. Nas ligas europeias você enfrenta os gigantes locais na 1ª divisão!</small>
+            <small class="hint">16 países jogáveis nos 5 continentes! Escolha o país e clique no mapa abaixo para definir sua sede.</small>
           </div>
 
           <div class="form-row">
@@ -1319,11 +1341,23 @@
           <h3>📊 Ranking &amp; Saúde Financeira da Turma (<span id="teacher-count">0</span> equipes)</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <select id="teacher-league-filter" class="select-input" style="font-size:0.82rem;padding:6px 10px;" aria-label="Filtrar ranking por liga">
-              <option value="ALL">🌍 Todas as Ligas</option>
+              <option value="ALL">🌍 Todas as Ligas (16)</option>
               <option value="BR">🇧🇷 Brasil</option>
-              <option value="ES">🇪🇸 Espanha (La Liga)</option>
-              <option value="EN">🏴 Inglaterra (Premier)</option>
-              <option value="IT">🇮🇹 Itália (Serie A)</option>
+              <option value="AR">🇦🇷 Argentina</option>
+              <option value="US">🇺🇸 EUA (MLS)</option>
+              <option value="MX">🇲🇽 México</option>
+              <option value="ES">🇪🇸 Espanha</option>
+              <option value="EN">🏴 Inglaterra</option>
+              <option value="IT">🇮🇹 Itália</option>
+              <option value="DE">🇩🇪 Alemanha</option>
+              <option value="FR">🇫🇷 França</option>
+              <option value="PT">🇵🇹 Portugal</option>
+              <option value="SAU">🇸🇦 Arábia Saudita</option>
+              <option value="JP">🇯🇵 Japão</option>
+              <option value="CN">🇨🇳 China</option>
+              <option value="EG">🇪🇬 Egito</option>
+              <option value="MA">🇲🇦 Marrocos</option>
+              <option value="ZA">🇿🇦 África do Sul</option>
             </select>
             <button type="button" id="btn-teacher-podium" class="btn btn-primary btn-sm">🏆 Projetar Pódio</button>
             <button type="button" id="btn-teacher-export-csv" class="btn btn-secondary btn-sm">⬇️ Exportar CSV</button>
@@ -1544,13 +1578,14 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=60"></script>
-  <script src="data-br2026.js?v=60"></script>
-  <script src="data-brazil-map.js?v=60"></script>
-  <script src="data-world-maps.js?v=60"></script>
-  <script src="match-2d.js?v=60"></script>
-  <script src="stadium-ct-builder.js?v=60"></script>
-  <script src="finances-management.js?v=60"></script>
-  <script src="game.js?v=60"></script>
+  <script src="game-data.js?v=61"></script>
+  <script src="data-world-leagues.js?v=61"></script>
+  <script src="data-br2026.js?v=61"></script>
+  <script src="data-brazil-map.js?v=61"></script>
+  <script src="data-world-maps.js?v=61"></script>
+  <script src="match-2d.js?v=61"></script>
+  <script src="stadium-ct-builder.js?v=61"></script>
+  <script src="finances-management.js?v=61"></script>
+  <script src="game.js?v=61"></script>
 </body>
 </html>
