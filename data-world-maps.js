@@ -32,24 +32,24 @@ function getCountryRegionsList(countryCode) {
 
 // Mapa interativo clicável para a tela de criação do clube (destaca estado/província selecionada)
 function renderCountrySelectorMapSVG(countryCode, selectedId) {
-  if (countryCode === "BR" && typeof BRAZIL_UF_PATHS !== "undefined" && typeof BRAZIL_STATES !== "undefined") {
-    const sel = BRAZIL_STATES[selectedId] ? selectedId : "SP";
-    const paths = Object.keys(BRAZIL_UF_PATHS).map(uf => {
+  if (countryCode === "BR" && typeof BRAZIL_UF_SVG_DATA !== "undefined" && typeof BRAZIL_STATES !== "undefined") {
+    const sel = BRAZIL_UF_SVG_DATA[selectedId] ? selectedId : "SP";
+    const paths = Object.keys(BRAZIL_UF_SVG_DATA).map(uf => {
+      const info = BRAZIL_UF_SVG_DATA[uf];
       const isSel = uf === sel;
       const fill = isSel ? "#22c55e" : "#1e293b";
       const stroke = isSel ? "#fef08a" : "#475569";
-      const sw = isSel ? 1.8 : 0.7;
-      const nm = (BRAZIL_STATES[uf] && BRAZIL_STATES[uf].name) || uf;
-      return `<path d="${BRAZIL_UF_PATHS[uf]}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" style="cursor:pointer;transition:fill 0.15s;" onclick="selectSetupRegion('${uf}')"><title>${nm} (${uf}) — clique para selecionar</title></path>`;
+      const sw = isSel ? 5 : 2;
+      const nm = info.nome || (BRAZIL_STATES[uf] && BRAZIL_STATES[uf].name) || uf;
+      return `<path d="${info.d}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" style="cursor:pointer;transition:fill 0.15s;" onclick="selectSetupRegion('${uf}')"><title>${nm} (${uf}) — clique para selecionar</title></path>`;
     }).join("");
-    const st = BRAZIL_STATES[sel];
-    const p = typeof projectBrazilLatLon === "function" ? projectBrazilLatLon(st.lat, st.lon) : { x: 140, y: 150 };
+    const selInfo = BRAZIL_UF_SVG_DATA[sel] || { lx: 460, ly: 500 };
     return `
-      <svg viewBox="0 0 240 240" style="width:100%;max-width:250px;height:auto;display:block;margin:0 auto;" xmlns="http://www.w3.org/2000/svg">
-        <rect x="0" y="0" width="240" height="240" rx="10" fill="#0b172a"/>
+      <svg viewBox="0 0 740 720" style="width:100%;max-width:255px;height:auto;display:block;margin:0 auto;" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="740" height="720" rx="28" fill="#0b172a"/>
         ${paths}
-        <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>
-        <text x="${Math.min(185, p.x + 7)}" y="${Math.max(16, p.y - 4)}" font-size="10" font-weight="800" fill="#fef08a" paint-order="stroke" stroke="#0b172a" stroke-width="2.5">${sel}</text>
+        <circle cx="${selInfo.lx}" cy="${selInfo.ly}" r="13" fill="#facc15" stroke="#0f172a" stroke-width="4"/>
+        <text x="${Math.min(640, selInfo.lx + 20)}" y="${Math.max(40, selInfo.ly - 10)}" font-size="30" font-weight="800" fill="#fef08a" paint-order="stroke" stroke="#0b172a" stroke-width="7">${sel}</text>
       </svg>
     `;
   }

@@ -4367,7 +4367,8 @@ function renderDashboard() {
       } else if (typeof renderInternationalTravelMapSVG === "function" && typeof WORLD_MAPS_DATA !== "undefined") {
         const myUf = getClubUf(getClubById("player"), state);
         const myBr = (typeof BRAZIL_STATES !== "undefined" && BRAZIL_STATES[myUf]) || { lat: -23.55, lon: -46.63 };
-        const oppName = ((opponent && opponent.name) || (home && home.name) || "").toLowerCase();
+        const oppClub = isHome ? away : home;
+        const oppName = ((oppClub && oppClub.name) || (home && home.name) || "").toLowerCase();
 
         if (pendingLib) {
           let destCode = "AR";
