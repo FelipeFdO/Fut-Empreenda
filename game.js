@@ -4038,7 +4038,27 @@ function renderTopbar() {
 
   document.getElementById("hud-position").textContent = `${getPlayerPosition()}º`;
   document.getElementById("hud-ovr").textContent = getTeamEffectiveOvr().toFixed(1);
-  document.getElementById("hud-morale").textContent = `${state.morale}%`;
+  const hudMoraleEl = document.getElementById("hud-morale");
+  if (hudMoraleEl) {
+    hudMoraleEl.textContent = `${state.morale}%`;
+    hudMoraleEl.style.color = state.morale >= 65 ? "#4ade80" : state.morale >= 45 ? "#fbbf24" : "#f87171";
+  }
+  const teamMoraleVal = typeof state.teamMorale === "number" ? state.teamMorale : 76;
+  const hudTeamMoraleEl = document.getElementById("hud-team-morale");
+  if (hudTeamMoraleEl) {
+    hudTeamMoraleEl.textContent = `${teamMoraleVal}%`;
+    hudTeamMoraleEl.style.color = teamMoraleVal >= 65 ? "#4ade80" : teamMoraleVal >= 45 ? "#fbbf24" : "#f87171";
+  }
+  const ultrasVal = typeof state.ultrasPressure === "number" ? state.ultrasPressure : 30;
+  const hudUltrasEl = document.getElementById("hud-ultras");
+  const kpiUltrasBox = document.getElementById("kpi-ultras-box");
+  if (hudUltrasEl) {
+    hudUltrasEl.textContent = `${ultrasVal}%`;
+    hudUltrasEl.style.color = ultrasVal >= 75 ? "#f87171" : ultrasVal >= 50 ? "#fbbf24" : "#4ade80";
+  }
+  if (kpiUltrasBox) {
+    kpiUltrasBox.classList.toggle("danger", ultrasVal >= 75);
+  }
 
   const btnPlay = document.getElementById("btn-play-round");
   const pendingCup = getPendingCupInfo();

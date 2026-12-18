@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=54" />
+  <link rel="stylesheet" href="styles.css?v=55" />
 </head>
 <body data-theme="original">
   <!-- TELA DE INÍCIO / MENU PRINCIPAL & ASSISTENTE DE NOVO JOGO -->
@@ -264,9 +264,17 @@
           <span class="kpi-label">Força (OVR)</span>
           <strong class="kpi-value" id="hud-ovr">68</strong>
         </div>
-        <div class="kpi-box">
-          <span class="kpi-label">Torcida / Moral</span>
-          <strong class="kpi-value" id="hud-morale">70%</strong>
+        <div class="kpi-box" title="Moral da Torcida (👏) e Moral Interna do Vestiário (🤝)">
+          <span class="kpi-label">👏 Torcida / 🤝 Elenco</span>
+          <strong class="kpi-value" style="font-size:0.95rem;">
+            <span id="hud-morale">70%</span>
+            <span style="opacity:0.45;">/</span>
+            <span id="hud-team-morale">76%</span>
+          </strong>
+        </div>
+        <div class="kpi-box" id="kpi-ultras-box" title="Pressão da Torcida Organizada (≥75% gera protesto no CT!)">
+          <span class="kpi-label">🥁 Pressão</span>
+          <strong class="kpi-value" id="hud-ultras">30%</strong>
         </div>
       </div>
 
@@ -1527,12 +1535,12 @@
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="game-data.js?v=54"></script>
-  <script src="data-br2026.js?v=54"></script>
-  <script src="data-brazil-map.js?v=54"></script>
-  <script src="match-2d.js?v=54"></script>
-  <script src="stadium-ct-builder.js?v=54"></script>
-  <script src="finances-management.js?v=54"></script>
-  <script src="game.js?v=54"></script>
+  <script src="game-data.js?v=55"></script>
+  <script src="data-br2026.js?v=55"></script>
+  <script src="data-brazil-map.js?v=55"></script>
+  <script src="match-2d.js?v=55"></script>
+  <script src="stadium-ct-builder.js?v=55"></script>
+  <script src="finances-management.js?v=55"></script>
+  <script src="game.js?v=55"></script>
 </body>
 </html>
