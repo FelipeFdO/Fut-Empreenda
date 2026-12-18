@@ -4318,6 +4318,14 @@ function renderStaff() {
   }).join("");
 }
 
+function normalizeSearchText(str) {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 function renderMarketAndYouth() {
   const windowOpen = isTransferWindowOpen();
   const nextWin = getNextTransferWindowRound();
@@ -4330,7 +4338,7 @@ function renderMarketAndYouth() {
       if (winHint) {
         winHint.textContent = isSquadFull()
           ? `🚫 Elenco cheio (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Vá em Elenco & Tática para vender jogadores antes de contratar.`
-          : "Aproveite! Janelas abrem nas rodadas 1–2 e 7–8. Base e vendas funcionam o ano todo.";
+          : "Aproveite! Janelas abrem nas rodadas 1–2 e 7–8. Pesquise pelo nome para buscar craques, lendas e atletas de outros clubes.";
       }
     } else {
       winBadge.textContent = nextWin ? `🔒 Janela FECHADA (reabre na R${nextWin})` : "🔒 Janela FECHADA até a próxima temporada";
@@ -4338,27 +4346,28 @@ function renderMarketAndYouth() {
       if (winHint) {
         winHint.textContent = isSquadFull()
           ? `🚫 Elenco cheio (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Venda jogadores em Elenco & Tática para aliviar a folha e abrir vagas.`
-          : "Compras no mercado estão fechadas nesta rodada. Você ainda pode revelar/subir jovens na Base e vender atletas!";
+          : "Compras no mercado estão fechadas nesta rodada. Você ainda pode pesquisar atletas, revelar/subir jovens na Base e vender jogadores!";
       }
     }
   }
 
   const tbody = document.querySelector("#market-table tbody");
-  const mq = (marketSearchQuery || "").trim().toLowerCase();
+  const mq = normalizeSearchText(marketSearchQuery);
   const filtered = state.market.filter(p => {
     if (marketFilter !== "ALL" && p.pos !== marketFilter) return false;
-    if (mq && !p.name.toLowerCase().includes(mq) && !getPlayerRole(p).toLowerCase().includes(mq)) return false;
+    if (mq) {
+      const hay = normalizeSearchText(`${p.name} ${getPlayerRole(p)}`);
+      if (!hay.includes(mq)) return false;
+    }
     return true;
   });
 
-  tbody.innerHTML = filtered.length === 0
-    ? `<tr><td colspan="8" class="muted">Nenhum jogador disponível neste filtro nesta rodada.</td></tr>`
-    : filtered.map(p => {
-      const effPrice = getEffectiveMarketPrice(p);
-      const hasDiscount = effPrice < p.value;
-      const role = getPlayerRole(p);
-      const canBuy = windowOpen && state.cash >= effPrice;
-      return `
+  const marketRowsHtml = filtered.map(p => {
+    const effPrice = getEffectiveMarketPrice(p);
+    const hasDiscount = effPrice < p.value;
+    const role = getPlayerRole(p);
+    const canBuy = windowOpen && state.cash >= effPrice && !isSquadFull();
+    return `
       <tr>
         <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
         <td><span class="player-name-cell">${renderFlagSVG(p.nat)}<button type="button" class="player-link" onclick="openPlayerDetail('market','${p.id}')">${p.name}</button></span></td>
@@ -4379,7 +4388,96 @@ function renderMarketAndYouth() {
         </td>
       </tr>
     `;
-    }).join("");
+  }).join("");
+
+  let worldRowsHtml = "";
+  if (mq.length > 0) {
+    _lastWorldEntriesCache = buildWorldCatalogEntries();
+    const seenMarketNames = new Set(filtered.map(p => normalizeSearchText(p.name)));
+    const seenGlobalNames = new Set();
+    const worldMatches = _lastWorldEntriesCache.filter(entry => {
+      const p = entry.player;
+      if (marketFilter !== "ALL" && p.pos !== marketFilter) return false;
+      const pNorm = normalizeSearchText(p.name);
+      if (seenMarketNames.has(pNorm) || seenGlobalNames.has(pNorm)) return false;
+      const hay = normalizeSearchText(`${p.name} ${entry.club.name} ${entry.league || ""} ${getPlayerRole(p)}`);
+      if (!hay.includes(mq)) return false;
+      seenGlobalNames.add(pNorm);
+      return true;
+    });
+
+    worldMatches.sort((a, b) => {
+      const aName = normalizeSearchText(a.player.name);
+      const bName = normalizeSearchText(b.player.name);
+      const aStarts = aName.startsWith(mq) ? 1 : 0;
+      const bStarts = bName.startsWith(mq) ? 1 : 0;
+      if (bStarts !== aStarts) return bStarts - aStarts;
+      return b.player.ovr - a.player.ovr;
+    });
+
+    if (worldMatches.length > 0) {
+      const mult = state.staff && state.staff.scout ? 1.15 : 1.25;
+      const shown = worldMatches.slice(0, 40);
+      const headerRow = `
+        <tr style="background:rgba(59,130,246,0.10);">
+          <td colspan="8" style="font-size:0.78rem;font-weight:700;color:#93c5fd;">
+            🌍 Busca Global — Clubes, Craques Internacionais &amp; Lendas (${worldMatches.length} encontrado(s)${worldMatches.length > 40 ? ", exibindo top 40" : ""})
+          </td>
+        </tr>
+      `;
+      const rows = shown.map(entry => {
+        const p = entry.player;
+        const c = entry.club;
+        const role = getPlayerRole(p);
+        const offerPrice = entry.isWorldStar
+          ? p.value
+          : Math.round((p.value * mult) / 10000) * 10000;
+        const canBuy = !entry.isMine && windowOpen && state.cash >= offerPrice && !isSquadFull();
+        const encodedKey = safeAttrEncode(entry.key);
+        const badgeTag = p.isLegend
+          ? ' <span class="badge badge-warning">🏛️ Lenda</span>'
+          : entry.isWorldStar
+            ? ' <span class="badge badge-warning">⭐ Craque</span>'
+            : "";
+        const actionsHtml = entry.isMine
+          ? `<span class="badge badge-success">✅ No Elenco</span>`
+          : `
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="makeWorldOffer('${encodedKey}')" ${!canBuy ? "disabled" : ""} title="${!windowOpen ? "Janela de transferências fechada" : "Contratar direto"}">
+                ${windowOpen ? "Comprar" : "🔒"}
+              </button>
+              <button class="btn btn-secondary btn-sm" onclick="openWorldNegotiationModal('${encodedKey}')" ${!windowOpen ? "disabled" : ""} title="Negociar valor e salário com o jogador">
+                🤝 Negociar
+              </button>
+            </div>
+          `;
+        return `
+          <tr>
+            <td><span class="pos-tag pos-${p.pos}" title="${ROLE_LABELS[role] || role}">${role}</span></td>
+            <td>
+              <span class="player-name-cell">
+                ${renderFlagSVG(p.nat)}
+                <button type="button" class="player-link" onclick="openPlayerDetail('world','${encodedKey}')">${p.name}</button>
+                ${badgeTag}
+              </span>
+              <div class="muted" style="font-size:0.72rem;margin-top:2px;">${c.name}</div>
+            </td>
+            <td>${p.age}</td>
+            <td><span class="ovr-pill">${p.ovr}</span></td>
+            <td><span class="badge badge-info">${p.pot || p.ovr}</span></td>
+            <td>${formatMoney(p.salary)}</td>
+            <td><strong>${formatMoney(offerPrice)}</strong></td>
+            <td>${actionsHtml}</td>
+          </tr>
+        `;
+      }).join("");
+      worldRowsHtml = headerRow + rows;
+    }
+  }
+
+  tbody.innerHTML = (!marketRowsHtml && !worldRowsHtml)
+    ? `<tr><td colspan="8" class="muted">Nenhum jogador encontrado para "${marketSearchQuery || "este filtro"}". Tente outro nome, clube ou posição.</td></tr>`
+    : (marketRowsHtml + worldRowsHtml);
 
   // Painel da Base
   document.getElementById("youth-level-badge").textContent = `Nível ${state.infra.youth}`;
@@ -4643,22 +4741,14 @@ function renderCrisisAndExtraSponsors() {
   }
 }
 
-function openNegotiationModal(marketId) {
-  if (!isTransferWindowOpen()) {
-    showToast("🔒 Janela de transferências fechada!");
-    return;
-  }
-  if (isSquadFull()) {
-    showToast(`🚫 Elenco no limite (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Venda um atleta antes.`);
-    return;
-  }
-  const p = state.market.find(x => x.id === marketId);
-  if (!p) return;
-  const effPrice = getEffectiveMarketPrice(p);
+let _activeNegotiationTarget = null;
+
+function _renderNegotiationModalContent(p, effPrice, clubLabel = "") {
   const modal = document.getElementById("negotiation-modal");
   document.getElementById("neg-title").textContent = `Negociar com ${p.name} (OVR ${p.ovr})`;
   document.getElementById("neg-body").innerHTML = `
     <div style="margin-bottom:12px;">
+      ${clubLabel ? `<p style="font-size:0.82rem;margin-bottom:4px;">Clube atual: <strong>${clubLabel}</strong></p>` : ""}
       <p style="font-size:0.86rem;">Valor pedido: <strong>${formatMoney(effPrice)}</strong> &bull; Salário esperado: <strong>${formatMoney(p.salary)}/rod.</strong></p>
       <p class="muted" style="font-size:0.8rem;">Faça sua oferta de passe e salário e pergunte se o atleta aceita jogar no ${state.clubName}:</p>
     </div>
@@ -4676,14 +4766,113 @@ function openNegotiationModal(marketId) {
   `;
   document.getElementById("neg-footer").innerHTML = `
     <button type="button" class="btn btn-secondary" onclick="document.getElementById('negotiation-modal').classList.add('hidden')">Cancelar</button>
-    <button type="button" class="btn btn-primary" onclick="submitContractNegotiation('${p.id}')">📨 Enviar Proposta ao Empresário</button>
+    <button type="button" class="btn btn-primary" onclick="submitContractNegotiation()">📨 Enviar Proposta ao Empresário</button>
   `;
   modal.classList.remove("hidden");
 }
 
-function submitContractNegotiation(marketId) {
+function openNegotiationModal(marketId) {
+  if (!isTransferWindowOpen()) {
+    showToast("🔒 Janela de transferências fechada!");
+    return;
+  }
+  if (isSquadFull()) {
+    showToast(`🚫 Elenco no limite (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Venda um atleta antes.`);
+    return;
+  }
   const p = state.market.find(x => x.id === marketId);
   if (!p) return;
+  const effPrice = getEffectiveMarketPrice(p);
+  _activeNegotiationTarget = { type: "market", id: marketId, basePrice: effPrice };
+  _renderNegotiationModalContent(p, effPrice);
+}
+
+function openWorldNegotiationModal(encodedKey) {
+  if (!isTransferWindowOpen()) {
+    showToast("🔒 Janela de transferências fechada!");
+    return;
+  }
+  if (isSquadFull()) {
+    showToast(`🚫 Elenco no limite (${state.squad.length}/${GAME_CONFIG.MAX_SQUAD_SIZE})! Venda um atleta antes.`);
+    return;
+  }
+  const key = decodeURIComponent(encodedKey);
+  if (!_lastWorldEntriesCache.length) _lastWorldEntriesCache = buildWorldCatalogEntries();
+  const entry = _lastWorldEntriesCache.find(e => e.key === key);
+  if (!entry || entry.isMine) return;
+  const p = entry.player;
+  const mult = state.staff && state.staff.scout ? 1.15 : 1.25;
+  const basePrice = entry.isWorldStar ? p.value : Math.round((p.value * mult) / 10000) * 10000;
+  _activeNegotiationTarget = { type: "world", key, basePrice };
+  _renderNegotiationModalContent(p, basePrice, entry.club.name);
+}
+
+function _finalizeNegotiationSigning(price, salary, isCounter = false) {
+  if (!_activeNegotiationTarget || state.cash < price || isSquadFull()) return;
+  if (_activeNegotiationTarget.type === "market") {
+    const p = state.market.find(x => x.id === _activeNegotiationTarget.id);
+    if (!p) return;
+    state.cash -= price;
+    state.transferNetRound -= price;
+    state.market = state.market.filter(x => x.id !== p.id);
+    state.squad.push({ ...p, salary, starter: false });
+    addNews(isCounter
+      ? `🤝 Contraproposta aceita! ${p.name} contratado por ${formatMoney(price)} (${formatMoney(salary)}/rod.).`
+      : `🤝 Negociação fechada! ${p.name} aceitou assinar por ${formatMoney(price)} (salário ${formatMoney(salary)}/rod.)!`);
+    showToast(`✅ ${p.name} contratado!`);
+  } else if (_activeNegotiationTarget.type === "world") {
+    const entry = _lastWorldEntriesCache.find(e => e.key === _activeNegotiationTarget.key);
+    if (!entry || entry.isMine) return;
+    const p = entry.player;
+    state.cash -= price;
+    state.transferNetRound -= price;
+    if (entry.leagueClubId) {
+      const rival = getClubById(entry.leagueClubId);
+      if (rival && Array.isArray(rival.roster)) {
+        const rIdx = rival.roster.findIndex(x => x.name === p.name);
+        if (rIdx >= 0) {
+          rival.roster.splice(rIdx, 1);
+          rival.ovr = Math.max(54, Math.round((rival.ovr - 0.7) * 10) / 10);
+        }
+      }
+    }
+    state.squad.push({
+      ...p,
+      id: `p_${state.nextPlayerId++}`,
+      salary,
+      starter: false,
+      energy: 95,
+      goals: p.goals || 0,
+      injuredRounds: 0,
+      fromYouth: false
+    });
+    if (entry.isWorldStar) {
+      state.members += 400;
+      state.morale = clamp(state.morale + 8, 15, 100);
+      addNews(`🌟 NEGOCIAÇÃO HISTÓRICA! ${p.name} (OVR ${p.ovr}) aceitou vir do ${entry.club.name} por ${formatMoney(price)} (${formatMoney(salary)}/rod.)! +400 sócios!`);
+      showToast(`🌟 ${p.name} contratado! +400 sócios-torcedores!`);
+    } else {
+      addNews(`🤝 Negociação fechada! ${p.name} veio do ${entry.club.name} por ${formatMoney(price)} (salário ${formatMoney(salary)}/rod.).`);
+      showToast(`✅ ${p.name} contratado!`);
+    }
+  }
+  _activeNegotiationTarget = null;
+  document.getElementById("negotiation-modal").classList.add("hidden");
+  saveState();
+  renderAll();
+}
+
+function submitContractNegotiation() {
+  if (!_activeNegotiationTarget) return;
+  let p = null;
+  if (_activeNegotiationTarget.type === "market") {
+    p = state.market.find(x => x.id === _activeNegotiationTarget.id);
+  } else {
+    const entry = _lastWorldEntriesCache.find(e => e.key === _activeNegotiationTarget.key);
+    if (entry && !entry.isMine) p = entry.player;
+  }
+  if (!p) return;
+
   const offerPrice = Math.max(0, Number(document.getElementById("neg-offer-price").value) || 0);
   const offerSalary = Math.max(4000, Number(document.getElementById("neg-offer-salary").value) || p.salary);
   const fb = document.getElementById("neg-feedback");
@@ -4693,23 +4882,15 @@ function submitContractNegotiation(marketId) {
     return;
   }
 
-  const res = evaluateContractNegotiation(p, offerPrice, offerSalary, state);
+  const res = evaluateContractNegotiation(p, offerPrice, offerSalary, state, _activeNegotiationTarget.basePrice);
   if (res.status === "accepted") {
-    state.cash -= offerPrice;
-    state.transferNetRound -= offerPrice;
-    state.market = state.market.filter(x => x.id !== p.id);
-    state.squad.push({ ...p, salary: offerSalary, starter: false });
-    addNews(`🤝 Negociação fechada! ${p.name} aceitou assinar por ${formatMoney(offerPrice)} (salário ${formatMoney(offerSalary)}/rod.)!`);
-    showToast(`✅ ${p.name} aceitou e foi contratado!`);
-    document.getElementById("negotiation-modal").classList.add("hidden");
-    saveState();
-    renderAll();
+    _finalizeNegotiationSigning(offerPrice, offerSalary, false);
   } else if (res.status === "counter") {
     fb.innerHTML = `
       <div class="alert-banner" style="margin:0;">
         ${res.msg}
         <div style="margin-top:8px;">
-          <button type="button" class="btn btn-primary btn-sm" onclick="acceptCounterOffer('${p.id}', ${res.counterPrice}, ${res.counterSal})" ${state.cash < res.counterPrice ? "disabled" : ""}>
+          <button type="button" class="btn btn-primary btn-sm" onclick="acceptCounterOffer(${res.counterPrice}, ${res.counterSal})" ${state.cash < res.counterPrice ? "disabled" : ""}>
             ✅ Aceitar Contraproposta (${formatMoney(res.counterPrice)})
           </button>
         </div>
@@ -4720,18 +4901,8 @@ function submitContractNegotiation(marketId) {
   }
 }
 
-function acceptCounterOffer(marketId, price, salary) {
-  const p = state.market.find(x => x.id === marketId);
-  if (!p || state.cash < price || isSquadFull()) return;
-  state.cash -= price;
-  state.transferNetRound -= price;
-  state.market = state.market.filter(x => x.id !== p.id);
-  state.squad.push({ ...p, salary, starter: false });
-  addNews(`🤝 Contraproposta aceita! ${p.name} contratado por ${formatMoney(price)} (${formatMoney(salary)}/rod.).`);
-  showToast(`✅ ${p.name} contratado via contraproposta!`);
-  document.getElementById("negotiation-modal").classList.add("hidden");
-  saveState();
-  renderAll();
+function acceptCounterOffer(price, salary) {
+  _finalizeNegotiationSigning(price, salary, true);
 }
 
 function setInfraSubView(view = "stadium") {
@@ -6360,6 +6531,22 @@ function buildWorldCatalogEntries() {
         });
       });
     });
+    // Inclui também clubes da liga atual que não estejam em DIVISIONS_CATALOG (ex: times da turma no Modo Desafio)
+    state.clubs.forEach(c => {
+      if (c.isPlayer || seenClubs.has(c.name) || !Array.isArray(c.roster)) return;
+      seenClubs.add(c.name);
+      c.roster.forEach(p => {
+        entries.push({
+          key: `league|${c.id}|${p.id}`,
+          league: "🏆 Liga Atual",
+          player: p,
+          club: { id: c.id, name: c.name, rawName: c.name, short: c.short, crest: c.crest },
+          isMine: ownedNames.has(p.name.toLowerCase()),
+          isWorldStar: p.ovr >= 84,
+          leagueClubId: c.id
+        });
+      });
+    });
   }
 
   return entries;
@@ -6430,13 +6617,13 @@ function renderStats() {
   const selectedClub = clubSel.value;
   const selectedPos = posSel ? posSel.value : "ALL";
   const sortBy = sortSel ? sortSel.value : (statsScope === "world" ? "ovr" : "goals");
-  const query = (searchEl ? searchEl.value : "").trim().toLowerCase();
+  const query = normalizeSearchText(searchEl ? searchEl.value : "");
 
   const filtered = allPlayers.filter(item => {
     if (selectedClub !== "ALL" && item.club.id !== selectedClub) return false;
     if (selectedPos !== "ALL" && item.player.pos !== selectedPos) return false;
     if (query) {
-      const hay = `${item.player.name} ${item.club.name} ${getPlayerRole(item.player)}`.toLowerCase();
+      const hay = normalizeSearchText(`${item.player.name} ${item.club.name} ${getPlayerRole(item.player)}`);
       if (!hay.includes(query)) return false;
     }
     return true;

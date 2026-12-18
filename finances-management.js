@@ -35,8 +35,10 @@ const EXTRA_SPONSOR_SLOTS = {
   }
 };
 
-function evaluateContractNegotiation(player, offerPrice, offerSalary, clubState) {
-  const fairPrice = typeof getEffectiveMarketPrice === "function" ? getEffectiveMarketPrice(player) : player.value;
+function evaluateContractNegotiation(player, offerPrice, offerSalary, clubState, overrideFairPrice = null) {
+  const fairPrice = overrideFairPrice != null
+    ? overrideFairPrice
+    : (typeof getEffectiveMarketPrice === "function" ? getEffectiveMarketPrice(player) : player.value);
   const fairSalary = player.salary || 15000;
   const req = typeof checkPlayerNegotiationRequirements === "function"
     ? checkPlayerNegotiationRequirements(player)
